@@ -43,13 +43,13 @@ The app checks this repository's GitHub Releases when it launches and every six 
 
 If macOS blocks the swap, the app explains what happened and shows you the downloaded copy so you can install it by hand. To let future updates through, turn on Overlay Relay under **System Settings → Privacy & Security → App Management**.
 
-To publish a release:
+To publish a release, do one of these:
 
-```sh
-git tag v1.0.1 && git push origin v1.0.1
-```
+- Bump `version` in `package.json` and push to `main`.
+- Push a tag like `v1.0.1`. The tag sets the version.
+- Run the **Build and release** workflow by hand with **Publish** checked.
 
-The **Build and release** workflow then builds the app on a Mac runner and runs the end-to-end tests: an RTMP pixel check, an NDI straight-alpha check with a real receiver, and a UI screenshot. If they pass, it publishes the release, using the tag as the version.
+The workflow builds the app on a Mac runner and runs the end-to-end tests: an RTMP pixel check, an NDI straight-alpha check with a real receiver, and a UI screenshot. If they pass, it publishes the release. Every other push to `main` is built and tested without publishing.
 
 For a private repository, add a read-only token under **Settings → Updates**.
 

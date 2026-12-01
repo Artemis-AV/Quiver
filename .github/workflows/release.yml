@@ -1,17 +1,31 @@
 name: Build and release
 
-# Push a tag like v1.2.0 to build the Mac app, test it end to end on a Mac,
-# and publish it as a GitHub release. Installed copies of Overlay Relay pick
-# the release up through their built-in updater.
-# "Run workflow" (manual) builds and tests without publishing.
+# Builds the Mac app, tests it end to end on a Mac, and publishes a GitHub
+# release that installed copies pick up through their built-in updater.
+#
+# A release is published when:
+#   - a push to main carries a version (package.json) that has no release yet
+#   - a tag like v1.2.0 is pushed (the tag sets the version)
+#   - the workflow is run by hand with "Publish" checked
+# Any other push to main just builds and tests.
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release for the version in package.json
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   mac:
@@ -29,12 +43,32 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Decide the version and whether to publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_INPUT: ${{ inputs.publish }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            PUBLISH=true
+          else
+            VERSION=$(node -p "require('./package.json').version")
+            if gh release view "v$VERSION" >/dev/null 2>&1; then
+              PUBLISH=false
+            elif [[ "$GITHUB_EVENT_NAME" == "push" || "$PUBLISH_INPUT" == "true" ]]; then
+              PUBLISH=true
+            else
+              PUBLISH=false
+            fi
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "PUBLISH=$PUBLISH" >> "$GITHUB_ENV"
+          echo "Version $VERSION, publish: $PUBLISH"
 
-      - name: Use the tag as the version
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm version --no-git-tag-version --allow-same-version "$VERSION"
 
       - name: Build the app
         run: npm run dist:mac
@@ -65,9 +99,9 @@ jobs:
             dist/*.zip.sha256
 
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.zip.sha256 \
-            --title "Overlay Relay ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release create "v$VERSION" dist/*.zip dist/*.zip.sha256 \
+            --target "$GITHUB_SHA" --title "Overlay Relay $VERSION" --generate-notes
