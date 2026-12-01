@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Overlay Relay test page</title>
+<style>
+  html,body{margin:0;background:transparent;overflow:hidden;font-family:sans-serif}
+  .b{position:absolute;width:200px;height:100px}
+  #mover{position:absolute;top:500px;left:0;width:120px;height:120px;background:#ffcc00;border-radius:12px}
+  #counter{position:absolute;left:40px;top:300px;color:#fff;font-size:64px;font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+  #grad{position:absolute;left:40px;top:650px;width:1024px;height:40px;background:linear-gradient(to right, rgba(255,128,0,0), rgba(255,128,0,1))}
+</style></head>
+<body>
+  <div class="b" style="left:40px;top:40px;background:#ffffff"></div>
+  <div class="b" style="left:300px;top:40px;background:rgba(255,0,0,0.5)"></div>
+  <div class="b" style="left:560px;top:40px;background:rgba(0,255,0,0.25)"></div>
+  <div class="b" style="left:820px;top:40px;background:rgba(30,144,255,0.8)"></div>
+  <div id="counter">0</div>
+  <div id="mover"></div>
+  <div id="grad"></div>
+<script>
+  let n = 0; const m = document.getElementById('mover'), c = document.getElementById('counter');
+  function tick(t){ n++; c.textContent = 'frame ' + n; m.style.left = (40 + (t/4 % 1000)) + 'px'; requestAnimationFrame(tick); }
+  requestAnimationFrame(tick);
+</script>
+</body></html>

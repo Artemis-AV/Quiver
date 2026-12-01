@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+'use strict';
+
+// End-to-end checks against the packaged app (the release workflow runs this
+// on a Mac runner before publishing):
+//   1. RTMP: the engine renders test/fixtures/testpage.html and serves it from
+//      its own RTMP server; the bundled ffmpeg pulls a frame and we check that
+//      see-through areas were composited over the background correctly.
+//   2. NDI (when NDI_LIB points at a libndi): the engine sends NDI and a Python
+//      receiver checks the resolution and straight (non-premultiplied) alpha.
+//   3. UI: the control app starts with two outputs and saves a screenshot.
+// Artifacts (frames, screenshot, logs) land in ./smoke.
+
+const { spawn, execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const root = path.resolve(__dirname, '..');
+const pkg = require(path.join(root, 'package.json'));
+const arch = process.env.ARCH || process.arch;
+const appPath = process.env.APP_PATH || path.join(root, 'dist', `${pkg.productName}-darwin-${arch}`, `${pkg.productName}.app`);
+// SMOKE_DEV=1 runs the same checks against the unpackaged app (e.g. on Linux under xvfb).
+const dev = !!process.env.SMOKE_DEV;
+const exe = dev ? path.join(root, 'node_modules', 'electron', 'dist', 'electron') : path.join(appPath, 'Contents', 'MacOS', pkg.productName);
+const exePrefix = dev ? [root, '--no-sandbox'] : [];
+const ffmpeg = dev ? 'ffmpeg' : path.join(appPath, 'Contents', 'Resources', 'bin', 'ffmpeg');
+const page = `file://${path.join(root, 'test', 'fixtures', 'testpage.html')}`;
+const out = path.join(root, 'smoke');
+fs.mkdirSync(out, { recursive: true });
+
+let failures = 0;
+const check = (label, ok, detail = '') => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? `  (${detail})` : ''}`);
+  if (!ok) failures++;
+};
+const near = (a, b, tol = 16) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
+
+function startEngine(args, logName) {
+  const proc = spawn(exe, [...exePrefix, '--engine', '--json', ...args], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const messages = [];
+  const logFile = fs.createWriteStream(path.join(out, logName));
+  let buf = '';
+  proc.stdout.on('data', (d) => {
+    logFile.write(d);
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i);
+      buf = buf.slice(i + 1);
+      if (line.startsWith('{')) { try { messages.push(JSON.parse(line)); } catch { /* ignore */ } }
+    }
+  });
+  proc.stderr.on('data', (d) => logFile.write(d));
+  const waitFor = (pred, ms) => new Promise((resolve) => {
+    const t0 = Date.now();
+    const tick = () => {
+      const m = messages.find(pred);
+      if (m) return resolve(m);
+      if (Date.now() - t0 > ms || proc.exitCode !== null) return resolve(null);
+      setTimeout(tick, 200);
+    };
+    tick();
+  });
+  const stop = () => new Promise((resolve) => {
+    if (proc.exitCode !== null) return resolve();
+    proc.once('exit', resolve);
+    proc.kill('SIGTERM');
+    setTimeout(() => { try { proc.kill('SIGKILL'); } catch { /* ignore */ } resolve(); }, 5000);
+  });
+  return { proc, messages, waitFor, stop };
+}
+
+function grabFrame(url) {
+  // Frame 20, as raw RGB.
+  return execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-rw_timeout', '15000000', '-i', url,
+    '-vf', 'select=gte(n\\,20)', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 * 1024 * 1024, timeout: 60000 });
+}
+
+async function rtmpTest() {
+  const e = startEngine(['--no-ndi', '--name=Smoke', `--url=${page}`, '--width=1280', '--height=720', '--fps=30', '--rtmp-port=19350', '--bg=#000000'], 'engine-rtmp.log');
+  const server = await e.waitFor((m) => m.type === 'rtmp-server', 60000);
+  check('RTMP: server started', !!server, server ? server.urls.join(' ') : 'no rtmp-server message');
+  const loaded = await e.waitFor((m) => m.type === 'page' && m.state === 'loaded', 30000);
+  check('RTMP: page loaded', !!loaded);
+  await new Promise((r) => setTimeout(r, 3000));
+  const encoder = e.messages.filter((m) => m.type === 'rtmp-encoder').pop();
+  check('RTMP: encoder running', !!encoder, encoder ? `${encoder.encoder} at ${encoder.bitrateKbps} kbps` : '');
+  try {
+    const frame = grabFrame('rtmp://127.0.0.1:19350/live/smoke');
+    const px = (x, y) => [...frame.subarray((y * 1280 + x) * 3, (y * 1280 + x) * 3 + 3)];
+    fs.writeFileSync(path.join(out, 'rtmp-frame.rgb'), frame);
+    check('RTMP: frame size', frame.length === 1280 * 720 * 3, `${frame.length} bytes`);
+    check('RTMP: transparent area shows the background', near(px(100, 400), [0, 0, 0]), JSON.stringify(px(100, 400)));
+    check('RTMP: opaque white stays white', near(px(140, 90), [255, 255, 255]), JSON.stringify(px(140, 90)));
+    check('RTMP: 50% red composites to half red', near(px(400, 90), [127, 0, 0]), JSON.stringify(px(400, 90)));
+    check('RTMP: 25% green composites to quarter green', near(px(660, 90), [0, 64, 0]), JSON.stringify(px(660, 90)));
+  } catch (err) {
+    check('RTMP: pull a frame with ffmpeg', false, err.message.split('\n')[0]);
+  }
+  const stats = e.messages.filter((m) => m.type === 'rtmp-stats').pop();
+  check('RTMP: feeding the encoder at ~30 fps', !!stats && stats.fps > 25, stats ? `${stats.fps} fps` : '');
+  await e.stop();
+}
+
+async function ndiTest() {
+  const lib = process.env.NDI_LIB;
+  if (!lib || !fs.existsSync(lib)) {
+    console.log('SKIP  NDI (set NDI_LIB to a libndi to run it)');
+    return;
+  }
+  const e = startEngine(['--name=Smoke NDI', `--url=${page}`, '--width=1280', '--height=720', '--fps=29.97', `--ndi-lib=${lib}`], 'engine-ndi.log');
+  const ready = await e.waitFor((m) => m.type === 'ndi', 60000);
+  check('NDI: runtime loaded through koffi', !!ready, ready ? `NDI ${ready.version}` : '');
+  await e.waitFor((m) => m.type === 'page' && m.state === 'loaded', 30000);
+  let res = {};
+  try {
+    const py = process.env.PYTHON || 'python3';
+    const raw = execFileSync(py, [path.join(root, 'test', 'ndi_receive.py'), 'Smoke NDI', '3', path.join(out, 'ndi-frame.png')], { timeout: 90000 }).toString();
+    res = JSON.parse(raw.trim().split('\n').pop());
+  } catch (err) {
+    check('NDI: receiver ran', false, err.message.split('\n')[0]);
+  }
+  check('NDI: source discovered', !!res.found, res.source || '');
+  if (res.pixels) {
+    check('NDI: 1280x720 BGRA at 30000/1001', res.width === 1280 && res.height === 720 && res.fourcc === 0x41524742 && res.rate === '30000/1001', `${res.width}x${res.height} fourcc=${res.fourcc} rate=${res.rate}`);
+    check('NDI: transparent area has alpha 0', res.pixels.transparent[3] === 0, JSON.stringify(res.pixels.transparent));
+    check('NDI: white is opaque white', near(res.pixels.white, [255, 255, 255, 255], 8), JSON.stringify(res.pixels.white));
+    check('NDI: 50% red is straight alpha (R≈255, A≈128)', near(res.pixels.red50, [255, 0, 0, 128], 10), JSON.stringify(res.pixels.red50));
+    check('NDI: 25% green is straight alpha (G≈255, A≈64)', near(res.pixels.green25, [0, 255, 0, 64], 12), JSON.stringify(res.pixels.green25));
+  }
+  await new Promise((r) => setTimeout(r, 1500)); // let the engine's output catch up after the blocking receiver
+  const stats = e.messages.filter((m) => m.type === 'stats' && m.connections > 0).pop();
+  check('NDI: sending at ~29.97 fps to a receiver', !!stats && stats.fps > 25, stats ? `${stats.fps} fps` : 'no stats with a receiver');
+  await e.stop();
+}
+
+async function uiTest() {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'or-smoke-'));
+  const ndi = !!process.env.NDI_LIB;
+  fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({
+    version: 1,
+    outputs: [
+      { id: 'a', name: 'Scorebug', url: page, width: 1920, height: 1080, fps: '29.97', ndi, rtmp: true, rtmpKey: 'scorebug', autostart: true },
+      { id: 'b', name: 'Lower thirds', url: 'https://example.com/', width: 1920, height: 1080, fps: '59.94', ndi: true, rtmp: false, autostart: false },
+    ],
+    settings: { ndiLibPath: process.env.NDI_LIB || '', rtmpPort: 19351, previews: true, updates: { auto: false } },
+  }));
+  const shot = path.join(out, 'ui.png');
+  const proc = spawn(exe, exePrefix, {
+    env: { ...process.env, OR_USER_DATA: data, OR_SCREENSHOT: shot, OR_SCREENSHOT_DELAY: '9000' },
+    stdio: ['ignore', fs.openSync(path.join(out, 'ui.log'), 'w'), fs.openSync(path.join(out, 'ui-err.log'), 'w')],
+  });
+  const code = await new Promise((resolve) => {
+    proc.once('exit', resolve);
+    setTimeout(() => { try { proc.kill('SIGKILL'); } catch { /* ignore */ } resolve('timeout'); }, 60000);
+  });
+  check('UI: control app opened and quit cleanly', code === 0, `exit ${code}`);
+  check('UI: screenshot saved', fs.existsSync(shot) && fs.statSync(shot).size > 10000, shot);
+}
+
+(async () => {
+  console.log(`Testing ${dev ? 'the unpackaged app' : appPath}`);
+  check('app bundle exists', fs.existsSync(exe));
+  check('bundled ffmpeg runs', (() => { try { execFileSync(ffmpeg, ['-hide_banner', '-version']); return true; } catch { return false; } })());
+  await rtmpTest();
+  await ndiTest();
+  await uiTest();
+  console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
+  process.exit(failures ? 1 : 0);
+})();

@@ -1,0 +1,73 @@
+name: Build and release
+
+# Push a tag like v1.2.0 to build the Mac app, test it end to end on a Mac,
+# and publish it as a GitHub release. Installed copies of Overlay Relay pick
+# the release up through their built-in updater.
+# "Run workflow" (manual) builds and tests without publishing.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Use the tag as the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+
+      - name: Build the app
+        run: npm run dist:mac
+
+      - name: Test the RTMP server with ffmpeg clients
+        run: PATH="$PWD/vendor/ffmpeg/darwin-arm64:$PATH" npm test
+
+      - name: Get an NDI runtime and receiver for testing (not shipped)
+        run: |
+          python -m pip install --only-binary=:all: cyndilib numpy pillow
+          echo "NDI_LIB=$(python -c 'import cyndilib, os; print(os.path.join(os.path.dirname(cyndilib.__file__), "wrapper", "bin", "libndi.dylib"))')" >> "$GITHUB_ENV"
+          echo "PYTHON=$(which python)" >> "$GITHUB_ENV"
+
+      - name: Smoke test the packaged app
+        run: node scripts/smoke-test.js
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test
+          path: smoke/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-app
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.zip.sha256 \
+            --title "Overlay Relay ${GITHUB_REF_NAME#v}" --generate-notes

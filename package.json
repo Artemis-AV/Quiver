@@ -1,0 +1,31 @@
+{
+  "name": "overlay-relay",
+  "productName": "Overlay Relay",
+  "version": "1.0.0",
+  "description": "Send any web page or HTML overlay (like a Singular.live output) out as an NDI source with alpha, or from a built-in RTMP server.",
+  "main": "src/main.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "node scripts/build-mac.js",
+    "test": "node test/rtmp-server.test.js"
+  },
+  "dependencies": {
+    "koffi": "3.4.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.5.0"
+  },
+  "author": "Artemis-AV",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Artemis-AV/overlay-relay.git"
+  },
+  "build": {
+    "appId": "com.artemis-av.overlay-relay",
+    "copyright": "Copyright © 2026 Artemis-AV",
+    "updateRepo": "Artemis-AV/overlay-relay"
+  }
+}

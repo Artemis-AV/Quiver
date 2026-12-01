@@ -1,0 +1,7 @@
+node_modules/
+dist/
+vendor/
+smoke/
+build/tmp/
+*.log
+.DS_Store
