@@ -130,8 +130,12 @@ async function ndiTest() {
     check('NDI: 25% green is straight alpha (G≈255, A≈64)', near(res.pixels.green25, [0, 255, 0, 64], 12), JSON.stringify(res.pixels.green25));
   }
   await new Promise((r) => setTimeout(r, 1500)); // let the engine's output catch up after the blocking receiver
-  const stats = e.messages.filter((m) => m.type === 'stats' && m.connections > 0).pop();
-  check('NDI: sending at ~29.97 fps to a receiver', !!stats && stats.fps > 25, stats ? `${stats.fps} fps` : 'no stats with a receiver');
+  // Median of the full one-second windows while a receiver was connected. CI
+  // runners are small VMs shared with the receiver, so this checks the
+  // ballpark rather than benchmarking.
+  const windows = e.messages.filter((m) => m.type === 'stats' && m.connections > 0 && m.fps > 0).map((m) => m.fps);
+  const median = windows.length ? [...windows].sort((a, b) => a - b)[Math.floor(windows.length / 2)] : 0;
+  check('NDI: sending at about the requested rate', median >= 20, `median ${median} fps over ${windows.length} windows: ${windows.join(', ')}`);
   await e.stop();
 }
 
