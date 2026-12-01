@@ -1,6 +1,7 @@
 'use strict';
 
-// The control app: window, settings, output list, RTMP server and updater.
+// The control app: window, settings, output list, RTMP server, scoreboard
+// and updater.
 
 const { app, BrowserWindow, Menu, ipcMain, dialog, shell, clipboard } = require('electron');
 const path = require('path');
@@ -11,6 +12,9 @@ const { RtmpServer, lanAddresses } = require('./rtmp/server');
 const { Updater } = require('./updater');
 const ndi = require('./ndi');
 const ffmpeg = require('./ffmpeg');
+const { Scoreboard } = require('./scoreboard/model');
+const { ScoreboardServer } = require('./scoreboard/server');
+const { DataSource } = require('./scoreboard/source');
 
 function runUI(opts) {
   if (process.env.OR_USER_DATA) app.setPath('userData', path.resolve(process.env.OR_USER_DATA));
@@ -37,6 +41,61 @@ function runUI(opts) {
     getServer: () => rtmpServer,
     lookupOutput: findOutput,
   });
+
+  // ---- scoreboard ------------------------------------------------------------------
+  // The scorebug page, its control panel and the data feed reader all live in
+  // this process; outputs render http://127.0.0.1:<port>/scorebug like any page.
+  const hadKey = !!(config.scoreboard && config.scoreboard.key);
+  const scoreboard = new Scoreboard(config.scoreboard);
+  config.scoreboard = scoreboard.toConfig();
+  if (!hadKey) save(); // keep the new control key, so phone links survive a restart
+  const feed = new DataSource();
+  feed.on('data', (doc) => scoreboard.applyFeed(doc));
+  feed.on('status', (status) => scoreboard.setSourceStatus(status));
+  const sbServer = new ScoreboardServer({
+    model: scoreboard,
+    webDir: path.join(__dirname, '..', 'web'),
+    fontDirs: [path.join(__dirname, '..', 'web', 'fonts'), path.join(__dirname, '..', 'ui', 'fonts')],
+    logoDir: path.join(app.getPath('userData'), 'scoreboard', 'logos'),
+    log: (m) => console.log(m),
+  });
+  let sbStatus = { listening: false, port: scoreboard.cfg.port, error: null };
+  let sbSaveTimer = null;
+  let sbSummary = '';
+  scoreboard.on('save', () => {
+    feed.configure(scoreboard.cfg.source);
+    clearTimeout(sbSaveTimer);
+    sbSaveTimer = setTimeout(() => {
+      config.scoreboard = scoreboard.toConfig();
+      save();
+    }, 400);
+  });
+  // The window only needs to hear about what its toolbar shows.
+  scoreboard.on('control', () => {
+    const summary = `${scoreboard.cfg.show.bug}|${scoreboard.sourceStatus.state}`;
+    if (summary !== sbSummary) {
+      sbSummary = summary;
+      push();
+    }
+  });
+
+  async function startScoreboardServer() {
+    sbServer.close();
+    const { port, lan } = scoreboard.cfg;
+    try {
+      await sbServer.listen(port, lan ? '0.0.0.0' : '127.0.0.1');
+      sbStatus = { listening: true, port, error: null };
+    } catch (err) {
+      sbStatus = {
+        listening: false,
+        port,
+        error: err.code === 'EADDRINUSE' ? `Port ${port} is already in use by another app.` : `Couldn't open port ${port}: ${err.message}`,
+      };
+    }
+    push();
+  }
+
+  const scorebugUrl = (port) => `http://127.0.0.1:${port}/scorebug`;
 
   const updater = new Updater({
     getSettings: settings,
@@ -71,6 +130,16 @@ function runUI(opts) {
       ndi: ndiInfo,
       ffmpeg: !!ffmpeg.findFfmpeg(),
       rtmp: { ...rtmpStatus, addresses: lanAddresses(), inUse: config.outputs.some((o) => o.rtmp) },
+      scoreboard: {
+        ...sbStatus,
+        key: scoreboard.cfg.key,
+        lan: scoreboard.cfg.lan,
+        local: `http://127.0.0.1:${sbStatus.port}`,
+        scorebug: scorebugUrl(sbStatus.port),
+        lanUrls: sbServer.listening ? sbServer.urls().lan : [],
+        onAir: scoreboard.cfg.show.bug,
+        feed: scoreboard.sourceStatus.state,
+      },
       update: updater.state,
     };
   }
@@ -248,6 +317,9 @@ function runUI(opts) {
       {
         label: 'View',
         submenu: [
+          { label: 'Outputs', accelerator: 'CmdOrCtrl+1', click: () => sendCommand('view-outputs') },
+          { label: 'Scoreboard', accelerator: 'CmdOrCtrl+2', click: () => sendCommand('view-scoreboard') },
+          { type: 'separator' },
           { role: 'resetZoom' },
           { role: 'zoomIn' },
           { role: 'zoomOut' },
@@ -344,6 +416,27 @@ function runUI(opts) {
       if (!(port >= 1 && port <= 65535)) return { ok: false, error: 'Use a port number between 1 and 65535.' };
       s.rtmpPort = port;
     }
+    if (p.scoreboard) {
+      const before = scoreboard.cfg;
+      const port = 'port' in p.scoreboard ? parseInt(p.scoreboard.port, 10) : before.port;
+      if (!(port >= 1024 && port <= 65535)) return { ok: false, error: 'Use a port number between 1024 and 65535.' };
+      const lan = 'lan' in p.scoreboard ? !!p.scoreboard.lan : before.lan;
+      if (port !== before.port || lan !== before.lan) {
+        const oldPort = before.port;
+        scoreboard.setServerSettings({ port, lan });
+        config.scoreboard = scoreboard.toConfig();
+        await startScoreboardServer();
+        if (port !== oldPort) {
+          // Outputs showing the scorebug follow it to the new port.
+          for (const o of config.outputs) {
+            if (o.url.startsWith(scorebugUrl(oldPort))) {
+              o.url = scorebugUrl(port) + o.url.slice(scorebugUrl(oldPort).length);
+              if (manager.isRunning(o.id)) manager.restart(o);
+            }
+          }
+        }
+      }
+    }
     if (p.updates) {
       const u = s.updates;
       if ('repo' in p.updates) {
@@ -408,6 +501,12 @@ function runUI(opts) {
     quitting = true;
     e.preventDefault();
     if (rtmpServer) rtmpServer.close();
+    feed.stop();
+    clearTimeout(sbSaveTimer);
+    config.scoreboard = scoreboard.toConfig();
+    save();
+    sbServer.dispose();
+    scoreboard.dispose();
     const done = () => app.exit(0);
     manager.stopAll().then(done, done);
     setTimeout(done, 6000);
@@ -429,6 +528,8 @@ function runUI(opts) {
     buildMenu();
     probeNdi();
     await syncRtmpServer();
+    await startScoreboardServer(); // before outputs start, so the scorebug page is there to load
+    feed.configure(scoreboard.cfg.source);
     createWindow();
 
     const resume = new Set(config.resume || []);

@@ -62,6 +62,25 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 body.mac .toolbar { padding-left: 88px; }
 .toolbar button, .toolbar input { -webkit-app-region: no-drag; }
 .brand { font: 600 17px/1 var(--font); letter-spacing: 0.01em; }
+
+/* Outputs | Scoreboard */
+.views { display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: #1f2428; }
+.view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: 13px;
+}
+.view-tab:hover { color: var(--ink); }
+.view-tab[aria-selected="true"] { background: var(--raised-2); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+.air-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pgm); box-shadow: 0 0 6px rgba(227, 52, 44, 0.8); }
 .indicators { display: flex; gap: 6px; flex: 1; min-width: 0; }
 .indicator {
   display: inline-flex;
@@ -248,6 +267,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .message:empty { display: none; }
 
 
+/* ---- scoreboard view ----------------------------------------------------------- */
+.sb-view { flex: 1; display: flex; min-height: 0; }
+.sb-view iframe { flex: 1; width: 100%; border: 0; background: var(--frame); }
+.sb-down { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 40px; text-align: center; }
+.sb-down h2 { font-size: 20px; }
+.sb-down p { color: var(--ink-2); max-width: 460px; }
+
 /* ---- empty state ------------------------------------------------------------ */
 .empty {
   flex: 1;
@@ -370,6 +396,8 @@ dialog.sheet::backdrop { background: rgba(8, 10, 12, 0.45); }
 .group.off .group-body { display: none; }
 .rtmp-url { margin: -6px 0 12px; color: var(--ink-2); font-size: 12.5px; user-select: text; word-break: break-all; }
 .color-row { display: flex; align-items: center; gap: 12px; }
+.encode-settings { margin: 2px 0 6px; }
+.encode-settings .field-row { align-items: flex-start; }
 input[type="color"] { width: 44px; height: 30px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: #1b1f23; }
 
 .sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }

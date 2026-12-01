@@ -21,6 +21,7 @@ function defaults() {
       updates: { repo: DEFAULT_REPO, auto: true, prerelease: false, token: '' },
     },
     resume: [],
+    scoreboard: null, // filled in by the scoreboard (see scoreboard/model.js)
   };
 }
 
@@ -33,6 +34,19 @@ function slugify(s) {
 }
 
 const FPS_CHOICES = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60'];
+
+function clampPort(value, fallback) {
+  const n = parseInt(value, 10);
+  return n >= 1 && n <= 65535 ? n : fallback;
+}
+
+// The next SRT port no other output uses, counting up from 9000.
+function nextSrtPort(all, exceptId) {
+  const used = new Set(all.filter((x) => x.id !== exceptId && x.srt).map((x) => x.srtPort));
+  let p = 9000;
+  while (used.has(p)) p++;
+  return p;
+}
 
 // Fill in defaults and clamp anything out of range.
 function normalizeOutput(input) {
@@ -54,6 +68,10 @@ function normalizeOutput(input) {
     groups: String(o.groups || '').trim(),
     rtmp: !!o.rtmp,
     rtmpKey: slugify(o.rtmpKey || o.name),
+    srt: !!o.srt,
+    srtPort: clampPort(o.srtPort, 9000),
+    srtLatency: Math.max(20, Math.min(8000, parseInt(o.srtLatency, 10) || 120)), // ms
+    srtPassphrase: String(o.srtPassphrase || '').slice(0, 79),
     background: /^#[0-9a-f]{6}$/i.test(o.background || '') ? o.background.toLowerCase() : '#000000',
     bitrate: Math.max(0, Math.min(100000, parseInt(o.bitrate, 10) || 0)), // kbps, 0 = automatic
     autostart: !!o.autostart,
@@ -65,8 +83,13 @@ function validateOutput(o, all) {
   if (!o.name) errors.name = 'Give the output a name.';
   else if (all.some((x) => x.id !== o.id && x.name.toLowerCase() === o.name.toLowerCase())) errors.name = 'Another output already uses this name.';
   if (!/^(https?|file):\/\/\S+$/i.test(o.url)) errors.url = 'Enter a full URL starting with https://.';
-  if (!o.ndi && !o.rtmp) errors.destinations = 'Turn on NDI, RTMP, or both.';
+  if (!o.ndi && !o.rtmp && !o.srt) errors.destinations = 'Turn on NDI, RTMP or SRT.';
   if (o.rtmp && all.some((x) => x.id !== o.id && x.rtmp && x.rtmpKey === o.rtmpKey)) errors.rtmpKey = 'Another output already uses this stream key.';
+  if (o.srt) {
+    const other = all.find((x) => x.id !== o.id && x.srt && x.srtPort === o.srtPort);
+    if (other) errors.srtPort = `${other.name} already uses port ${o.srtPort}. Try ${nextSrtPort(all, o.id)}.`;
+    if (o.srtPassphrase && (o.srtPassphrase.length < 10 || o.srtPassphrase.length > 79)) errors.srtPassphrase = 'Use 10 to 79 characters, or leave it empty.';
+  }
   return errors;
 }
 
@@ -85,6 +108,7 @@ class ConfigStore {
       d.settings.updates = { ...defaults().settings.updates, ...((raw.settings || {}).updates || {}) };
       d.settings.rtmpPort = Math.max(1, Math.min(65535, parseInt(d.settings.rtmpPort, 10) || 1935));
       d.resume = Array.isArray(raw.resume) ? raw.resume : [];
+      d.scoreboard = raw.scoreboard && typeof raw.scoreboard === 'object' ? raw.scoreboard : null;
       this.data = d;
     } catch {
       this.data = defaults();
@@ -100,4 +124,4 @@ class ConfigStore {
   }
 }
 
-module.exports = { ConfigStore, normalizeOutput, validateOutput, slugify, FPS_CHOICES, DEFAULT_REPO };
+module.exports = { ConfigStore, normalizeOutput, validateOutput, slugify, nextSrtPort, FPS_CHOICES, DEFAULT_REPO };

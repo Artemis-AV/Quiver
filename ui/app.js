@@ -12,8 +12,10 @@ const RESOLUTIONS = [
 ];
 const FPS = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60'];
 const BITRATES = [0, 3000, 4500, 6000, 8000, 12000, 20000, 35000];
+const SRT_LATENCIES = [80, 120, 200, 300, 500, 1000, 2000];
 
 let state = null;
+let view = sessionStorage.getItem('view') === 'scoreboard' ? 'scoreboard' : 'outputs';
 const previews = new Map();
 const tiles = new Map();
 let menuFor = null;
@@ -37,6 +39,18 @@ function rtmpUrl(key) {
   return `rtmp://${host}:${state.settings.rtmpPort}/live/${key}`;
 }
 
+function srtUrl(port) {
+  const host = (state && state.rtmp.addresses && state.rtmp.addresses[0]) || 'localhost';
+  return `srt://${host}:${port}`;
+}
+
+function nextSrtPort(exceptId) {
+  const used = new Set((state ? state.outputs : []).filter((o) => o.id !== exceptId && o.srt).map((o) => o.srtPort));
+  let p = 9000;
+  while (used.has(p)) p++;
+  return p;
+}
+
 function slugify(s) {
   return String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
 }
@@ -47,8 +61,63 @@ function render() {
   renderToolbar();
   renderBanner();
   renderWall();
+  renderScoreboardView();
   if ($('#settings').open) renderSettings();
 }
+
+// ---- views: outputs and scoreboard -------------------------------------------------
+function setView(next) {
+  view = next === 'scoreboard' ? 'scoreboard' : 'outputs';
+  sessionStorage.setItem('view', view);
+  for (const tab of document.querySelectorAll('.view-tab')) tab.setAttribute('aria-selected', String(tab.dataset.view === view));
+  document.body.dataset.view = view;
+  closeMenu();
+  if (state) render();
+}
+
+function scoreboardControlUrl() {
+  const sb = state.scoreboard;
+  return `${sb.local}/control?key=${encodeURIComponent(sb.key)}`;
+}
+
+function renderScoreboardView() {
+  const sb = state.scoreboard;
+  $('#sb-air-dot').hidden = !sb.onAir;
+  const showing = view === 'scoreboard';
+  $('#sb-view').hidden = !showing;
+  $('#add-output').hidden = showing;
+  if (showing) {
+    $('#wall').hidden = true;
+    $('#empty').hidden = true;
+  }
+  $('#sb-down').hidden = sb.listening;
+  $('#sb-frame').hidden = !sb.listening;
+  if (!sb.listening) {
+    $('#sb-down-text').textContent = sb.error || 'It is starting…';
+    return;
+  }
+  // Load the control panel the first time it's shown, and again if its address changes.
+  const url = scoreboardControlUrl();
+  const frame = $('#sb-frame');
+  if (showing && frame.dataset.url !== url) {
+    frame.dataset.url = url;
+    frame.src = url;
+  }
+}
+
+// Messages from the control panel inside the Scoreboard tab.
+window.addEventListener('message', (e) => {
+  if (!state || e.origin !== state.scoreboard.local || !e.data || e.data.type !== 'or-scoreboard') return;
+  const msg = e.data;
+  if (msg.action === 'copy' && typeof msg.text === 'string') {
+    relay.copyText(msg.text);
+  } else if (msg.action === 'new-output') {
+    let name = 'Scorebug';
+    for (let i = 2; state.outputs.some((o) => o.name.toLowerCase() === name.toLowerCase()); i++) name = `Scorebug ${i}`;
+    openEditor(null, { name, url: state.scoreboard.scorebug, ndi: true });
+  }
+});
+
 
 function renderToolbar() {
   const ndiBtn = $('#ndi-indicator');
@@ -129,8 +198,8 @@ function renderBanner() {
 function renderWall() {
   const wall = $('#wall');
   const outputs = state.outputs;
-  $('#empty').hidden = outputs.length > 0;
-  wall.hidden = outputs.length === 0;
+  $('#empty').hidden = outputs.length > 0 || view !== 'outputs';
+  wall.hidden = outputs.length === 0 || view !== 'outputs';
 
   const seen = new Set();
   outputs.forEach((o, index) => {
@@ -165,6 +234,7 @@ function createTile(id) {
     state: $('.state-text', el),
     ndi: $('.dest-ndi', el),
     rtmp: $('.dest-rtmp', el),
+    srt: $('.dest-srt', el),
     go: $('.btn.go', el),
     more: $('.more', el),
     url: $('.url', el),
@@ -236,6 +306,15 @@ function updateTile(t, o, rt) {
     else span.textContent = '';
     t.rtmp.classList.toggle('idle', !live);
   }
+  t.srt.hidden = !o.srt;
+  if (o.srt) {
+    const span = $('span', t.srt);
+    const srt = rt.srt;
+    if (live && srt && !srt.listening) span.textContent = 'Unavailable';
+    else if (live && srt) span.textContent = srt.receivers ? `${plural(srt.receivers, 'receiver', 'receivers')}, ${mbps(srt.kbps || 0)}` : `No receivers on :${srt.port}`;
+    else span.textContent = '';
+    t.srt.classList.toggle('idle', !live);
+  }
 
   t.go.textContent = status === 'stopped' ? 'Start' : 'Stop';
   t.go.classList.toggle('primary', status === 'stopped');
@@ -246,7 +325,9 @@ function updateTile(t, o, rt) {
 
   let message = '';
   if (rt.message) message = rt.message;
-  else if (live && rt.page && ['error', 'retrying', 'crashed'].includes(rt.page.state)) {
+  else if (live && rt.srt && rt.srt.rejected && Date.now() - rt.srt.rejected.at < 60000) {
+    message = `SRT refused ${rt.srt.rejected.address}: ${rt.srt.rejected.why}.`;
+  } else if (live && rt.page && ['error', 'retrying', 'crashed'].includes(rt.page.state)) {
     message = rt.page.state === 'crashed' ? 'The page crashed and is reloading.' : `The page didn’t load${rt.page.detail ? ` (${rt.page.detail})` : ''}. Retrying.`;
   }
   t.message.textContent = message;
@@ -260,6 +341,7 @@ function openMenu(id, anchor) {
   menuFor = id;
   $('[data-act="reload"]', menu).disabled = rt.status !== 'live';
   $('[data-act="copy-rtmp"]', menu).hidden = !o.rtmp;
+  $('[data-act="copy-srt"]', menu).hidden = !o.srt;
   $('[data-act="open"]', menu).hidden = !/^https?:/i.test(o.url);
   menu.hidden = false;
   const r = anchor.getBoundingClientRect();
@@ -286,6 +368,7 @@ $('#tile-menu').addEventListener('click', async (e) => {
     case 'reload': relay.reloadOutput(id); toast('Reloaded the page.'); break;
     case 'open': relay.openExternal(o.url); break;
     case 'copy-rtmp': await relay.copyText(rtmpUrl(o.rtmpKey)); toast('Copied the RTMP URL.'); break;
+    case 'copy-srt': await relay.copyText(srtUrl(o.srtPort)); toast('Copied the SRT URL.'); break;
     case 'duplicate': await relay.duplicateOutput(id); break;
     case 'delete':
       if (window.confirm(`Delete “${o.name}”? It stops if it’s running.`)) await relay.deleteOutput(id);
@@ -309,6 +392,7 @@ function fillSelects() {
   const res = $('#f-res');
   res.replaceChildren(...RESOLUTIONS.map((r, i) => new Option(r.label, String(i))), new Option('Custom size', 'custom'));
   $('#f-fps').replaceChildren(...FPS.map((f) => new Option(`${f} fps`, f)));
+  $('#f-srt-latency').replaceChildren(...SRT_LATENCIES.map((ms) => new Option(`${ms} ms${ms === 120 ? ' (default)' : ''}`, String(ms))));
 }
 fillSelects();
 
@@ -335,11 +419,17 @@ function currentSize() {
 
 function syncEditor() {
   $('#custom-size').hidden = $('#f-res').value !== 'custom';
-  for (const name of ['ndi', 'rtmp']) {
+  for (const name of ['ndi', 'rtmp', 'srt']) {
     form.elements[name].closest('.group').classList.toggle('off', !form.elements[name].checked);
   }
+  const rtmpOn = form.elements.rtmp.checked;
+  const srtOn = form.elements.srt.checked;
+  $('#encode-settings').hidden = !rtmpOn && !srtOn;
+  $('#bg-hint').textContent = `${rtmpOn && srtOn ? 'RTMP and SRT video have' : rtmpOn ? 'RTMP video has' : 'SRT video has'} no transparency, so see-through areas show this color.`;
   const key = form.elements.rtmpKey.value.trim() || slugify(form.elements.name.value) || 'stream-key';
   $('#rtmp-url-preview').textContent = `Players connect to ${rtmpUrl(slugify(key))}`;
+  const port = Number(form.elements.srtPort.value) || 9000;
+  $('#srt-url-preview').textContent = `Receivers connect as callers to ${srtUrl(port)}${form.elements.srtPassphrase.value ? ' with the passphrase' : ''}. Use a latency at least this high on the receiver.`;
   const { w, h } = currentSize();
   bitrateOptions({ width: w, height: h, fps: $('#f-fps').value, bitrate: Number($('#f-bitrate').value || 0) });
 }
@@ -353,10 +443,10 @@ form.addEventListener('input', (e) => {
 });
 form.addEventListener('change', syncEditor);
 
-function openEditor(o) {
+function openEditor(o, preset) {
   editing = o || null;
   keyTouched = !!(o && o.rtmpKey && o.rtmpKey !== slugify(o.name));
-  const v = o || { name: '', url: '', width: 1920, height: 1080, fps: '29.97', gpu: true, ndi: true, groups: '', rtmp: false, rtmpKey: '', background: '#000000', bitrate: 0, autostart: false };
+  const v = o || { name: '', url: '', width: 1920, height: 1080, fps: '29.97', gpu: true, ndi: true, groups: '', rtmp: false, rtmpKey: '', srt: false, srtPort: nextSrtPort(null), srtLatency: 120, srtPassphrase: '', background: '#000000', bitrate: 0, autostart: false, ...(preset || {}) };
   $('#editor-title').textContent = o ? `Edit ${o.name}` : 'New output';
   $('#editor-save').textContent = o ? 'Save' : 'Add output';
   form.elements.name.value = v.name;
@@ -371,6 +461,10 @@ function openEditor(o) {
   form.elements.groups.value = v.groups;
   form.elements.rtmp.checked = v.rtmp;
   form.elements.rtmpKey.value = v.rtmpKey || slugify(v.name);
+  form.elements.srt.checked = !!v.srt;
+  form.elements.srtPort.value = v.srt ? v.srtPort : (v.srtPort && v.srtPort !== 9000 ? v.srtPort : nextSrtPort(o ? o.id : null));
+  form.elements.srtLatency.value = String(SRT_LATENCIES.includes(Number(v.srtLatency)) ? v.srtLatency : 120);
+  form.elements.srtPassphrase.value = v.srtPassphrase || '';
   form.elements.background.value = v.background;
   $('#f-bitrate').value = String(v.bitrate || 0);
   form.elements.autostart.checked = v.autostart;
@@ -397,6 +491,10 @@ form.addEventListener('submit', async (e) => {
     groups: form.elements.groups.value,
     rtmp: form.elements.rtmp.checked,
     rtmpKey: slugify(form.elements.rtmpKey.value),
+    srt: form.elements.srt.checked,
+    srtPort: Number(form.elements.srtPort.value),
+    srtLatency: Number(form.elements.srtLatency.value),
+    srtPassphrase: form.elements.srtPassphrase.value,
     background: form.elements.background.value,
     bitrate: Number($('#f-bitrate').value || 0),
     autostart: form.elements.autostart.checked,
@@ -459,6 +557,22 @@ function renderSettings(initial) {
     return li;
   })));
 
+  // scoreboard
+  const sb = state.scoreboard;
+  const sl = document.createElement('span');
+  sl.className = `lamp ${sb.listening ? 'ok' : sb.error ? 'warn' : ''}`;
+  $('#s-sb-status').replaceChildren(sl, document.createTextNode(sb.listening
+    ? `Serving the scorebug and its control panel on port ${sb.port}${sb.lan ? '' : ', on this Mac only'}.`
+    : sb.error || 'Starting…'));
+  if (initial) $('#s-sb-port').value = sb.port;
+  $('#s-sb-lan').checked = sb.lan;
+  const sbUrls = sb.listening ? [`${sb.scorebug}`, ...(sb.lanUrls || []).map((u) => `${u}/scorebug`)] : [];
+  $('#s-sb-urls').replaceChildren(...sbUrls.map((u) => {
+    const li = document.createElement('li');
+    li.textContent = u;
+    return li;
+  }));
+
   // general
   $('#s-previews').checked = s.previews;
   $('#s-login').checked = s.openAtLogin;
@@ -505,6 +619,9 @@ $('#s-ndi-locate').addEventListener('click', async () => {
 $('#s-ndi-auto').addEventListener('click', () => relay.resetNdiLibrary());
 $('#s-ndi-get').addEventListener('click', () => relay.openExternal('https://ndi.video/tools/'));
 $('#s-rtmp-apply').addEventListener('click', () => saveSettings({ rtmpPort: $('#s-rtmp-port').value }, $('#s-rtmp-error')));
+$('#s-sb-apply').addEventListener('click', () => saveSettings({ scoreboard: { port: $('#s-sb-port').value } }, $('#s-sb-error')));
+$('#s-sb-lan').addEventListener('change', (e) => saveSettings({ scoreboard: { lan: e.target.checked } }, $('#s-sb-error')));
+$('#sb-down-settings').addEventListener('click', () => openSettings('scoreboard'));
 $('#s-previews').addEventListener('change', (e) => saveSettings({ previews: e.target.checked }));
 $('#s-login').addEventListener('change', (e) => saveSettings({ openAtLogin: e.target.checked }));
 $('#s-auto').addEventListener('change', (e) => saveSettings({ updates: { auto: e.target.checked } }));
@@ -524,6 +641,7 @@ $('#s-update-install').addEventListener('click', () => relay.installUpdate());
 
 // ---- toolbar, toasts, commands ---------------------------------------------------------
 $('#add-output').addEventListener('click', () => openEditor(null));
+for (const tab of document.querySelectorAll('.view-tab')) tab.addEventListener('click', () => setView(tab.dataset.view));
 $('#empty-add').addEventListener('click', () => openEditor(null));
 $('#open-settings').addEventListener('click', () => openSettings());
 $('#ndi-indicator').addEventListener('click', () => openSettings('ndi'));
@@ -542,7 +660,9 @@ relay.onToast((t) => toast(t.text, t.kind));
 relay.onCommand((cmd) => {
   if (cmd === 'settings') openSettings();
   else if (cmd === 'updates') openSettings('updates');
-  else if (cmd === 'new-output') openEditor(null);
+  else if (cmd === 'new-output') { setView('outputs'); openEditor(null); }
+  else if (cmd === 'view-outputs') setView('outputs');
+  else if (cmd === 'view-scoreboard') setView('scoreboard');
 });
 relay.onState((s) => {
   state = s;
@@ -563,12 +683,14 @@ setInterval(() => {
   if (state && Object.values(state.runtime).some((r) => r.retryAt)) renderWall();
 }, 1000);
 
+setView(view);
 relay.getState().then((s) => {
   state = s;
   render();
-  // Deep links used by tests and the menu: #new, #edit, #settings, #updates
+  // Deep links used by tests and the menu: #new, #edit, #settings, #updates, #scoreboard
   const hash = location.hash.slice(1);
-  if (hash === 'new') openEditor(null);
+  if (hash === 'scoreboard') setView('scoreboard');
+  else if (hash === 'new') openEditor(null);
   else if (hash === 'edit' && state.outputs[0]) openEditor(state.outputs[0]);
   else if (hash === 'settings') openSettings();
   else if (hash === 'updates') openSettings('updates');

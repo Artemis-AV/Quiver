@@ -1,6 +1,8 @@
 'use strict';
 
-// Locating the bundled ffmpeg and building the encoder command line for RTMP.
+// Locating the bundled ffmpeg and building the encoder command line for RTMP
+// (FLV on stdout) and SRT (MPEG-TS on fd 3). With both on, one encode feeds
+// both through ffmpeg's tee muxer.
 
 const fs = require('fs');
 const path = require('path');
@@ -39,9 +41,28 @@ function normalizeColor(input) {
   return m ? `0x${m[1].toLowerCase()}` : '0x000000';
 }
 
-function buildArgs({ encoder, width, height, fpsN, fpsD, background, bitrateKbps }) {
+// MPEG-TS for SRT: PCR leads the timestamps by 0.2 s instead of ffmpeg's 0.7 s
+// default, and every packet is flushed to the pipe as soon as it's muxed.
+const TS_OPTIONS = { max_delay: '200000', flush_packets: '1' };
+
+function outputArgs(flv, ts) {
+  if (flv && ts) {
+    const tsOpts = Object.entries(TS_OPTIONS).map(([k, v]) => `${k}=${v}`).join(':');
+    return [
+      // FLV wants codec headers out of band; the TS muxer puts them back in band itself.
+      '-flags:v', '+global_header', '-flags:a', '+global_header',
+      '-f', 'tee', `[f=flv:flvflags=no_duration_filesize]pipe:1|[f=mpegts:${tsOpts}]pipe:3`,
+    ];
+  }
+  if (ts) return ['-f', 'mpegts', '-max_delay', TS_OPTIONS.max_delay, '-flush_packets', TS_OPTIONS.flush_packets, 'pipe:3'];
+  return ['-f', 'flv', '-flvflags', 'no_duration_filesize', 'pipe:1'];
+}
+
+function buildArgs({ encoder, width, height, fpsN, fpsD, background, bitrateKbps, flv = true, ts = false }) {
   const fps = `${fpsN}/${fpsD}`;
-  const gop = String(Math.max(1, Math.round((fpsN / fpsD) * 2)));
+  // SRT receivers can only start decoding at a keyframe, so send one every second
+  // when SRT is on; RTMP players start from the server's GOP cache instead.
+  const gop = String(Math.max(1, Math.round((fpsN / fpsD) * (ts ? 1 : 2))));
   const kbps = Math.round(bitrateKbps);
   const video = encoder === 'h264_videotoolbox'
     ? ['-c:v', 'h264_videotoolbox', '-realtime', '1', '-allow_sw', '1', '-profile:v', 'high',
@@ -54,16 +75,16 @@ function buildArgs({ encoder, width, height, fpsN, fpsD, background, bitrateKbps
     // the page, as straight-alpha BGRA frames timestamped on arrival
     '-f', 'rawvideo', '-pix_fmt', 'bgra', '-video_size', `${width}x${height}`, '-framerate', fps,
     '-use_wallclock_as_timestamps', '1', '-thread_queue_size', '32', '-i', 'pipe:0',
-    // silent stereo audio: many RTMP players expect an audio track
+    // silent stereo audio: many RTMP players and SRT decoders expect an audio track
     '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000',
-    // RTMP/H.264 has no alpha: composite over the chosen background color
+    // H.264 has no alpha: composite over the chosen background color
     '-filter_complex',
     `[0:v]setpts=PTS-STARTPTS[fg];color=c=${normalizeColor(background)}:s=${width}x${height}:r=${fps}[bg];`
       + `[bg][fg]overlay=format=auto:shortest=0:eof_action=repeat,fps=${fps},format=yuv420p[v]`,
     '-map', '[v]', '-map', '1:a',
     ...video,
     '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2',
-    '-f', 'flv', '-flvflags', 'no_duration_filesize', 'pipe:1',
+    ...outputArgs(flv, ts),
   ];
 }
 
