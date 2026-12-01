@@ -2,13 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; frame-src http://127.0.0.1:*">
   <title>Overlay Relay</title>
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <header class="toolbar">
     <h1 class="brand">Overlay Relay</h1>
+    <nav class="views" role="tablist" aria-label="Views">
+      <button type="button" role="tab" class="view-tab" id="tab-outputs" data-view="outputs" aria-selected="true">Outputs</button>
+      <button type="button" role="tab" class="view-tab" id="tab-scoreboard" data-view="scoreboard" aria-selected="false">Scoreboard<span class="air-dot" id="sb-air-dot" title="Scorebug on air" hidden></span></button>
+    </nav>
     <div class="indicators">
       <button class="indicator" id="ndi-indicator" type="button" title="NDI runtime">
         <span class="lamp"></span><span class="indicator-text"></span>
@@ -33,10 +37,19 @@
 
   <main class="wall" id="wall" aria-label="Outputs"></main>
 
+  <section class="sb-view" id="sb-view" aria-label="Scoreboard" hidden>
+    <iframe id="sb-frame" title="Scoreboard control panel"></iframe>
+    <div class="sb-down" id="sb-down" hidden>
+      <h2>The scoreboard isn’t running</h2>
+      <p id="sb-down-text"></p>
+      <button class="btn" type="button" id="sb-down-settings">Open Settings</button>
+    </div>
+  </section>
+
   <section class="empty" id="empty" hidden>
     <div class="empty-monitor" aria-hidden="true"><span></span></div>
     <h2>Send a web page out as a video source</h2>
-    <p>Each output renders one page, like a Singular output URL, and sends it over NDI with transparency, or from a built-in RTMP server.</p>
+    <p>Each output renders one page, like a Singular output URL or the built-in scorebug, and sends it over NDI with transparency, or from built-in RTMP and SRT servers.</p>
     <button class="btn primary" id="empty-add" type="button">Add output</button>
   </section>
 
@@ -107,27 +120,58 @@
           </label>
         </legend>
         <div class="group-body" data-when="rtmp">
-          <div class="field-row">
-            <div class="field">
-              <label for="f-key">Stream key</label>
-              <input id="f-key" name="rtmpKey" type="text" autocomplete="off" spellcheck="false">
-              <p class="error" data-for="rtmpKey"></p>
-            </div>
-            <div class="field narrow">
-              <label for="f-bitrate">Bitrate</label>
-              <select id="f-bitrate" name="bitrate"></select>
-            </div>
+          <div class="field">
+            <label for="f-key">Stream key</label>
+            <input id="f-key" name="rtmpKey" type="text" autocomplete="off" spellcheck="false">
+            <p class="error" data-for="rtmpKey"></p>
           </div>
           <p class="rtmp-url" id="rtmp-url-preview"></p>
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>
+          <label class="switch-row tight">
+            <span><strong>Serve over SRT</strong></span>
+            <input type="checkbox" class="switch" name="srt">
+          </label>
+        </legend>
+        <div class="group-body" data-when="srt">
+          <div class="field-row">
+            <div class="field">
+              <label for="f-srt-port">Port</label>
+              <input id="f-srt-port" name="srtPort" type="number" min="1" max="65535">
+              <p class="error" data-for="srtPort"></p>
+            </div>
+            <div class="field">
+              <label for="f-srt-latency">Latency</label>
+              <select id="f-srt-latency" name="srtLatency"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-srt-pass">Passphrase <span class="optional">optional</span></label>
+            <input id="f-srt-pass" name="srtPassphrase" type="password" autocomplete="off" spellcheck="false" placeholder="10 to 79 characters; receivers must enter the same">
+            <p class="error" data-for="srtPassphrase"></p>
+          </div>
+          <p class="rtmp-url" id="srt-url-preview"></p>
+        </div>
+      </fieldset>
+
+      <div class="encode-settings" id="encode-settings">
+        <div class="field-row">
+          <div class="field narrow">
+            <label for="f-bitrate">Bitrate</label>
+            <select id="f-bitrate" name="bitrate"></select>
+          </div>
           <div class="field color-field">
             <label for="f-bg">Background</label>
             <div class="color-row">
               <input id="f-bg" name="background" type="color" value="#000000">
-              <span class="hint">RTMP video has no transparency, so see-through areas show this color.</span>
+              <span class="hint" id="bg-hint">RTMP and SRT video have no transparency, so see-through areas show this color.</span>
             </div>
           </div>
         </div>
-      </fieldset>
+      </div>
       <p class="error" data-for="destinations"></p>
 
       <label class="switch-row">
@@ -172,6 +216,22 @@
         <ul class="url-list" id="s-rtmp-urls"></ul>
       </section>
 
+      <section class="settings-section" id="s-scoreboard">
+        <h3>Scoreboard</h3>
+        <p class="status-line" id="s-sb-status"></p>
+        <div class="field inline">
+          <label for="s-sb-port">Port</label>
+          <input id="s-sb-port" type="number" min="1024" max="65535">
+          <button class="btn" type="button" id="s-sb-apply">Apply</button>
+        </div>
+        <p class="error" id="s-sb-error"></p>
+        <label class="switch-row">
+          <span><strong>Allow other devices on the network</strong><small>Phones and tablets can run the scoreboard, and other computers can load the scorebug as a browser source. Changes need the control link.</small></span>
+          <input type="checkbox" class="switch" id="s-sb-lan">
+        </label>
+        <ul class="url-list" id="s-sb-urls"></ul>
+      </section>
+
       <section class="settings-section">
         <h3>General</h3>
         <label class="switch-row">
@@ -214,7 +274,7 @@
 
       <section class="settings-section about">
         <p id="s-version"></p>
-        <p>NDI® is a registered trademark of Vizrt NDI AB. RTMP encoding uses FFmpeg, licensed under the GPL.</p>
+        <p>NDI® is a registered trademark of Vizrt NDI AB. RTMP and SRT encoding uses FFmpeg, licensed under the GPL.</p>
       </section>
     </div>
   </dialog>
@@ -224,6 +284,7 @@
     <button type="button" role="menuitem" data-act="reload">Reload page</button>
     <button type="button" role="menuitem" data-act="open">Open page in browser</button>
     <button type="button" role="menuitem" data-act="copy-rtmp">Copy RTMP URL</button>
+    <button type="button" role="menuitem" data-act="copy-srt">Copy SRT URL</button>
     <button type="button" role="menuitem" data-act="duplicate">Duplicate</button>
     <hr>
     <button type="button" role="menuitem" data-act="delete" class="danger">Delete…</button>
@@ -257,6 +318,7 @@
         <div class="dests">
           <span class="dest dest-ndi"><b>NDI</b><span></span></span>
           <span class="dest dest-rtmp"><b>RTMP</b><span></span></span>
+          <span class="dest dest-srt"><b>SRT</b><span></span></span>
         </div>
         <p class="url"></p>
         <p class="message"></p>

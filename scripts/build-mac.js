@@ -108,7 +108,7 @@ async function main() {
     extendInfo: {
       LSUIElement: true, // engines run headless; the control app shows its Dock icon itself
       LSMinimumSystemVersion: '12.0',
-      NSLocalNetworkUsageDescription: 'Overlay Relay publishes your outputs on the local network over NDI and RTMP.',
+      NSLocalNetworkUsageDescription: 'Overlay Relay publishes your outputs on the local network over NDI, RTMP and SRT, and serves the scoreboard to phones and tablets.',
       NSBonjourServices: ['_ndi._tcp'],
     },
   });
@@ -166,6 +166,9 @@ see LICENSES.chromium.html in this bundle.
 koffi (https://koffi.dev), MIT license.
 
 Barlow typeface (https://github.com/jpt/barlow), SIL Open Font License 1.1.
+
+Roboto typeface (https://github.com/googlefonts/roboto-classic), used by the
+scorebug, SIL Open Font License 1.1.
 
 NDI® is a registered trademark of Vizrt NDI AB. Overlay Relay does not include
 the NDI runtime; it uses the one installed with NDI Tools or the NDI SDK

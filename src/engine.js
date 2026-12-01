@@ -1,7 +1,7 @@
 'use strict';
 
-// Engine mode: render one URL offscreen and publish it as an NDI source and/or
-// an RTMP stream.
+// Engine mode: render one URL offscreen and publish it as an NDI source, an
+// RTMP stream and/or an SRT stream.
 //
 // The control app starts one engine process per output, so a crashing page or
 // a per-output GPU setting only ever affects that output. It can also be run
@@ -19,12 +19,13 @@ const { parseFps, clampInt } = require('./args');
 const ndi = require('./ndi');
 const FB = require('./framebuffer');
 const ffmpeg = require('./ffmpeg');
+const { lanAddresses } = require('./rtmp/server');
 
 const { C } = FB;
 const PREVIEW_INTERVAL_MS = 500;
 const PREVIEW_WIDTH = 384;
 
-const USAGE = `Overlay Relay engine: render a web page and send it out over NDI and/or RTMP.
+const USAGE = `Overlay Relay engine: render a web page and send it out over NDI, RTMP and/or SRT.
 
 Usage:
   "Overlay Relay" --engine --name <name> --url <url> [options]
@@ -43,9 +44,14 @@ Options:
   --rtmp-port <port>   Also serve the output over RTMP from a built-in server,
                        at rtmp://<this machine>:<port>/live/<key>
   --rtmp-key <key>     RTMP stream key (default: the name, simplified)
-  --bg <#rrggbb>       Background behind transparent areas on RTMP (default #000000)
-  --bitrate <kbps>     RTMP video bitrate (default: automatic)
-  --ffmpeg <file>      ffmpeg to use for RTMP encoding
+  --srt-port <port>    Also serve the output over SRT; receivers connect as
+                       callers to srt://<this machine>:<port>
+  --srt-latency <ms>   SRT latency (default 120; a receiver may ask for more)
+  --srt-passphrase <p> Encrypt SRT (10 to 79 characters). The OR_SRT_PASSPHRASE
+                       environment variable works too and stays out of ps.
+  --bg <#rrggbb>       Background behind transparent areas on RTMP and SRT (default #000000)
+  --bitrate <kbps>     RTMP/SRT video bitrate (default: automatic)
+  --ffmpeg <file>      ffmpeg to use for RTMP/SRT encoding
 `;
 
 function slugify(s) {
@@ -72,6 +78,11 @@ function runEngine(opts) {
   const rtmpPort = opts['rtmp-port'] != null ? clampInt(opts['rtmp-port'], 1, 65535, 1935) : null;
   const wantRtmp = !!opts.rtmp || Number.isInteger(rtmpFd) || rtmpPort != null;
   const rtmpKey = slugify(opts['rtmp-key'] || name);
+  const srtPort = opts['srt-port'] != null ? clampInt(opts['srt-port'], 1, 65535, 9000) : null;
+  const wantSrt = srtPort != null;
+  const srtLatency = clampInt(opts['srt-latency'], 20, 8000, 120);
+  const srtPassphrase = typeof opts['srt-passphrase'] === 'string' ? opts['srt-passphrase'] : (process.env.OR_SRT_PASSPHRASE || '');
+  delete process.env.OR_SRT_PASSPHRASE; // keep it out of the page's processes
   const background = typeof opts.bg === 'string' ? opts.bg : '#000000';
   const bitrateKbps = clampInt(opts.bitrate, 300, 100000, 0) || ffmpeg.autoBitrateKbps(width, height, fps.n, fps.d);
   let previewOn = !!opts.preview;
@@ -84,11 +95,15 @@ function runEngine(opts) {
     const t = new Date().toTimeString().slice(0, 8);
     switch (msg.type) {
       case 'ndi': console.log(`[${t}] NDI ${msg.version} (${msg.libPath})`); break;
-      case 'live': console.log(`[${t}] "${name}" ${width}x${height} @ ${fps.label} fps${msg.ndi ? ' -> NDI' : ''}${msg.rtmp ? ' -> RTMP' : ''}`); break;
+      case 'live': console.log(`[${t}] "${name}" ${width}x${height} @ ${fps.label} fps${msg.ndi ? ' -> NDI' : ''}${msg.rtmp ? ' -> RTMP' : ''}${msg.srt ? ' -> SRT' : ''}`); break;
       case 'page': console.log(`[${t}] Page ${msg.state}${msg.detail ? `: ${msg.detail}` : ''}`); break;
       case 'stats': if (msg.changed) console.log(`[${t}] NDI: ${msg.connections} receiver(s)${msg.program ? ', on program' : ''}${msg.preview ? ', on preview' : ''}`); break;
-      case 'rtmp-encoder': console.log(`[${t}] RTMP encoder: ${msg.encoder} at ${msg.bitrateKbps} kbps`); break;
+      case 'encoder': console.log(`[${t}] Encoder: ${msg.encoder} at ${msg.bitrateKbps} kbps`); break;
+      case 'encoder-idle': console.log(`[${t}] Encoder idle: no SRT receivers`); break;
       case 'rtmp-server': console.log(`[${t}] RTMP server: ${msg.urls.join('  ')}`); break;
+      case 'srt-server': console.log(`[${t}] SRT server: ${msg.urls.join('  ')}${msg.encrypted ? ' (passphrase required)' : ''}`); break;
+      case 'srt-log': console.log(`[${t}] ${msg.message.replace(/^srt: /, 'SRT: ')}`); break;
+      case 'srt-rejected': console.log(`[${t}] SRT: refused ${msg.address}: ${msg.why}`); break;
       case 'fatal': console.error(`[${t}] Error: ${msg.message}`); break;
       case 'warn': console.error(`[${t}] Warning: ${msg.message}`); break;
       default: break;
@@ -102,7 +117,8 @@ function runEngine(opts) {
   };
   if (!name) return bail('Missing --name.', 4);
   if (!/^(https?|file|data):/i.test(url)) return bail('Missing or invalid --url (must start with http://, https:// or file://).', 4);
-  if (!wantNdi && !wantRtmp) return bail('Nothing to do: NDI is off and RTMP is not enabled.', 4);
+  if (!wantNdi && !wantRtmp && !wantSrt) return bail('Nothing to do: NDI is off and neither RTMP nor SRT is enabled.', 4);
+  if (wantSrt && srtPassphrase && (srtPassphrase.length < 10 || srtPassphrase.length > 79)) return bail('The SRT passphrase must be 10 to 79 characters long.', 4);
 
   // ---- Chromium settings (must happen before "ready") ----------------------
   if (!useGpu) app.disableHardwareAcceleration();
@@ -133,7 +149,7 @@ function runEngine(opts) {
   let reloadPage = () => {};
   let fb = null;
   let ndiWorker = null;
-  let rtmpWorker = null;
+  let encoderWorker = null;
   let rtmpServer = null;
 
   const shutdown = (code = 0) => {
@@ -143,9 +159,9 @@ function runEngine(opts) {
       Atomics.store(fb.ctrl, C.STOP, 1);
       Atomics.notify(fb.ctrl, C.STOP);
     }
-    if (rtmpWorker) rtmpWorker.postMessage({ cmd: 'stop' });
+    if (encoderWorker) encoderWorker.postMessage({ cmd: 'stop' });
     if (rtmpServer) rtmpServer.close();
-    const pending = [ndiWorker, rtmpWorker].filter(Boolean).map((w) => new Promise((r) => w.once('exit', r)));
+    const pending = [ndiWorker, encoderWorker].filter(Boolean).map((w) => new Promise((r) => w.once('exit', r)));
     Promise.race([Promise.all(pending), new Promise((r) => setTimeout(r, 2500))]).then(() => app.exit(code));
   };
   process.on('SIGTERM', () => shutdown(0));
@@ -181,7 +197,14 @@ function runEngine(opts) {
     return blankCache.get(w);
   };
 
-  const someoneWatching = () => fb && (Atomics.load(fb.ctrl, C.NDI_CONNS) > 0 || Atomics.load(fb.ctrl, C.RTMP_ON) === 1);
+  const someoneWatching = () => fb && (Atomics.load(fb.ctrl, C.NDI_CONNS) > 0 || Atomics.load(fb.ctrl, C.ENCODER_ON) === 1);
+
+  // An output thread just started wanting frames: publish the current one now,
+  // since a static page may not paint again for a while.
+  const wake = () => {
+    if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+    flush();
+  };
 
   const flush = () => {
     flushTimer = null;
@@ -242,8 +265,7 @@ function runEngine(opts) {
         } else if (msg.type === 'error') {
           resolve({ ok: false, code: 'ndi-error', message: msg.message });
         } else if (msg.type === 'wake') {
-          if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-          flush();
+          wake();
         } else if (msg.type === 'stats') {
           const changed = !lastStats || lastStats.connections !== msg.connections
             || lastStats.program !== msg.program || lastStats.preview !== msg.preview;
@@ -261,13 +283,18 @@ function runEngine(opts) {
     });
   }
 
-  function startRtmp() {
+  // One encoder thread serves RTMP and SRT. Resolves once we know whether the
+  // SRT port could be opened: { rtmp, srt, message }.
+  function startEncoder() {
     const ffmpegPath = ffmpeg.findFfmpeg(typeof opts.ffmpeg === 'string' ? opts.ffmpeg : null);
-    if (!ffmpegPath) return { ok: false, message: 'ffmpeg was not found, so RTMP is unavailable.' };
+    if (!ffmpegPath) {
+      const what = wantRtmp && wantSrt ? 'RTMP and SRT are' : wantRtmp ? 'RTMP is' : 'SRT is';
+      return Promise.resolve({ rtmp: false, srt: false, code: 'ffmpeg-missing', message: `ffmpeg was not found, so ${what} unavailable.` });
+    }
     let sink = null;
-    if (!Number.isInteger(rtmpFd)) {
+    if (wantRtmp && !Number.isInteger(rtmpFd)) {
       // Standalone: host our own RTMP server.
-      const { RtmpServer, lanAddresses } = require('./rtmp/server');
+      const { RtmpServer } = require('./rtmp/server');
       rtmpServer = new RtmpServer({ port: rtmpPort || 1935 });
       sink = rtmpServer.register(rtmpKey, name);
       rtmpServer.listen().then(() => {
@@ -278,29 +305,55 @@ function runEngine(opts) {
         shutdown(5);
       });
     }
-    const w = new Worker(path.join(__dirname, 'rtmp-worker.js'), {
-      workerData: {
-        ...fbShare(), ffmpegPath, fpsN: fps.n, fpsD: fps.d, background, bitrateKbps,
-        outFd: Number.isInteger(rtmpFd) ? rtmpFd : null, encoders: ffmpeg.encoderOrder(),
-      },
+    const proto = wantRtmp && wantSrt ? 'RTMP/SRT' : wantRtmp ? 'RTMP' : 'SRT';
+    return new Promise((resolve) => {
+      let settled = false;
+      const settle = (res) => { if (!settled) { settled = true; resolve(res); } };
+      const w = new Worker(path.join(__dirname, 'encoder-worker.js'), {
+        workerData: {
+          ...fbShare(), ffmpegPath, fpsN: fps.n, fpsD: fps.d, background, bitrateKbps,
+          outFd: Number.isInteger(rtmpFd) ? rtmpFd : null, encoders: ffmpeg.encoderOrder(),
+          flv: wantRtmp,
+          srt: wantSrt ? { port: srtPort, latencyMs: srtLatency, passphrase: srtPassphrase } : null,
+        },
+      });
+      encoderWorker = w;
+      if (!wantSrt) settle({ rtmp: true, srt: false });
+      w.on('message', (msg) => {
+        switch (msg.type) {
+          case 'flv':
+            if (!sink) break;
+            if (msg.kind === 0) sink.begin();
+            else sink.push({ type: msg.kind, timestamp: msg.timestamp, data: Buffer.from(msg.data.buffer, msg.data.byteOffset, msg.data.length) });
+            break;
+          case 'wake': wake(); break;
+          case 'encoder': emit({ type: 'encoder', encoder: msg.encoder, bitrateKbps: msg.bitrateKbps }); break;
+          case 'encoder-idle': emit({ type: 'encoder-idle' }); break;
+          case 'stats': emit({ type: 'encoder-stats', fps: msg.fps, skipped: msg.skipped }); break;
+          case 'srt-listening': {
+            const hosts = [...lanAddresses(), '127.0.0.1'];
+            emit({ type: 'srt-server', port: msg.port, encrypted: !!srtPassphrase, urls: hosts.map((h) => `srt://${h}:${msg.port}`) });
+            settle({ rtmp: wantRtmp, srt: true });
+            break;
+          }
+          case 'srt-error':
+            settle({ rtmp: wantRtmp, srt: false, code: 'srt-port', message: msg.message });
+            break;
+          case 'srt-stats': emit({ type: 'srt-stats', receivers: msg.receivers, kbps: msg.kbps, peers: msg.peers }); break;
+          case 'srt-log': if (!json) emit({ type: 'srt-log', message: msg.message }); break;
+          case 'srt-rejected': emit({ type: 'srt-rejected', address: msg.address, why: msg.why }); break;
+          case 'warn':
+          case 'error':
+            emit({ type: 'warn', message: `${proto}: ${msg.message}` });
+            break;
+          default: break;
+        }
+      });
+      w.on('error', (err) => {
+        emit({ type: 'warn', message: `${proto} encoder thread crashed: ${err.message}` });
+        settle({ rtmp: false, srt: false, code: 'encoder-crash', message: `${proto} encoder thread crashed: ${err.message}` });
+      });
     });
-    rtmpWorker = w;
-    w.on('message', (msg) => {
-      if (msg.type === 'flv' && sink) {
-        if (msg.kind === 0) sink.begin();
-        else sink.push({ type: msg.kind, timestamp: msg.timestamp, data: Buffer.from(msg.data.buffer, msg.data.byteOffset, msg.data.length) });
-      } else if (msg.type === 'encoder') {
-        emit({ type: 'rtmp-encoder', encoder: msg.encoder, bitrateKbps: msg.bitrateKbps });
-      } else if (msg.type === 'stats') {
-        emit({ type: 'rtmp-stats', fps: msg.fps, skipped: msg.skipped });
-      } else if (msg.type === 'warn') {
-        emit({ type: 'warn', message: `RTMP: ${msg.message}` });
-      } else if (msg.type === 'error') {
-        emit({ type: 'warn', message: `RTMP: ${msg.message}` });
-      }
-    });
-    w.on('error', (err) => emit({ type: 'warn', message: `RTMP thread crashed: ${err.message}` }));
-    return { ok: true };
   }
 
   const fbShare = () => ({ ctrlSab: fb.ctrlSab, dataSab: fb.dataSab, width, height });
@@ -314,25 +367,29 @@ function runEngine(opts) {
       const res = await startNdi();
       ndiOk = res.ok;
       if (!res.ok) {
-        if (!wantRtmp) {
+        if (!wantRtmp && !wantSrt) {
           emit({ type: 'fatal', code: res.code, message: res.message });
           app.exit(res.code === 'ndi-missing' ? 3 : 2);
           return;
         }
-        emit({ type: 'warn', code: res.code, message: `${res.message} Continuing with RTMP only.` });
+        const rest = wantRtmp && wantSrt ? 'RTMP and SRT' : wantRtmp ? 'RTMP' : 'SRT';
+        emit({ type: 'warn', code: res.code, message: `${res.message} Continuing with ${rest} only.` });
       }
     }
     let rtmpOk = false;
-    if (wantRtmp) {
-      const res = startRtmp();
-      rtmpOk = res.ok;
-      if (!res.ok) {
-        if (!ndiOk) {
-          emit({ type: 'fatal', code: 'ffmpeg-missing', message: res.message });
-          app.exit(2);
+    let srtOk = false;
+    if (wantRtmp || wantSrt) {
+      const res = await startEncoder();
+      rtmpOk = res.rtmp;
+      srtOk = res.srt;
+      if (res.message) {
+        if (!ndiOk && !rtmpOk && !srtOk) {
+          emit({ type: 'fatal', code: res.code, message: res.message });
+          if (encoderWorker) encoderWorker.terminate();
+          app.exit(res.code === 'srt-port' ? 5 : 2); // 5: port busy, as for RTMP; 2: as before
           return;
         }
-        emit({ type: 'warn', code: 'ffmpeg-missing', message: res.message });
+        emit({ type: 'warn', code: res.code, message: res.message });
       }
     }
 
@@ -344,7 +401,7 @@ function runEngine(opts) {
     openPage(url);
     emit({
       type: 'live', width, height, fps: fps.label, fpsN: fps.n, fpsD: fps.d, gpu: useGpu, groups,
-      ndi: ndiOk, rtmp: rtmpOk, rtmpKey, bitrateKbps,
+      ndi: ndiOk, rtmp: rtmpOk, rtmpKey, srt: srtOk, srtPort, bitrateKbps,
     });
   });
 

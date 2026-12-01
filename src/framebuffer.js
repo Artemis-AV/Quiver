@@ -1,25 +1,26 @@
 'use strict';
 
 // Lock-free frame exchange between the engine's main thread (one writer: the
-// offscreen page) and the output threads (readers: NDI and RTMP).
+// offscreen page) and the output threads (readers: NDI, and the encoder that
+// serves RTMP and SRT).
 //
 // Frames live in SLOTS shared-memory buffers. The writer always fills a slot
 // that is neither the newest one nor being read; readers always take the
 // newest finished slot. With two readers, four slots guarantee the writer
 // never waits and never touches memory a reader is using.
 //
-// Chromium hands us premultiplied BGRA; NDI and our RTMP compositor want
+// Chromium hands us premultiplied BGRA; NDI and our encoder's compositor want
 // straight alpha. The first reader to touch a slot converts it in place, and a
 // small per-slot state machine makes sure that happens exactly once.
 
 const SLOTS = 4;
-const READERS = { NDI: 0, RTMP: 1 };
+const READERS = { NDI: 0, ENCODER: 1 };
 const C = {
   LATEST: 0,   // index of the newest finished slot
   SEQ: 1,      // bumped on every publish (readers can Atomics.wait on it)
   STOP: 2,     // set to 1 to stop the readers
   NDI_CONNS: 3,// receivers connected over NDI (written by the NDI thread)
-  RTMP_ON: 4,  // 1 while the RTMP encoder wants frames
+  ENCODER_ON: 4, // 1 while the RTMP/SRT encoder wants frames
   CONV: 8,     // 8..11: per-slot alpha state: 0 premultiplied, 2 converting, 1 straight
   READ: 12,    // 12..13: slot each reader currently holds, or -1
 };

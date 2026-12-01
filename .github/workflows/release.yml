@@ -73,7 +73,10 @@ jobs:
       - name: Build the app
         run: npm run dist:mac
 
-      - name: Test the RTMP server with ffmpeg clients
+      - name: Get the SRT tools, to receive SRT in the tests (not shipped)
+        run: brew install srt
+
+      - name: Test the RTMP and SRT servers and the scoreboard
         run: PATH="$PWD/vendor/ffmpeg/darwin-arm64:$PATH" npm test
 
       - name: Get an NDI runtime and receiver for testing (not shipped)
