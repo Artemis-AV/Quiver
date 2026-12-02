@@ -3,7 +3,7 @@
 // The scoreboard's web server.
 //
 //   /scorebug            the graphic itself: a transparent 1920x1080 page that
-//                        an Overlay Relay output (or OBS, vMix...) renders
+//                        an Overlay Studio output (or OBS, vMix...) renders
 //   /control?key=...     the control panel, for the app window or a phone
 //   /events              live updates (server-sent events)
 //   /api/...             control actions; these need the key
@@ -306,7 +306,7 @@ class ScoreboardServer extends EventEmitter {
   }
 
   denied(res) {
-    this.json(res, 401, { ok: false, error: 'This needs the control key: open the control panel from Overlay Relay.' });
+    this.json(res, 401, { ok: false, error: 'This needs the control key: open the control panel from Overlay Studio.' });
   }
 
   notFound(res) {

@@ -3,7 +3,7 @@
 // Self-updater backed by GitHub Releases.
 //
 // A release is installable when it has an asset named like
-//   Overlay-Relay-<version>-mac-arm64.zip   (or -mac-universal.zip)
+//   Overlay-Studio-<version>-mac-arm64.zip   (or -mac-universal.zip)
 // and, ideally, "<that name>.sha256" next to it. The release workflow in
 // .github/workflows/release.yml publishes exactly that.
 //
@@ -48,7 +48,7 @@ function readPlistString(plist, key) {
   return m ? m[1] : null;
 }
 
-// /Applications/Overlay Relay.app when running from a packaged build.
+// /Applications/Overlay Studio.app when running from a packaged build.
 function currentBundle() {
   if (!app.isPackaged || process.platform !== 'darwin') return null;
   const bundle = path.resolve(process.execPath, '..', '..', '..');
@@ -74,7 +74,7 @@ class Updater extends EventEmitter {
     const { token } = this.getSettings().updates;
     const h = {
       Accept: 'application/vnd.github+json',
-      'User-Agent': `OverlayRelay/${app.getVersion()}`,
+      'User-Agent': `OverlayStudio/${app.getVersion()}`,
       'X-GitHub-Api-Version': '2022-11-28',
       ...extra,
     };
@@ -171,7 +171,7 @@ class Updater extends EventEmitter {
       return;
     }
     if (/AppTranslocation/.test(target)) {
-      this.set({ status: 'error', error: 'Move Overlay Relay into your Applications folder, open it from there, then update.' });
+      this.set({ status: 'error', error: 'Move Overlay Studio into your Applications folder, open it from there, then update.' });
       return;
     }
     try {
@@ -239,7 +239,7 @@ class Updater extends EventEmitter {
 }
 
 const INSTALL_SCRIPT = `#!/bin/bash
-# Overlay Relay updater: wait for the app to quit, swap the bundle, reopen it.
+# Overlay Studio updater: wait for the app to quit, swap the bundle, reopen it.
 APP_PID="$1"; TARGET="$2"; NEW_APP="$3"; LOG="$4"
 exec >>"$LOG" 2>&1
 echo "[$(date)] waiting for $APP_PID to quit"

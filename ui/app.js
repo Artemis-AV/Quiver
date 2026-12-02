@@ -165,23 +165,23 @@ function renderBanner() {
 
   if (u.status === 'available' && dismissedUpdate !== v) {
     show = true;
-    text.textContent = `Overlay Relay ${v} is available. You have ${u.current}.`;
+    text.textContent = `Overlay Studio ${v} is available. You have ${u.current}.`;
     button('What’s new', 'quiet', () => relay.openReleasePage());
     button('Not now', 'quiet', () => { dismissedUpdate = v; renderBanner(); });
     button('Install and relaunch', 'primary', () => relay.installUpdate());
   } else if (u.status === 'available-manual' && dismissedUpdate !== v) {
     show = true;
-    text.textContent = `Overlay Relay ${v} is out, but it has no download for this Mac.`;
+    text.textContent = `Overlay Studio ${v} is out, but it has no download for this Mac.`;
     button('Not now', 'quiet', () => { dismissedUpdate = v; renderBanner(); });
     button('Open on GitHub', '', () => relay.openReleasePage());
   } else if (u.status === 'downloading') {
     show = true;
-    text.textContent = `Downloading Overlay Relay ${v}…`;
+    text.textContent = `Downloading Overlay Studio ${v}…`;
     progress.hidden = false;
     $('span', progress).style.width = `${Math.round((u.progress || 0) * 100)}%`;
   } else if (u.status === 'installing') {
     show = true;
-    text.textContent = `Installing Overlay Relay ${v}…`;
+    text.textContent = `Installing Overlay Studio ${v}…`;
   } else if (u.status === 'relaunching') {
     show = true;
     text.textContent = 'Relaunching…';
@@ -618,7 +618,7 @@ function renderSettings(initial) {
   }
   $('#s-auto').checked = s.updates.auto;
   $('#s-pre').checked = s.updates.prerelease;
-  $('#s-version').textContent = `Overlay Relay ${state.appVersion}`;
+  $('#s-version').textContent = `Overlay Studio ${state.appVersion}`;
 }
 
 async function saveSettings(patch, errorEl) {
@@ -664,15 +664,15 @@ $('#ndi-indicator').addEventListener('click', () => openSettings('ndi'));
 $('#rtmp-indicator').addEventListener('click', () => openSettings('rtmp'));
 
 let toastTimer = null;
-function toast(text, kind = 'info') {
+function toast(text, kind = 'info', ms = 3500) {
   const el = $('#toast');
   el.textContent = text;
   el.className = `toast show ${kind}`;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3500);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, ms);
 }
 
-relay.onToast((t) => toast(t.text, t.kind));
+relay.onToast((t) => toast(t.text, t.kind, t.ms));
 relay.onCommand((cmd) => {
   if (cmd === 'settings') openSettings();
   else if (cmd === 'updates') openSettings('updates');

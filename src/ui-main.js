@@ -17,7 +17,6 @@ const { ScoreboardServer } = require('./scoreboard/server');
 const { DataSource } = require('./scoreboard/source');
 
 function runUI(opts) {
-  if (process.env.OR_USER_DATA) app.setPath('userData', path.resolve(process.env.OR_USER_DATA));
   if (!app.requestSingleInstanceLock()) {
     app.quit();
     return;
@@ -159,8 +158,8 @@ function runUI(opts) {
   });
   updater.on('state', push);
 
-  function toast(text, kind = 'info') {
-    if (win && !win.isDestroyed()) win.webContents.send('toast', { text, kind });
+  function toast(text, kind = 'info', ms = 3500) {
+    if (win && !win.isDestroyed()) win.webContents.send('toast', { text, kind, ms });
   }
 
   // ---- NDI runtime -----------------------------------------------------------
@@ -219,7 +218,7 @@ function runUI(opts) {
       minWidth: 640,
       minHeight: 460,
       show: false,
-      title: 'Overlay Relay',
+      title: 'Overlay Studio',
       backgroundColor: '#1e2226',
       titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
       trafficLightPosition: { x: 16, y: 18 },
@@ -234,7 +233,8 @@ function runUI(opts) {
     win.loadFile(path.join(__dirname, '..', 'ui', 'index.html'), process.env.OR_UI_HASH ? { hash: process.env.OR_UI_HASH } : undefined);
     win.once('ready-to-show', () => {
       if (!opts.hidden) win.show();
-      if (opts.updated) setTimeout(() => toast(`Updated to Overlay Relay ${app.getVersion()}.`, 'success'), 600);
+      if (opts.migrated) setTimeout(() => toast('Overlay Relay is now Overlay Studio. Your outputs and settings came with it.', 'success', 10000), 600);
+      else if (opts.updated) setTimeout(() => toast(`Updated to Overlay Studio ${app.getVersion()}.`, 'success'), 600);
       if (typeof opts['update-failed'] === 'string') setTimeout(() => explainFailedUpdate(opts['update-failed']), 600);
     });
     win.webContents.setWindowOpenHandler(({ url }) => {
@@ -260,9 +260,9 @@ function runUI(opts) {
     const exists = fs.existsSync(newApp);
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning',
-      message: 'Overlay Relay couldn’t update itself',
-      detail: 'macOS didn’t let it replace the app. To allow automatic updates, turn on Overlay Relay under System Settings → Privacy & Security → App Management, then check for updates again.'
-        + (exists ? ' Or install this update by hand: quit Overlay Relay and drag the downloaded copy into Applications.' : ''),
+      message: 'Overlay Studio couldn’t update itself',
+      detail: 'macOS didn’t let it replace the app. To allow automatic updates, turn on Overlay Studio under System Settings → Privacy & Security → App Management, then check for updates again.'
+        + (exists ? ' Or install this update by hand: quit Overlay Studio and drag the downloaded copy into Applications.' : ''),
       buttons: exists ? ['Show Download in Finder', 'Open Privacy & Security', 'OK'] : ['Open Privacy & Security', 'OK'],
       defaultId: 0,
     });
@@ -302,7 +302,7 @@ function runUI(opts) {
           { role: 'hideOthers' },
           { role: 'unhide' },
           { type: 'separator' },
-          { label: 'Quit Overlay Relay', accelerator: 'Cmd+Q', click: () => app.quit() },
+          { label: 'Quit Overlay Studio', accelerator: 'Cmd+Q', click: () => app.quit() },
         ],
       }] : []),
       {
@@ -332,7 +332,7 @@ function runUI(opts) {
       {
         role: 'help',
         submenu: [
-          { label: 'Overlay Relay on GitHub', click: () => shell.openExternal(`https://github.com/${config.settings.updates.repo}`) },
+          { label: 'Overlay Studio on GitHub', click: () => shell.openExternal(`https://github.com/${config.settings.updates.repo}`) },
           { label: 'Get NDI Tools', click: () => shell.openExternal('https://ndi.video/tools/') },
         ],
       },
@@ -441,7 +441,7 @@ function runUI(opts) {
       const u = s.updates;
       if ('repo' in p.updates) {
         const repo = String(p.updates.repo || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
-        if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return { ok: false, error: 'Enter the repository as owner/name, like Artemis-AV/overlay-relay.' };
+        if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return { ok: false, error: 'Enter the repository as owner/name, like Artemis-AV/overlay-studio.' };
         u.repo = repo;
       }
       if ('auto' in p.updates) u.auto = !!p.updates.auto;
@@ -519,12 +519,16 @@ function runUI(opts) {
       try { await app.dock.show(); } catch { /* ignore */ }
     }
     app.setAboutPanelOptions({
-      applicationName: 'Overlay Relay',
+      applicationName: 'Overlay Studio',
       applicationVersion: app.getVersion(),
       version: '',
-      credits: 'Sends web pages out over NDI and RTMP.\nNDI® is a registered trademark of Vizrt NDI AB.',
+      credits: 'Sends web pages and its own scoreboard out over NDI, RTMP and SRT.\nNDI® is a registered trademark of Vizrt NDI AB.',
       iconPath: path.join(__dirname, '..', 'ui', 'icon.png'),
     });
+    // Renamed from Overlay Relay: point the login item at the renamed app.
+    if (opts.renamed && process.platform === 'darwin' && config.settings.openAtLogin) {
+      app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] });
+    }
     buildMenu();
     probeNdi();
     await syncRtmpServer();

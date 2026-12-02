@@ -1,6 +1,6 @@
 'use strict';
 
-// A small SRT listener for sending live MPEG-TS, written for Overlay Relay's
+// A small SRT listener for sending live MPEG-TS, written for Overlay Studio's
 // encoder thread.
 //
 // Receivers (vMix, OBS, ffmpeg, hardware decoders) connect to it as callers:

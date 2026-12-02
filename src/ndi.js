@@ -22,7 +22,8 @@ function candidatePaths(preferred) {
   if (process.platform === 'darwin') {
     if (process.resourcesPath) list.push(path.join(process.resourcesPath, '..', 'Frameworks', 'libndi.dylib'));
     list.push(
-      path.join(os.homedir(), 'Library', 'Application Support', 'Overlay Relay', 'libndi.dylib'),
+      path.join(os.homedir(), 'Library', 'Application Support', 'Overlay Studio', 'libndi.dylib'),
+      path.join(os.homedir(), 'Library', 'Application Support', 'Overlay Relay', 'libndi.dylib'), // before the rename
       '/usr/local/lib/libndi.dylib',
       '/usr/local/lib/libndi.6.dylib',
       '/usr/local/lib/libndi.5.dylib',

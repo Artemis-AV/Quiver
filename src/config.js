@@ -1,13 +1,13 @@
 'use strict';
 
-// Settings and outputs, stored as JSON in ~/Library/Application Support/Overlay Relay.
+// Settings and outputs, stored as JSON in ~/Library/Application Support/Overlay Studio.
 
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { parseFps } = require('./args');
 
-const DEFAULT_REPO = (require('../package.json').build || {}).updateRepo || 'Artemis-AV/overlay-relay';
+const DEFAULT_REPO = (require('../package.json').build || {}).updateRepo || 'Artemis-AV/overlay-studio';
 
 function defaults() {
   return {
@@ -107,6 +107,8 @@ class ConfigStore {
       d.outputs = Array.isArray(raw.outputs) ? raw.outputs.map(normalizeOutput) : [];
       d.settings = { ...d.settings, ...(raw.settings || {}) };
       d.settings.updates = { ...defaults().settings.updates, ...((raw.settings || {}).updates || {}) };
+      // The repository was renamed with the app. GitHub forwards the old name, but use the new one.
+      if (/^artemis-av\/overlay-relay$/i.test(d.settings.updates.repo || '')) d.settings.updates.repo = DEFAULT_REPO;
       d.settings.rtmpPort = Math.max(1, Math.min(65535, parseInt(d.settings.rtmpPort, 10) || 1935));
       d.resume = Array.isArray(raw.resume) ? raw.resume : [];
       d.scoreboard = raw.scoreboard && typeof raw.scoreboard === 'object' ? raw.scoreboard : null;

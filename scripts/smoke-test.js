@@ -15,7 +15,9 @@
 //      then that a solid background makes NDI opaque.
 //   4. Scoreboard: the control app's scoreboard server reads a fake ScoreSight
 //      feed, and an engine renders the scorebug page from it.
-//   5. UI: the control app starts with outputs and saves screenshots.
+//   5. Rename: a copy left by an update from Overlay Relay moves its settings
+//      and (packaged) renames its bundle to Overlay Studio.
+//   6. UI: the control app starts with outputs and saves screenshots.
 // Artifacts (frames, screenshot, logs) land in ./smoke.
 
 const { spawn, execFileSync } = require('child_process');
@@ -355,6 +357,60 @@ function publisherTest() {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+// Overlay Relay -> Overlay Studio. An update from Overlay Relay leaves the new
+// app named "Overlay Relay.app", with its settings in .../Overlay Relay. On its
+// first launch the settings move to the new folder and, packaged on a Mac, the
+// app renames its bundle and relaunches from there.
+async function renameTest() {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'or-rename-'));
+  const oldData = path.join(tmp, 'data', 'Overlay Relay');
+  const newData = path.join(tmp, 'data', pkg.productName);
+  fs.mkdirSync(path.join(oldData, 'scoreboard', 'logos'), { recursive: true });
+  fs.writeFileSync(path.join(oldData, 'scoreboard', 'logos', 'home.png'), 'not really a logo');
+  fs.writeFileSync(path.join(oldData, 'config.json'), JSON.stringify({
+    version: 1,
+    outputs: [{ id: 'm', name: 'Migrated', url: page, width: 1280, height: 720, fps: '30', ndi: false, srt: true, srtPort: 19395, autostart: false }],
+    settings: { rtmpPort: 19357, updates: { auto: false, repo: 'Artemis-AV/overlay-relay' } },
+  }));
+  const shot = path.join(out, 'ui-renamed.png');
+  let launch = exe;
+  let oldApp = null;
+  let newApp = null;
+  if (!dev) {
+    oldApp = path.join(tmp, 'Overlay Relay.app');
+    newApp = path.join(tmp, `${pkg.productName}.app`);
+    execFileSync('/usr/bin/ditto', [appPath, oldApp]);
+    launch = path.join(oldApp, 'Contents', 'MacOS', pkg.productName);
+  }
+  const proc = spawn(launch, exePrefix, {
+    env: { ...process.env, OR_USER_DATA: newData, OR_SCREENSHOT: shot, OR_SCREENSHOT_DELAY: '5000' },
+    stdio: ['ignore', fs.openSync(path.join(out, 'ui-renamed.log'), 'w'), fs.openSync(path.join(out, 'ui-renamed-err.log'), 'w')],
+  });
+  const exited = new Promise((resolve) => proc.once('exit', resolve));
+  // Packaged, the first process renames the bundle and exits; the relaunched
+  // copy takes the screenshot.
+  const t0 = Date.now();
+  while (!fs.existsSync(shot) && Date.now() - t0 < 60000) await sleep(500);
+  if (dev) {
+    await Promise.race([exited, sleep(15000)]);
+  } else {
+    const running = () => { try { execFileSync('pgrep', ['-f', `${newApp}/Contents/MacOS/`]); return true; } catch { return false; } };
+    const t1 = Date.now();
+    while (running() && Date.now() - t1 < 20000) await sleep(500);
+  }
+  try { proc.kill('SIGKILL'); } catch { /* already gone */ }
+
+  if (!dev) check('Rename: the app renamed its bundle and reopened from it', fs.existsSync(newApp) && !fs.existsSync(oldApp), fs.readdirSync(tmp).join(', '));
+  check('Rename: the app opened after the rename', fs.existsSync(shot) && fs.statSync(shot).size > 10000, shot);
+  let cfg = null;
+  try { cfg = JSON.parse(fs.readFileSync(path.join(newData, 'config.json'), 'utf8')); } catch { /* checked below */ }
+  check('Rename: settings moved to the new folder', !!cfg && !fs.existsSync(oldData), fs.readdirSync(path.join(tmp, 'data')).join(', '));
+  check('Rename: outputs and logos came along', !!cfg && cfg.outputs.some((o) => o.name === 'Migrated') && fs.existsSync(path.join(newData, 'scoreboard', 'logos', 'home.png')));
+  check('Rename: updates come from the renamed repository', !!cfg && cfg.settings.updates.repo === 'Artemis-AV/overlay-studio', cfg ? cfg.settings.updates.repo : '');
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
 async function uiTest() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'or-smoke-'));
   const ndi = !!process.env.NDI_LIB;
@@ -389,6 +445,7 @@ async function uiTest() {
   await ndiTest();
   await scoreboardTest();
   publisherTest();
+  await renameTest();
   await uiTest();
   console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
   process.exit(failures ? 1 : 0);
