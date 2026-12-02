@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+  "crates/studio-mac",
   "crates/studio-core",
   "crates/studio-render",
   "crates/studio-stream",
