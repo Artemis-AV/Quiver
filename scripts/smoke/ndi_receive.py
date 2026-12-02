@@ -55,7 +55,7 @@ if source is not None:
     frame = VideoRecvFrame()
     receiver.set_video_frame(frame)
     receiver.set_source(source)
-    first = last = None
+    first = last = mid = None
     t_first = None
     count = 0
     times = []
@@ -70,6 +70,9 @@ if source is not None:
             if first is None:
                 first, t_first = snapshot(frame), now
                 result.update({"width": first[1], "height": first[2], "stride": first[3], "fourcc": int(frame.get_fourcc()), "rate": str(frame.get_frame_rate())})
+            elif mid is None and now - t_first >= 1.0:
+                # A second on: the test page's animations repeat every 3 s.
+                mid = snapshot(frame)
             if now - t_first >= seconds:
                 last = snapshot(frame)
                 break
@@ -92,8 +95,9 @@ if source is not None:
             "green25": rgba(660, 90),
             "bar": rgba(600, 645),
         }
-        result["js"] = [first_x(first[0], 240, (255, 204, 0)), first_x(img, 240, (255, 204, 0))]
-        result["css"] = [first_x(first[0], 360, (0, 224, 255)), first_x(img, 360, (0, 224, 255))]
+        later = (mid or last)[0]
+        result["js"] = [first_x(first[0], 240, (255, 204, 0)), first_x(later, 240, (255, 204, 0))]
+        result["css"] = [first_x(first[0], 360, (0, 224, 255)), first_x(later, 360, (0, 224, 255))]
         Image.fromarray(np.ascontiguousarray(img[:, :, [2, 1, 0, 3]]), "RGBA").save(out_png)
     receiver.disconnect()
 

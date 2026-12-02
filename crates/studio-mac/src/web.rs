@@ -351,6 +351,11 @@ fn to_rgba(image: &SendImage, width: u32, height: u32, space: &CGColorSpace) -> 
 }
 
 fn capture(sh: Arc<Shared>, width: u32, height: u32, fps: f64) {
+    // Fast cores for the capture thread (it paces a live video layer).
+    extern "C" {
+        fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+    }
+    unsafe { pthread_set_qos_class_self_np(0x21, 0) };
     let period = Duration::from_secs_f64(1.0 / fps.clamp(1.0, 60.0));
     let Some(space) = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB })) else { return };
     let mut serial = 0u64;

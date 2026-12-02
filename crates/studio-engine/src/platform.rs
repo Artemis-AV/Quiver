@@ -89,6 +89,10 @@ pub trait Platform: Send + Sync + 'static {
         Err("Video files need the Mac app.".into())
     }
 
+    /// Live video is (or isn't) going out: keep the app running at full
+    /// speed in the background, and the computer awake.
+    fn keep_running(&self, _on: bool) {}
+
     /// Read printed or dot-matrix text in a region (fractions of the frame).
     fn recognize_text(&self, _frame: &OwnedFrame, _region: (f32, f32, f32, f32)) -> Option<String> {
         None

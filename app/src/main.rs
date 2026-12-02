@@ -278,7 +278,7 @@ mod mac {
             .plugin(tauri_plugin_dialog::init())
             .setup(|app| {
                 let version = app.package_info().version.to_string();
-                let studio = Studio::start(Arc::new(MacPlatform), Paths::standard(), &version);
+                let studio = Studio::start(Arc::new(MacPlatform::default()), Paths::standard(), &version);
                 app.manage(studio);
                 Ok(())
             })

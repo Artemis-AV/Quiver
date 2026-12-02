@@ -5,10 +5,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 use studio_engine::platform::{Device, DisplayOut, EncodedSink, Encoder, FrameSource, OwnedFrame, Platform, Screen, WebLayer};
-use studio_mac::{capture, display, vision, vt, web};
+use studio_mac::{activity, capture, display, vision, vt, web};
 use studio_render::WebFrame;
 
-pub struct MacPlatform;
+#[derive(Default)]
+pub struct MacPlatform {
+    activity: std::sync::Mutex<Option<activity::Activity>>,
+}
 
 struct VtEncoder(vt::Encoder);
 
@@ -90,6 +93,15 @@ impl Platform for MacPlatform {
 
     fn video_file(&self, path: &Path) -> Result<Box<dyn FrameSource>, String> {
         Ok(Box::new(File(capture::VideoFile::open(path)?)))
+    }
+
+    fn keep_running(&self, on: bool) {
+        let mut a = self.activity.lock().unwrap();
+        if on && a.is_none() {
+            *a = Some(activity::begin("Sending live video"));
+        } else if !on {
+            *a = None;
+        }
     }
 
     fn recognize_text(&self, frame: &OwnedFrame, region: (f32, f32, f32, f32)) -> Option<String> {

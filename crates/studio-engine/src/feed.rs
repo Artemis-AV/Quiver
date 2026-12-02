@@ -161,6 +161,7 @@ struct Web {
 }
 
 fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
+    clock::realtime_thread();
     let (w, h) = (cfg.width, cfg.height);
     let (wu, hu) = (w as usize, h as usize);
     let stride = wu * 4;

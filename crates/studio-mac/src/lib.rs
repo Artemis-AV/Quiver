@@ -13,3 +13,5 @@ pub mod web;
 pub mod capture;
 #[cfg(target_os = "macos")]
 pub mod vision;
+#[cfg(target_os = "macos")]
+pub mod activity;

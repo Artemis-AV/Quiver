@@ -220,6 +220,9 @@ impl Studio {
         }
         drop(feeds);
 
+        let busy = !self.feeds.lock().unwrap().is_empty() || new.reader.enabled;
+        self.platform.keep_running(busy);
+
         if first || old.reader != new.reader || ndi_changed {
             let mut r = self.reader.lock().unwrap();
             *r = None;
@@ -394,6 +397,7 @@ impl Studio {
         self.feeds.lock().unwrap().clear();
         *self.rtmp.lock().unwrap() = None;
         *self.http.lock().unwrap() = None;
+        self.platform.keep_running(false);
     }
 
     pub fn data_dir(&self) -> &Path {
