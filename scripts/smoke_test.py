@@ -115,6 +115,26 @@ def print_image(path, label, width=1024):
         print(f"(couldn't print {label}: {e})")
 
 
+def window_drag(app):
+    """Drag the window by its top bar with the mouse, as a person would."""
+    dx, dy = 120, 60
+    out = None
+    try:
+        out = run(["swift", str(ROOT / "scripts" / "smoke" / "drag_window.swift"), str(app.proc.pid), "23", str(dx), str(dy)], timeout=240)
+        res = json.loads(out.stdout.strip().splitlines()[-1])
+    except Exception as e:  # noqa: BLE001
+        res = {"error": ((out.stderr or out.stdout) if out else str(e))[-300:]}
+    before, after = res.get("before"), res.get("after")
+    moved = bool(before and after) and (abs(after[0] - before[0] - dx) <= 10 and abs(after[1] - before[1] - dy) <= 10)
+    if not moved and res.get("trusted") is False:
+        # This Mac won't take mouse events from a script: check the page may
+        # at least ask for drags.
+        cap = json.loads((ROOT / "app" / "capabilities" / "default.json").read_text())
+        check("Window: the top bar may drag the window", "core:window:allow-start-dragging" in cap["permissions"], "no mouse events allowed here, so only the permission was checked")
+    else:
+        check("Window: drags by its top bar", moved, res)
+
+
 class Studio:
     """The app, started from its executable with its own settings folder."""
 
@@ -327,6 +347,7 @@ def outputs_test():
     shot = screenshot("window")
     check("Window: screenshot saved", shot.exists() and shot.stat().st_size > 10000)
     print_image(shot, "window")
+    window_drag(app)
     check("Quit: stops cleanly", app.quit())
     saved = json.loads((app.home / "settings.json").read_text())
     check("Quit: settings saved", saved["scoreboard"]["manual"]["homeScore"] == 3, saved["scoreboard"]["manual"])
