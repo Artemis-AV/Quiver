@@ -26,7 +26,7 @@
     return;
   }
 
-  // ---- talking to Overlay Relay ----------------------------------------------------
+  // ---- talking to Overlay Studio ----------------------------------------------------
 
   async function api(path, body, { method = 'POST', query = {} } = {}) {
     const qs = new URLSearchParams({ ...query, key }).toString();
@@ -42,7 +42,7 @@
       else if (!data.ok && data.error) toast(data.error, 'error');
       return data;
     } catch {
-      toast('Lost contact with Overlay Relay.', 'error');
+      toast('Lost contact with Overlay Studio.', 'error');
       return { ok: false };
     }
   }
@@ -410,7 +410,7 @@
   events.addEventListener('error', () => {
     if (events.readyState !== EventSource.OPEN) {
       $('#feed-chip .lamp').className = 'lamp warn';
-      setText($('#feed-chip-text'), 'Reconnecting to Overlay Relay…');
+      setText($('#feed-chip-text'), 'Reconnecting to Overlay Studio…');
     }
   });
   // The server only sends control state with a valid key: check once.

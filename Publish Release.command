@@ -1,16 +1,22 @@
 #!/bin/zsh
 # Publish Release: double-click in Finder to publish the version of Overlay
-# Relay that's on main. GitHub builds it on a Mac, runs every test, and only
+# Studio that's on main. GitHub builds it on a Mac, runs every test, and only
 # then publishes the release; installed copies update themselves after that.
 #
 # The first run asks for a GitHub token (README: "Publishing a release") and
-# keeps it in your Keychain as "Overlay Relay releases".
+# keeps it in your Keychain as "Overlay Studio releases".
 #
-# The script runs on the Node that's built into Overlay Relay, so nothing else
+# The script runs on the Node that's built into Overlay Studio, so nothing else
 # needs installing. The JavaScript at the end of this file is what it runs.
 
 clear 2>/dev/null
-APP="/Applications/Overlay Relay.app/Contents/MacOS/Overlay Relay"
+# The app's built-in Node: Overlay Studio, or the app before it took that name
+# (Overlay Relay, or an update to it that hasn't renamed itself yet).
+for APP in "/Applications/Overlay Studio.app/Contents/MacOS/Overlay Studio" \
+           "/Applications/Overlay Relay.app/Contents/MacOS/Overlay Studio" \
+           "/Applications/Overlay Relay.app/Contents/MacOS/Overlay Relay"; do
+  [[ -x "$APP" ]] && break
+done
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 sed -n '/^\/\/ ---- publisher ----$/,$p' "$0" > "$WORK/publish.js"
@@ -20,7 +26,7 @@ if [[ -x "$APP" ]]; then
 elif command -v node >/dev/null 2>&1; then
   node "$WORK/publish.js" "$@"
 else
-  echo "Put Overlay Relay in your Applications folder first: this script runs on the Node built into it."
+  echo "Put Overlay Studio in your Applications folder first: this script runs on the Node built into it."
   false
 fi
 STATUS=$?
@@ -38,13 +44,14 @@ const os = require('os');
 const readline = require('readline');
 
 const API = (process.env.OR_PUBLISH_API || 'https://api.github.com').replace(/\/+$/, '');
-const REPO = process.env.OR_PUBLISH_REPO || 'Artemis-AV/overlay-relay';
+const REPO = process.env.OR_PUBLISH_REPO || 'Artemis-AV/overlay-studio';
 const WORKFLOW = 'release.yml';
-const KEYCHAIN = 'Overlay Relay releases';
+const KEYCHAIN = 'Overlay Studio releases';
+const OLD_KEYCHAIN = 'Overlay Relay releases'; // where the token was kept before the rename
 const POLL_MS = Number(process.env.OR_PUBLISH_POLL_MS) || 10000;
 const TOKEN_HELP = `Make one at github.com/settings/personal-access-tokens/new:
-  - Name: Overlay Relay releases
-  - Repository access: Only select repositories, then overlay-relay
+  - Name: Overlay Studio releases
+  - Repository access: Only select repositories, then overlay-studio
   - Repository permissions: Actions: Read and write, and Contents: Read-only`;
 
 // What each step of the release workflow means, in the order it runs.
@@ -86,9 +93,9 @@ async function askHidden(question) {
 
 // ---- the token, kept in the Keychain ----------------------------------------------
 
-function keychainToken() {
+function keychainToken(service = KEYCHAIN) {
   try {
-    return execFileSync('security', ['find-generic-password', '-s', KEYCHAIN, '-w'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    return execFileSync('security', ['find-generic-password', '-s', service, '-w'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
   } catch {
     return '';
   }
@@ -97,20 +104,34 @@ function keychainToken() {
 function saveToken(token) {
   try {
     execFileSync('security', ['add-generic-password', '-s', KEYCHAIN, '-a', os.userInfo().username, '-w', token, '-U'], { stdio: 'ignore' });
+    return true;
   } catch {
     console.log('(The token couldn’t be saved in your Keychain, so you’ll be asked again next time.)');
+    return false;
   }
+}
+
+function deleteKeychainItem(service) {
+  try { execFileSync('security', ['delete-generic-password', '-s', service], { stdio: 'ignore' }); } catch { /* wasn't there */ }
 }
 
 function forgetToken() {
   if (process.env.GITHUB_TOKEN) return;
-  try { execFileSync('security', ['delete-generic-password', '-s', KEYCHAIN], { stdio: 'ignore' }); } catch { /* wasn't there */ }
+  deleteKeychainItem(KEYCHAIN);
+  deleteKeychainItem(OLD_KEYCHAIN);
 }
 
 async function getToken() {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
   const saved = keychainToken();
   if (saved) return saved;
+  // A token saved before the rename still works (GitHub tokens follow a renamed
+  // repository): keep it under the new name.
+  const old = keychainToken(OLD_KEYCHAIN);
+  if (old) {
+    if (saveToken(old)) deleteKeychainItem(OLD_KEYCHAIN);
+    return old;
+  }
   console.log(`This needs a GitHub token that can start the release workflow.\n${TOKEN_HELP}\n`);
   const token = await askHidden('Paste the token and press Return (it won’t show): ');
   if (!token) throw new StopError('No token, so nothing was published.');
@@ -131,7 +152,7 @@ async function github(method, path, { body, raw = false, allow = [] } = {}) {
         Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
         Authorization: `Bearer ${TOKEN}`,
         'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'overlay-relay-publish',
+        'User-Agent': 'overlay-studio-publish',
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -180,7 +201,7 @@ async function main() {
     return 0;
   }
 
-  console.log('Publish Overlay Relay\n');
+  console.log('Publish Overlay Studio\n');
   TOKEN = await getToken();
 
   const pkg = JSON.parse((await github('GET', `/repos/${REPO}/contents/package.json?ref=main`, { raw: true })).data);
@@ -190,7 +211,7 @@ async function main() {
 
   const existing = await github('GET', `/repos/${REPO}/releases/tags/${tag}`, { allow: [404] });
   if (existing.status !== 404) {
-    console.log(`Overlay Relay ${version} is already published:\n  ${existing.data.html_url}\n`);
+    console.log(`Overlay Studio ${version} is already published:\n  ${existing.data.html_url}\n`);
     console.log('To publish again, merge a pull request that raises the version in package.json first.');
     return 0;
   }
@@ -198,7 +219,7 @@ async function main() {
   const head = (await github('GET', `/repos/${REPO}/commits/main`)).data;
   const subject = String(head.commit.message || '').split('\n')[0];
   const latest = await github('GET', `/repos/${REPO}/releases/latest`, { allow: [404] });
-  console.log(`Ready to publish Overlay Relay ${version}`);
+  console.log(`Ready to publish Overlay Studio ${version}`);
   console.log(`  from main: ${head.sha.slice(0, 7)} “${subject}”`);
   console.log(`  ${latest.status === 404 ? 'first release' : `the latest release is ${latest.data.tag_name.replace(/^v/, '')}`}`);
   console.log('');
@@ -257,7 +278,7 @@ async function main() {
   if (run.conclusion === 'success') {
     const rel = await github('GET', `/repos/${REPO}/releases/tags/${tag}`, { allow: [404] });
     if (rel.status === 404) throw new StopError(`The run finished, but there’s no ${tag} release. Check ${runUrl}`);
-    console.log(`Published Overlay Relay ${version}`);
+    console.log(`Published Overlay Studio ${version}`);
     console.log(`  ${rel.data.html_url}`);
     console.log('\nInstalled copies offer the update within six hours, or right away from Settings → Updates → Check now.');
     return 0;

@@ -2,8 +2,9 @@
 // Publish Release.command against a fake GitHub: the publisher script is cut
 // out of the .command file exactly as the launcher does it, then run with
 // Node. Covers a release going out, a failing run, a version that's already
-// published, saying no, and a token GitHub won't accept (it must be removed
-// from the Keychain, which a stand-in `security` records).
+// published, saying no, a token GitHub won't accept (it must be removed
+// from the Keychain, which a stand-in `security` records), and a token saved
+// under the app's old name (Overlay Relay), which moves to the new one.
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
@@ -16,13 +17,14 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'or-publish-'));
 const script = path.join(work, 'publish.js');
 execFileSync('/bin/sh', ['-c', `sed -n '/^\\/\\/ ---- publisher ----$/,$p' "$1" > "$2"`, 'sh', command, script]);
 
-// A stand-in for macOS's `security`, logging each call; "find" answers with $FAKE_SAVED_TOKEN.
+// A stand-in for macOS's `security`, logging each call; "find" answers with
+// $FAKE_SAVED_TOKEN (only for $FAKE_SAVED_SERVICE, when that's set).
 const bin = path.join(work, 'bin');
 fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, 'security'), `#!/bin/sh
 echo "$@" >> "${work}/security.log"
 if [ "$1" = "find-generic-password" ]; then
-  if [ -n "$FAKE_SAVED_TOKEN" ]; then echo "$FAKE_SAVED_TOKEN"; exit 0; fi
+  if [ -n "$FAKE_SAVED_TOKEN" ] && { [ -z "$FAKE_SAVED_SERVICE" ] || [ "$3" = "$FAKE_SAVED_SERVICE" ]; }; then echo "$FAKE_SAVED_TOKEN"; exit 0; fi
   exit 44
 fi
 exit 0
@@ -51,7 +53,7 @@ function fakeGitHub({ version = '1.1.0', published = [], outcome = 'success', ba
     const base = '/repos/A/B';
     if (req.method === 'GET' && p === `${base}/contents/package.json`) {
       res.writeHead(200, { 'Content-Type': 'application/vnd.github.raw+json' });
-      return res.end(JSON.stringify({ name: 'overlay-relay', version: state.version }));
+      return res.end(JSON.stringify({ name: 'overlay-studio', version: state.version }));
     }
     if (req.method === 'GET' && p.startsWith(`${base}/releases/tags/`)) {
       const tag = p.split('/').pop();
@@ -124,9 +126,9 @@ function publish(api, { input = 'y\n', env = {} } = {}) {
     check('publishes: asks GitHub to run the release workflow on main with publish on',
       gh.state.dispatches.length === 1 && JSON.stringify(gh.state.dispatches[0]) === JSON.stringify({ ref: 'main', inputs: { publish: 'true' } }), JSON.stringify(gh.state.dispatches));
     check('publishes: sends the token', gh.state.auth.every((a) => a === 'Bearer test-token'));
-    check('publishes: shows what it will publish', /Ready to publish Overlay Relay 1\.1\.0/.test(r.out) && /95a13df “Merge pull request #2”/.test(r.out) && /latest release is 1\.0\.0/.test(r.out), r.out);
+    check('publishes: shows what it will publish', /Ready to publish Overlay Studio 1\.1\.0/.test(r.out) && /95a13df “Merge pull request #2”/.test(r.out) && /latest release is 1\.0\.0/.test(r.out), r.out);
     check('publishes: follows the steps in order', /Building the app[\s\S]*Running the tests[\s\S]*Testing the built app[\s\S]*Publishing the release/.test(r.out), r.out);
-    check('publishes: reports the release and exits 0', r.code === 0 && /Published Overlay Relay 1\.1\.0\n {2}https:\/\/github\.com\/A\/B\/releases\/tag\/v1\.1\.0/.test(r.out), `exit ${r.code}\n${r.out}`);
+    check('publishes: reports the release and exits 0', r.code === 0 && /Published Overlay Studio 1\.1\.0\n {2}https:\/\/github\.com\/A\/B\/releases\/tag\/v1\.1\.0/.test(r.out), `exit ${r.code}\n${r.out}`);
     gh.server.close();
   }
 
@@ -158,7 +160,7 @@ function publish(api, { input = 'y\n', env = {} } = {}) {
     const r = await publish(gh.url, { env: { GITHUB_TOKEN: '', FAKE_SAVED_TOKEN: 'expired-token' } });
     const log = fs.existsSync(path.join(work, 'security.log')) ? fs.readFileSync(path.join(work, 'security.log'), 'utf8') : '';
     check('a rejected token: used the saved one, removed it, explains, exits 1',
-      r.code === 1 && gh.state.auth[0] === 'Bearer expired-token' && /delete-generic-password -s Overlay Relay releases/.test(log) && /didn’t accept the saved token/.test(r.out), `exit ${r.code}\nsecurity: ${log}\n${r.out}`);
+      r.code === 1 && gh.state.auth[0] === 'Bearer expired-token' && /delete-generic-password -s Overlay Studio releases/.test(log) && /didn’t accept the saved token/.test(r.out), `exit ${r.code}\nsecurity: ${log}\n${r.out}`);
     gh.server.close();
   }
 
@@ -168,7 +170,19 @@ function publish(api, { input = 'y\n', env = {} } = {}) {
     const r = await publish(gh.url, { input: 'new-token\n', env: { GITHUB_TOKEN: '' } });
     const log = fs.existsSync(path.join(work, 'security.log')) ? fs.readFileSync(path.join(work, 'security.log'), 'utf8') : '';
     check('no saved token: asks for one, keeps it in the Keychain and uses it',
-      r.code === 0 && /Paste the token/.test(r.out) && /add-generic-password -s Overlay Relay releases -a \S+ -w new-token -U/.test(log) && gh.state.auth[0] === 'Bearer new-token', `exit ${r.code}\nsecurity: ${log}\n${r.out}`);
+      r.code === 0 && /Paste the token/.test(r.out) && /add-generic-password -s Overlay Studio releases -a \S+ -w new-token -U/.test(log) && gh.state.auth[0] === 'Bearer new-token', `exit ${r.code}\nsecurity: ${log}\n${r.out}`);
+    gh.server.close();
+  }
+
+  {
+    fs.rmSync(path.join(work, 'security.log'), { force: true });
+    const gh = await fakeGitHub({ published: ['v1.1.0'] });
+    const r = await publish(gh.url, { env: { GITHUB_TOKEN: '', FAKE_SAVED_TOKEN: 'old-token', FAKE_SAVED_SERVICE: 'Overlay Relay releases' } });
+    const log = fs.existsSync(path.join(work, 'security.log')) ? fs.readFileSync(path.join(work, 'security.log'), 'utf8') : '';
+    check('a token saved before the rename: used, and moved to the new name',
+      r.code === 0 && gh.state.auth[0] === 'Bearer old-token' && !/Paste the token/.test(r.out)
+        && /add-generic-password -s Overlay Studio releases -a \S+ -w old-token -U/.test(log) && /delete-generic-password -s Overlay Relay releases/.test(log),
+      `exit ${r.code}\nsecurity: ${log}\n${r.out}`);
     gh.server.close();
   }
 

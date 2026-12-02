@@ -1,4 +1,4 @@
-# Working on Overlay Relay
+# Working on Overlay Studio
 
 Elijah reviews, merges and publishes. Claude proposes changes as pull requests and never merges or publishes.
 
@@ -7,6 +7,10 @@ Elijah reviews, merges and publishes. Claude proposes changes as pull requests a
 - Every change goes through a pull request, code and Markdown alike: work on a branch, push it, open a PR against `main`. Never push to `main`.
 - Keep `README.md` current in the same PR when a change affects how the app is used or released.
 - In the PR description, say what changed in plain words, how it was tested, and whether the PR raises the version.
+
+## Names
+
+- The app was called Overlay Relay up to 1.1.0 (repo `Artemis-AV/overlay-relay`). Its bundle ID stays `com.artemis-av.overlay-relay`: installed copies only accept updates with the same ID, and macOS keeps permissions by it. `src/rename.js` moves an updated copy to the new name.
 
 ## Versions and releases
 

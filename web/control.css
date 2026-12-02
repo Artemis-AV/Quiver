@@ -1,5 +1,5 @@
 /* Scoreboard control panel: the same dark, multiviewer-like look as the
-   Overlay Relay window. Two columns in the app window, one on a phone. */
+   Overlay Studio window. Two columns in the app window, one on a phone. */
 
 @font-face { font-family: 'Barlow'; src: url('/fonts/barlow-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Barlow'; src: url('/fonts/barlow-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }

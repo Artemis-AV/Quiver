@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Builds dist/Overlay-Relay-<version>-mac-<arch>.zip (+ .sha256).
+// Builds dist/Overlay-Studio-<version>-mac-<arch>.zip (+ .sha256).
 // Runs on macOS (used by the release workflow) and on Linux (cross-build).
 //
 //   npm run dist:mac            # arm64 (Apple Silicon)
@@ -108,7 +108,7 @@ async function main() {
     extendInfo: {
       LSUIElement: true, // engines run headless; the control app shows its Dock icon itself
       LSMinimumSystemVersion: '12.0',
-      NSLocalNetworkUsageDescription: 'Overlay Relay publishes your outputs on the local network over NDI, RTMP and SRT, and serves the scoreboard to phones and tablets.',
+      NSLocalNetworkUsageDescription: 'Overlay Studio publishes your outputs on the local network over NDI, RTMP and SRT, and serves the scoreboard to phones and tablets.',
       NSBonjourServices: ['_ndi._tcp'],
     },
   });
@@ -154,7 +154,7 @@ async function main() {
   log(`done: ${zip} (${(fs.statSync(zip).size / 1048576).toFixed(1)} MB)`);
 }
 
-const NOTICES = `Overlay Relay includes third-party software:
+const NOTICES = `Overlay Studio includes third-party software:
 
 FFmpeg (https://ffmpeg.org), licensed under the GNU GPL v2 or later. This build
 comes from the imageio-ffmpeg project (https://github.com/imageio/imageio-ffmpeg);
@@ -170,7 +170,7 @@ Barlow typeface (https://github.com/jpt/barlow), SIL Open Font License 1.1.
 Roboto typeface (https://github.com/googlefonts/roboto-classic), used by the
 scorebug, SIL Open Font License 1.1.
 
-NDI® is a registered trademark of Vizrt NDI AB. Overlay Relay does not include
+NDI® is a registered trademark of Vizrt NDI AB. Overlay Studio does not include
 the NDI runtime; it uses the one installed with NDI Tools or the NDI SDK
 (https://ndi.video).
 `;

@@ -1,4 +1,4 @@
-# Overlay Relay
+# Overlay Studio
 
 A Mac app that renders a web page, like a [Singular.live](https://www.singular.live) output URL or its own basketball scorebug, and sends it out as a video source:
 
@@ -12,12 +12,14 @@ It does the same job as Singular Recast, which is Windows-only. Each output is a
 
 It also has a **Scoreboard**: a basketball scorebug in the style of overlays.uno's "Bold" scorebug, fed live from [ScoreSight](https://github.com/locaal-ai/scoresight) (or any XML or JSON feed), and run from the app window or a phone.
 
+Overlay Studio was called Overlay Relay up to version 1.1.0.
+
 ## Install
 
-1. Download `Overlay-Relay-<version>-mac-arm64.zip` from [Releases](https://github.com/Artemis-AV/overlay-relay/releases) and unzip it.
-2. Move **Overlay Relay** into **Applications**.
+1. Download `Overlay-Studio-<version>-mac-arm64.zip` from [Releases](https://github.com/Artemis-AV/overlay-studio/releases) and unzip it.
+2. Move **Overlay Studio** into **Applications**.
 3. Open it. The app isn't notarized by Apple, so the first launch is blocked. Go to **System Settings → Privacy & Security** and choose **Open Anyway**. You only need to do this once.
-4. For NDI, install [NDI Tools](https://ndi.video/tools/), which includes the NDI runtime. Overlay Relay finds it automatically. RTMP works without it.
+4. For NDI, install [NDI Tools](https://ndi.video/tools/), which includes the NDI runtime. Overlay Studio finds it automatically. RTMP works without it.
 
 Requires an Apple Silicon Mac running macOS 12 or later.
 
@@ -29,7 +31,7 @@ Requires an Apple Silicon Mac running macOS 12 or later.
 - **RTMP**: each output has its own stream key on the shared server.
 - **SRT**: each output listens on its own UDP port (9000, 9001...). In vMix, add an SRT input in *Caller* mode with the Mac's address and that port; in OBS, add a Media Source with `srt://<mac>:9000?mode=caller`. Several receivers can connect at once. Set a latency (120 ms by default; a receiver asking for more gets more) and, if you like, a passphrase of 10 to 79 characters that receivers must match. With SRT alone, nothing is encoded until a receiver connects.
 - **Start / Stop** each output. Live thumbnails show what's being sent. When a receiver puts the NDI source on program or preview, the tile's label turns red or green, like tally on a multiviewer.
-- Closing the window keeps outputs running. Quitting the app stops them. **Start when Overlay Relay opens** plus **Open at login** gives you an unattended setup.
+- Closing the window keeps outputs running. Quitting the app stops them. **Start when Overlay Studio opens** plus **Open at login** gives you an unattended setup.
 - If a page fails to load, the output goes transparent rather than broadcasting an error page, and the app retries with a growing delay. If an output's process stops unexpectedly, the app restarts it.
 
 ## Scoreboard
@@ -39,7 +41,7 @@ The **Scoreboard** tab runs a basketball scorebug: team logos and colors, scores
 **With ScoreSight**
 
 1. In ScoreSight, name your boxes `Home Score`, `Away Score`, `Time` and `Period` (and `Shot Clock`, `Home Fouls`, `Away Fouls` if you read them), and turn on its HTTP server.
-2. Overlay Relay reads `http://127.0.0.1:18099/xml` five times a second. **Data feed** shows the connection, every box it finds, and which box feeds which field. Pick a different box for any field there.
+2. Overlay Studio reads `http://127.0.0.1:18099/xml` five times a second. **Data feed** shows the connection, every box it finds, and which box feeds which field. Pick a different box for any field there.
 3. Readings that don't look right (a clock like `5:#`, a score of `abc`, anything ScoreSight marks as failed) are skipped, so the last good value stays on air. By default a score or foul count must read the same twice in a row before it changes, which filters OCR flicker; set that to 1 reading for no delay.
 
 ScoreSight's JSON feed (`/json`) works too, and so does any other XML or JSON feed, from a URL or from a file another app keeps rewriting: fields are listed by name or by path, so map whichever ones carry the values.
@@ -66,7 +68,7 @@ Switch any field to **Manual** in the Data feed table, and its controls appear: 
 The renderer can run without the window, using the same flags as Recast's `cef-ndi`:
 
 ```sh
-"/Applications/Overlay Relay.app/Contents/MacOS/Overlay Relay" --engine \
+"/Applications/Overlay Studio.app/Contents/MacOS/Overlay Studio" --engine \
   --name "Scorebug" --url "https://app.singular.live/output/.../Output" \
   --width 1920 --height 1080 --fps 29.97 [--group Public] [--disable-gpu] \
   [--rtmp-port 1935 --rtmp-key scorebug] [--srt-port 9000 --srt-latency 120] \
@@ -83,9 +85,11 @@ Run with `--engine --help` for every option.
 
 The app checks this repository's GitHub Releases when it launches and every six hours after that. You can also check from **Settings → Updates**. To install an update, it downloads the release zip, verifies the `.sha256` checksum, bundle ID, version and code signature, swaps the app bundle, and relaunches. Outputs that were live start again automatically.
 
-If macOS blocks the swap, the app explains what happened and shows you the downloaded copy so you can install it by hand. To let future updates through, turn on Overlay Relay under **System Settings → Privacy & Security → App Management**.
+If macOS blocks the swap, the app explains what happened and shows you the downloaded copy so you can install it by hand. To let future updates through, turn on Overlay Studio under **System Settings → Privacy & Security → App Management**.
 
 For a private repository, add a read-only token under **Settings → Updates**.
+
+**From Overlay Relay**: Overlay Relay updates to Overlay Studio like any other update. On its first launch, the new version renames itself to Overlay Studio in Applications and moves its settings to `~/Library/Application Support/Overlay Studio`, so your outputs, scoreboard and logos come with it. If macOS doesn't allow the rename, it keeps working under the old file name, and you can rename it in Finder. The bundle ID stays `com.artemis-av.overlay-relay`, so macOS permissions and updates carry over.
 
 ## Changes and releases
 
@@ -94,15 +98,15 @@ Changes arrive as pull requests. Every pull request and every merge into `main` 
 ### Publishing a release
 
 1. Merge the pull requests that should go out. A pull request that changes the app raises `version` in `package.json`.
-2. Double-click **Publish Release.command** (in `~/Developer/Overlay Relay`, or at the top of this repository). It shows the version on `main` and the latest release, and asks you to type `y`.
+2. Double-click **Publish Release.command** (in `~/Developer/Overlay Studio`, or at the top of this repository). It shows the version on `main` and the latest release, and asks you to type `y`.
 3. GitHub builds that version on a Mac, runs every test, and publishes the release only if they all pass. The window follows along (about 6 minutes) and ends with the release link. You can close it early; the release still goes out.
 
 Installed copies offer the update within six hours, or right away from **Settings → Updates → Check now**. A version is published once: to publish again, merge a pull request that raises the version.
 
-The command needs Overlay Relay in your Applications folder, because it runs on the app's built-in Node. The first time, it asks for a GitHub token and keeps it in your Keychain as "Overlay Relay releases". To make one, go to github.com/settings/personal-access-tokens/new:
+The command needs Overlay Studio in your Applications folder, because it runs on the app's built-in Node. The first time, it asks for a GitHub token and keeps it in your Keychain as "Overlay Studio releases" (a token saved as "Overlay Relay releases" moves over and keeps working). To make one, go to github.com/settings/personal-access-tokens/new:
 
-- **Name**: Overlay Relay releases
-- **Repository access**: Only select repositories, then **overlay-relay**
+- **Name**: Overlay Studio releases
+- **Repository access**: Only select repositories, then **overlay-studio**
 - **Repository permissions**: **Actions**: Read and write, and **Contents**: Read-only
 
 If GitHub stops accepting the token (for example, once it expires), the command removes it and asks for a new one next time.
@@ -115,7 +119,7 @@ npm start            # run the app
 npm test             # RTMP, SRT, scoreboard and Publish Release tests (needs ffmpeg on PATH, and an
                      #   SRT receiver: ffmpeg built with libsrt, or `brew install srt`)
 SMOKE_DEV=1 node scripts/smoke-test.js   # end-to-end checks without packaging
-npm run dist:mac     # dist/Overlay-Relay-<version>-mac-arm64.zip
+npm run dist:mac     # dist/Overlay-Studio-<version>-mac-arm64.zip
 ```
 
 `dist:mac` also works on Linux. There it signs with [`rcodesign`](https://github.com/indygreg/apple-platform-rs) instead of `codesign`.

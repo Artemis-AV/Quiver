@@ -7,7 +7,7 @@
 // a per-output GPU setting only ever affects that output. It can also be run
 // by hand, like Recast's cef-ndi runtime:
 //
-//   "Overlay Relay.app/Contents/MacOS/Overlay Relay" --engine \
+//   "Overlay Studio.app/Contents/MacOS/Overlay Studio" --engine \
 //       --name "Scorebug" --url "https://..." --width 1920 --height 1080 --fps 29.97
 
 const { app, BrowserWindow, session, nativeImage } = require('electron');
@@ -25,10 +25,10 @@ const { C } = FB;
 const PREVIEW_INTERVAL_MS = 500;
 const PREVIEW_WIDTH = 384;
 
-const USAGE = `Overlay Relay engine: render a web page and send it out over NDI, RTMP and/or SRT.
+const USAGE = `Overlay Studio engine: render a web page and send it out over NDI, RTMP and/or SRT.
 
 Usage:
-  "Overlay Relay" --engine --name <name> --url <url> [options]
+  "Overlay Studio" --engine --name <name> --url <url> [options]
 
 Options:
   --name <text>        Output name; also the NDI source name (required)
@@ -143,7 +143,7 @@ function runEngine(opts) {
   // Present a plain Chrome user agent (some sites dislike "Electron/x.y").
   app.userAgentFallback = app.userAgentFallback
     .replace(/\sElectron\/\S+/, '')
-    .replace(/\s(?:overlay-relay|Overlay Relay)\/\S+/i, '');
+    .replace(/\s(?:overlay-studio|Overlay Studio)\/\S+/i, '');
 
   app.on('window-all-closed', () => { /* stay alive; the window is offscreen */ });
 

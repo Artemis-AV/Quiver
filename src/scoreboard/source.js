@@ -63,7 +63,7 @@ function friendlyError(err) {
   if (code === 'ECONNREFUSED') return 'Nothing is answering at that address. Is ScoreSight running with its HTTP server on?';
   if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'That host name could not be found.';
   if (code === 'ENOENT') return 'That file does not exist.';
-  if (code === 'EACCES') return 'Overlay Relay is not allowed to read that file.';
+  if (code === 'EACCES') return 'Overlay Studio is not allowed to read that file.';
   if (code === 'ECONNRESET') return 'The connection was reset.';
   return (err && err.message) || String(err);
 }

@@ -11,5 +11,14 @@ const opts = parseArgs(process.argv.slice(1));
 if (opts.engine) {
   require('./engine').runEngine(opts);
 } else {
-  require('./ui-main').runUI(opts);
+  const { app } = require('electron');
+  const path = require('path');
+  // Tests (and side-by-side copies) keep their settings somewhere else.
+  if (process.env.OR_USER_DATA) app.setPath('userData', path.resolve(process.env.OR_USER_DATA));
+  // Coming from Overlay Relay: take the new name before anything else runs.
+  const rename = require('./rename');
+  if (!rename.renameBundle()) {
+    if (rename.migrateUserData()) opts.migrated = true;
+    require('./ui-main').runUI(opts);
+  }
 }

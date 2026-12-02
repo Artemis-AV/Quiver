@@ -1,6 +1,6 @@
 {
-  "name": "overlay-relay",
-  "productName": "Overlay Relay",
+  "name": "overlay-studio",
+  "productName": "Overlay Studio",
   "version": "1.2.0",
   "description": "Send any web page or HTML overlay (like a Singular.live output or the built-in basketball scorebug) out as an NDI source with alpha, or from built-in RTMP and SRT servers.",
   "main": "src/main.js",
@@ -21,11 +21,11 @@
   "author": "Artemis-AV",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Artemis-AV/overlay-relay.git"
+    "url": "https://github.com/Artemis-AV/overlay-studio.git"
   },
   "build": {
     "appId": "com.artemis-av.overlay-relay",
     "copyright": "Copyright © 2026 Artemis-AV",
-    "updateRepo": "Artemis-AV/overlay-relay"
+    "updateRepo": "Artemis-AV/overlay-studio"
   }
 }
