@@ -65,13 +65,16 @@ if source is not None:
             now = time.time()
             count += 1
             times.append(now)
-            snap = snapshot(frame)
+            # Copy only the first and last frames: copying each one would make
+            # this receiver, not the sender, set the frame rate.
             if first is None:
-                first, t_first = snap, now
-                result.update({"width": snap[1], "height": snap[2], "stride": snap[3], "fourcc": int(frame.get_fourcc()), "rate": str(frame.get_frame_rate())})
-            last = snap
+                first, t_first = snapshot(frame), now
+                result.update({"width": first[1], "height": first[2], "stride": first[3], "fourcc": int(frame.get_fourcc()), "rate": str(frame.get_frame_rate())})
             if now - t_first >= seconds:
+                last = snapshot(frame)
                 break
+    if first is not None and last is None:
+        last = snapshot(frame)
     if last is not None:
         img = last[0]
 

@@ -771,6 +771,17 @@ function updateSettings() {
   if (el.textContent !== txt) el.textContent = txt;
 }
 
+// Live previews cost the outputs a little: stop them while the window is hidden.
+document.addEventListener('visibilitychange', () => {
+  for (const img of document.querySelectorAll('img[data-src]')) {
+    if (document.hidden) {
+      img.removeAttribute('src');
+      img.dataset.src = '';
+    }
+  }
+  if (!document.hidden) render();
+});
+
 // ---- start ---------------------------------------------------------------------------------
 
 (async () => {
