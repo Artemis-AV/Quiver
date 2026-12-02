@@ -14,10 +14,12 @@ use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThr
 use objc2_app_kit::{NSBackingStoreType, NSColor, NSImage, NSScreen, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask};
 use objc2_core_foundation::{CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{kCGColorSpaceSRGB, CGColorSpace, CGImage, CGWindowLevelForKey, CGWindowLevelKey};
-use objc2_foundation::{ns_string, NSError, NSNumber, NSObjectNSKeyValueCoding, NSObjectProtocol, NSString, NSURLRequest, NSURL};
+use objc2_foundation::{
+    ns_string, NSError, NSHTTPURLResponse, NSNumber, NSObjectNSKeyValueCoding, NSObjectProtocol, NSString, NSURLRequest, NSURL,
+};
 use objc2_web_kit::{
-    WKAudiovisualMediaTypes, WKNavigation, WKNavigationDelegate, WKSnapshotConfiguration, WKUserScript, WKUserScriptInjectionTime, WKWebView,
-    WKWebViewConfiguration,
+    WKAudiovisualMediaTypes, WKNavigation, WKNavigationDelegate, WKNavigationResponse, WKNavigationResponsePolicy, WKSnapshotConfiguration,
+    WKUserScript, WKUserScriptInjectionTime, WKWebView, WKWebViewConfiguration,
 };
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -60,8 +62,27 @@ extern "C" {
     fn CGContextRelease(c: *mut c_void);
 }
 
+/// How the page is loading, shared by the web view's delegate (main thread)
+/// and the capture thread.
+#[derive(Default)]
+struct Loading {
+    status: Mutex<String>,
+    /// When to load the page again after it failed.
+    retry_at: Mutex<Option<Instant>>,
+    failures: std::sync::atomic::AtomicU32,
+}
+
+impl Loading {
+    fn failed(&self, why: String) {
+        let n = self.failures.fetch_add(1, Ordering::SeqCst);
+        let wait = Duration::from_secs((2u64 << n.min(4)).min(30));
+        *self.status.lock().unwrap() = format!("{why} Trying again in {} s.", wait.as_secs());
+        *self.retry_at.lock().unwrap() = Some(Instant::now() + wait);
+    }
+}
+
 struct Ivars {
-    status: Arc<Mutex<String>>,
+    loading: Arc<Loading>,
 }
 
 define_class!(
@@ -74,34 +95,81 @@ define_class!(
     unsafe impl NSObjectProtocol for Navigation {}
 
     unsafe impl WKNavigationDelegate for Navigation {
+        /// An error page (404, 500…) never goes on air: keep what was showing
+        /// (nothing, the first time) and try again.
+        #[unsafe(method(webView:decidePolicyForNavigationResponse:decisionHandler:))]
+        fn decide_response(&self, _web: &WKWebView, response: &WKNavigationResponse, handler: &block2::DynBlock<dyn Fn(WKNavigationResponsePolicy)>) {
+            let code = unsafe {
+                if response.isForMainFrame() {
+                    response.response().downcast::<NSHTTPURLResponse>().map(|r| r.statusCode()).unwrap_or(0)
+                } else {
+                    0
+                }
+            };
+            if code >= 400 {
+                self.ivars().loading.failed(format!("The page answered {code}."));
+                handler.call((WKNavigationResponsePolicy::Cancel,));
+            } else {
+                handler.call((WKNavigationResponsePolicy::Allow,));
+            }
+        }
+
         #[unsafe(method(webView:didFinishNavigation:))]
         fn did_finish(&self, _web: &WKWebView, _nav: Option<&WKNavigation>) {
-            *self.ivars().status.lock().unwrap() = "Showing".into();
+            let l = &self.ivars().loading;
+            l.failures.store(0, Ordering::SeqCst);
+            *l.status.lock().unwrap() = "Showing".into();
         }
 
         #[unsafe(method(webView:didFailNavigation:withError:))]
         fn did_fail(&self, _web: &WKWebView, _nav: Option<&WKNavigation>, error: &NSError) {
-            *self.ivars().status.lock().unwrap() = format!("Couldn't load the page: {}", error.localizedDescription());
+            if !cancelled(error) {
+                self.ivars().loading.failed(format!("Couldn't load the page: {}.", error.localizedDescription()));
+            }
         }
 
         #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
         fn did_fail_provisional(&self, _web: &WKWebView, _nav: Option<&WKNavigation>, error: &NSError) {
-            *self.ivars().status.lock().unwrap() = format!("Couldn't load the page: {}", error.localizedDescription());
+            if !cancelled(error) {
+                self.ivars().loading.failed(format!("Couldn't load the page: {}.", error.localizedDescription()));
+            }
         }
 
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]
         fn crashed(&self, web: &WKWebView) {
-            *self.ivars().status.lock().unwrap() = "The page stopped; reloading".into();
+            *self.ivars().loading.status.lock().unwrap() = "The page stopped; reloading.".into();
             unsafe { web.reload() };
         }
     }
 );
+
+/// Our own cancel (of an error page), or a load replaced by the next one.
+fn cancelled(error: &NSError) -> bool {
+    let domain = error.domain().to_string();
+    (domain == "NSURLErrorDomain" && error.code() == -999) || (domain == "WebKitErrorDomain" && error.code() == 102)
+}
 
 struct Objects {
     window: Retained<NSWindow>,
     web: Retained<WKWebView>,
     _nav: Retained<Navigation>,
     scale: f64,
+    url: String,
+}
+
+impl Objects {
+    fn load(&self) -> Result<(), String> {
+        unsafe {
+            let u = NSURL::URLWithString(&NSString::from_str(&self.url)).ok_or("That address isn't valid.")?;
+            if self.url.starts_with("file://") {
+                let dir = u.URLByDeletingLastPathComponent().unwrap_or_else(|| u.clone());
+                self.web.loadFileURL_allowingReadAccessToURL(&u, &dir);
+            } else {
+                self.web.loadRequest(&NSURLRequest::requestWithURL(&u));
+            }
+        }
+        Ok(())
+    }
 }
 
 impl Drop for Objects {
@@ -116,7 +184,7 @@ struct Shared {
     objects: MainThreadBound<RefCell<Option<Objects>>>,
     stop: AtomicBool,
     latest: Mutex<Option<(u64, Arc<WebFrame>)>>,
-    status: Arc<Mutex<String>>,
+    loading: Arc<Loading>,
 }
 
 pub struct WebLayer {
@@ -127,7 +195,7 @@ pub struct WebLayer {
 struct SendImage(CFRetained<CGImage>);
 unsafe impl Send for SendImage {}
 
-fn create(mtm: MainThreadMarker, url: &str, width: u32, height: u32, status: Arc<Mutex<String>>) -> Result<Objects, String> {
+fn create(mtm: MainThreadMarker, url: &str, width: u32, height: u32, loading: Arc<Loading>) -> Result<Objects, String> {
     let (w, h) = (width as f64, height as f64);
     unsafe {
         let config = WKWebViewConfiguration::new(mtm);
@@ -148,7 +216,7 @@ fn create(mtm: MainThreadMarker, url: &str, width: u32, height: u32, status: Arc
         if responds {
             let _: () = msg_send![&web, _setWindowOcclusionDetectionEnabled: false];
         }
-        let nav = Navigation::alloc(mtm).set_ivars(Ivars { status });
+        let nav = Navigation::alloc(mtm).set_ivars(Ivars { loading });
         let nav: Retained<Navigation> = msg_send![super(nav), init];
         web.setNavigationDelegate(Some(ProtocolObject::from_ref(&*nav)));
 
@@ -174,28 +242,22 @@ fn create(mtm: MainThreadMarker, url: &str, width: u32, height: u32, status: Arc
         window.setFrameOrigin(CGPoint::new(0.0, 0.0));
         window.orderFrontRegardless();
 
-        if url.starts_with("file://") {
-            let u = NSURL::URLWithString(&NSString::from_str(url)).ok_or("That file address isn't valid.")?;
-            let dir = u.URLByDeletingLastPathComponent().unwrap_or_else(|| u.clone());
-            web.loadFileURL_allowingReadAccessToURL(&u, &dir);
-        } else {
-            let u = NSURL::URLWithString(&NSString::from_str(url)).ok_or("That address isn't valid.")?;
-            web.loadRequest(&NSURLRequest::requestWithURL(&u));
-        }
         let scale = NSScreen::mainScreen(mtm).map(|s| s.backingScaleFactor()).unwrap_or(1.0);
-        Ok(Objects { window, web, _nav: nav, scale })
+        let objects = Objects { window, web, _nav: nav, scale, url: url.to_string() };
+        objects.load()?;
+        Ok(objects)
     }
 }
 
 impl WebLayer {
     pub fn open(url: &str, width: u32, height: u32, fps: f64) -> Result<WebLayer, String> {
-        let status = Arc::new(Mutex::new("Loading".to_string()));
-        let (u, st) = (url.to_string(), status.clone());
+        let loading = Arc::new(Loading { status: Mutex::new("Loading".to_string()), ..Default::default() });
+        let (u, l) = (url.to_string(), loading.clone());
         let objects = run_on_main(move |mtm| -> Result<MainThreadBound<RefCell<Option<Objects>>>, String> {
-            let o = create(mtm, &u, width, height, st)?;
+            let o = create(mtm, &u, width, height, l)?;
             Ok(MainThreadBound::new(RefCell::new(Some(o)), mtm))
         })?;
-        let shared = Arc::new(Shared { objects, stop: AtomicBool::new(false), latest: Mutex::new(None), status });
+        let shared = Arc::new(Shared { objects, stop: AtomicBool::new(false), latest: Mutex::new(None), loading });
         let sh = shared.clone();
         let thread = std::thread::Builder::new()
             .name("web layer".into())
@@ -209,7 +271,7 @@ impl WebLayer {
     }
 
     pub fn status(&self) -> String {
-        self.shared.status.lock().unwrap().clone()
+        self.shared.loading.status.lock().unwrap().clone()
     }
 }
 
@@ -296,6 +358,18 @@ fn capture(sh: Arc<Shared>, width: u32, height: u32, fps: f64) {
     let mut last = Instant::now() - Duration::from_secs(10);
     while !sh.stop.load(Ordering::SeqCst) {
         let started = Instant::now();
+        // Load a page that failed again, when it's time.
+        let due = sh.loading.retry_at.lock().unwrap().is_some_and(|t| Instant::now() >= t);
+        if due {
+            *sh.loading.retry_at.lock().unwrap() = None;
+            *sh.loading.status.lock().unwrap() = "Loading".into();
+            let s = sh.clone();
+            run_on_main(move |mtm| {
+                if let Some(o) = s.objects.get(mtm).borrow().as_ref() {
+                    let _ = o.load();
+                }
+            });
+        }
         // A change shows up in the snapshot a frame or two later, so keep
         // capturing for a few frames after the page last changed.
         if take_dirty(&sh) {

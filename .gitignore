@@ -1,6 +1,6 @@
 target/
 dist/
-smoke/
+/smoke/
 app/gen/
 __pycache__/
 .venv/

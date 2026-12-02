@@ -214,7 +214,11 @@ def outputs_test():
     key = "0123456789abcdef01234567"
     feed = {
         "name": "Smoke", "width": 1280, "height": 720, "fps": "29.97",
-        "layers": [{"kind": "web", "url": f"http://127.0.0.1:{page_port}/testpage.html"}, {"kind": "scorebug"}],
+        "layers": [
+            {"kind": "web", "url": f"http://127.0.0.1:{page_port}/missing.html"},
+            {"kind": "web", "url": f"http://127.0.0.1:{page_port}/testpage.html"},
+            {"kind": "scorebug"},
+        ],
         "ndi": True, "srt": True, "srtPort": srt_port, "rtmp": True, "rtmpKey": "smoke", "background": "#00ff00",
     }
     settings = {"feeds": [feed], "rtmpPort": rtmp_port, "phone": {"enabled": True, "port": phone_port, "key": key}}
@@ -234,6 +238,8 @@ def outputs_test():
     check("Phone control: buttons change the score", app.state()["scoreboard"]["display"]["home"]["score"] == "3")
     web = wait_for(lambda: next((l for f in app.state()["feeds"] for l in f["status"]["layers"] if l["status"] == "Showing"), None), 30)
     check("Web overlay: the page loads", bool(web), json.dumps(app.state()["feeds"][0]["status"]["layers"]))
+    missing = wait_for(lambda: next((l for f in app.state()["feeds"] for l in f["status"]["layers"] if "404" in l["status"]), None), 30)
+    check("Web overlay: an error page stays off air and is tried again", bool(missing), json.dumps(app.state()["feeds"][0]["status"]["layers"]))
     time.sleep(2)
 
     # NDI: straight alpha, the page's colors, moving boxes, the scorebug on top.
@@ -272,9 +278,10 @@ def outputs_test():
     st = app.state()["feeds"][0]["status"]
     check("Status: outputs report in", st.get("srt", {}).get("ok") and st.get("rtmp", {}).get("ok"), json.dumps(st)[:400])
 
-    # Off air: the bar goes.
+    # Off air: the bar goes. (RTMP players start from the last keyframe, up to
+    # two seconds back, so wait that out.)
     app.act({"type": "on-air", "on": False})
-    time.sleep(1.5)
+    time.sleep(3.5)
     try:
         f = grab(f"rtmp://127.0.0.1:{rtmp_port}/live/smoke", 1280, 720)
         check("Off air: the scorebug is gone", near(px(f, 1280, 600, 645), [0, 255, 0], 30), px(f, 1280, 600, 645))
