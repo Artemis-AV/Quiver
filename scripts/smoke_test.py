@@ -244,12 +244,23 @@ def outputs_test():
 
     # NDI: straight alpha, the page's colors, moving boxes, the scorebug on top.
     if NDI_LIB:
-        p = run([PYTHON, str(ROOT / "scripts" / "smoke" / "ndi_receive.py"), "Smoke", "3", str(OUT / "ndi.png")], timeout=90)
+        rx = subprocess.Popen([PYTHON, str(ROOT / "scripts" / "smoke" / "ndi_receive.py"), "Smoke", "3", str(OUT / "ndi.png")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        # How the feed keeps up while NDI is being received.
+        seen = []
+        while rx.poll() is None:
+            try:
+                st = app.state()["feeds"][0]["status"]
+                seen.append(f"{st['fps']:.1f} fps ({st.get('timing', '')}), {(st.get('ndi') or {}).get('watching')} watching")
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(0.5)
+        out, err = rx.communicate()
+        print("Feed while receiving NDI:\n  " + "\n  ".join(seen[-6:]), flush=True)
         try:
-            res = json.loads(p.stdout.strip().splitlines()[-1])
+            res = json.loads(out.strip().splitlines()[-1])
         except Exception:  # noqa: BLE001
             res = {}
-        check("NDI: source found", res.get("found"), res.get("source", p.stderr[-300:]))
+        check("NDI: source found", res.get("found"), res.get("source", err[-300:]))
         if res.get("pixels"):
             pix = res["pixels"]
             check("NDI: 1280x720 BGRA at 30000/1001", res.get("width") == 1280 and res.get("height") == 720 and res.get("fourcc") == 0x41524742 and res.get("rate") == "30000/1001",

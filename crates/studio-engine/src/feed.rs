@@ -54,6 +54,8 @@ pub struct LayerStatus {
 pub struct FeedStatus {
     pub running: bool,
     pub fps: f32,
+    /// Where each frame's time went, on average over the last second.
+    pub timing: String,
     pub ndi: Option<OutputStatus>,
     pub srt: Option<OutputStatus>,
     pub rtmp: Option<OutputStatus>,
@@ -237,6 +239,7 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
     let mut ndi_checked = Instant::now() - Duration::from_secs(1);
     let mut status_at = Instant::now();
     let mut frames_this_second = 0u32;
+    let mut spent = [Duration::ZERO; 4];
     let mut n: u64 = 0;
     let mut frame_no: u64 = 0;
     let mut start = Instant::now();
@@ -277,10 +280,12 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
                 }
             }
         }
+        let t0 = Instant::now();
         if changed || comp.animating(now_s) {
             comp.compose(now_s);
             serial += 1;
         }
+        let t_compose = t0.elapsed();
         let px = comp.canvas().data();
         let mut make_over = |over: &mut Vec<u8>| {
             if over_serial != serial {
@@ -290,6 +295,7 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
         };
 
         // NDI: straight alpha, or over the background.
+        let t1 = Instant::now();
         if let Some(s) = ndi_out.as_mut() {
             if ndi_checked.elapsed() >= Duration::from_millis(500) {
                 ndi_receivers = s.connections();
@@ -310,6 +316,9 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
                 s.send(w, h, stride, !cfg.ndi_background, (rate_n as i32, rate_d as i32));
             }
         }
+
+        let t_ndi = t1.elapsed();
+        let t2 = Instant::now();
 
         // SRT and RTMP share one encoder, running only while someone watches.
         let srt_receivers = srt.as_ref().map(|s| s.receivers()).unwrap_or(0);
@@ -358,6 +367,9 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
             encoder = None; // nobody's watching: save the power
         }
 
+        let t_encode = t2.elapsed();
+        let t3 = Instant::now();
+
         // A display shows the frame until the next one changes it.
         if let Some(dp) = display.as_mut() {
             if shown_serial != serial {
@@ -378,11 +390,25 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
             last_preview = Instant::now();
         }
 
+        let t_rest = t3.elapsed();
+        spent[0] += t_compose;
+        spent[1] += t_ndi;
+        spent[2] += t_encode;
+        spent[3] += t_rest;
         frames_this_second += 1;
         if status_at.elapsed() >= Duration::from_secs(1) {
             let secs = status_at.elapsed().as_secs_f32();
             let mut st = shared.status.lock().unwrap();
             st.fps = frames_this_second as f32 / secs;
+            let ms = |d: Duration| d.as_secs_f64() * 1000.0 / frames_this_second.max(1) as f64;
+            st.timing = format!(
+                "draw {:.1} ms, NDI {:.1} ms, encode {:.1} ms, display and preview {:.1} ms",
+                ms(spent[0]),
+                ms(spent[1]),
+                ms(spent[2]),
+                ms(spent[3])
+            );
+            spent = [Duration::ZERO; 4];
             frames_this_second = 0;
             status_at = Instant::now();
             st.ndi = if !cfg.ndi {
