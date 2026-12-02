@@ -240,7 +240,8 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
     let mut ndi_checked = Instant::now() - Duration::from_secs(1);
     let mut status_at = Instant::now();
     let mut frames_this_second = 0u32;
-    let mut spent = [Duration::ZERO; 4];
+    // draw, NDI, encode, display and preview, everything else, asleep, overslept
+    let mut spent = [Duration::ZERO; 7];
     let mut n: u64 = 0;
     let mut frame_no: u64 = 0;
     let mut start = Instant::now();
@@ -249,6 +250,7 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
 
     shared.status.lock().unwrap().running = true;
     while !shared.stop.load(Ordering::SeqCst) {
+        let top = Instant::now();
         let now_s = clock::now_s();
         let now_ms = clock::now_ms();
         let mut changed = first;
@@ -401,6 +403,7 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
         spent[1] += t_ndi;
         spent[2] += t_encode;
         spent[3] += t_rest;
+        spent[4] += top.elapsed().saturating_sub(t_compose + t_ndi + t_encode + t_rest);
         frames_this_second += 1;
         if status_at.elapsed() >= Duration::from_secs(1) {
             let secs = status_at.elapsed().as_secs_f32();
@@ -408,13 +411,16 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
             st.fps = frames_this_second as f32 / secs;
             let ms = |d: Duration| d.as_secs_f64() * 1000.0 / frames_this_second.max(1) as f64;
             st.timing = format!(
-                "draw {:.1} ms, NDI {:.1} ms, encode {:.1} ms, display and preview {:.1} ms",
+                "draw {:.1} ms, NDI {:.1} ms, encode {:.1} ms, display and preview {:.1} ms, other {:.1} ms, idle {:.1} ms ({:.1} ms late)",
                 ms(spent[0]),
                 ms(spent[1]),
                 ms(spent[2]),
-                ms(spent[3])
+                ms(spent[3]),
+                ms(spent[4]),
+                ms(spent[5]),
+                ms(spent[6])
             );
-            spent = [Duration::ZERO; 4];
+            spent = [Duration::ZERO; 7];
             frames_this_second = 0;
             status_at = Instant::now();
             st.ndi = if !cfg.ndi {
@@ -472,6 +478,9 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
             n = 0;
         } else if due > now {
             std::thread::sleep(due - now);
+            let woke = Instant::now();
+            spent[5] += woke - now;
+            spent[6] += woke.saturating_duration_since(due);
         }
     }
 

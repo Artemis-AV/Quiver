@@ -33,8 +33,10 @@ while time.time() - start < 30 and source is None:
 
 
 def snapshot(frame):
+    """Copy out the frame just received (the only one buffered)."""
     buf = np.empty(frame.get_data_size(), dtype=np.uint8)
-    frame.fill_p_data(buf)
+    if not frame.fill_p_data(buf):
+        return None
     w, h = frame.get_resolution()
     stride = frame.get_line_stride()
     img = buf[: h * stride].reshape(h, stride)[:, : w * 4].reshape(h, w, 4)
@@ -57,27 +59,36 @@ if source is not None:
     receiver.set_source(source)
     first = last = mid = None
     t_first = None
-    count = 0
     times = []
     deadline = time.time() + seconds + 20
     while time.time() < deadline:
-        if receiver.receive(ReceiveFrameType.recv_video, 1000) & ReceiveFrameType.recv_video:
+        got = receiver.receive(ReceiveFrameType.recv_video, 200)
+        if got & ReceiveFrameType.recv_video:
             now = time.time()
-            count += 1
             times.append(now)
-            # Copy only the first and last frames: copying each one would make
-            # this receiver, not the sender, set the frame rate.
+            # cyndilib queues received frames (four at most, then it stops
+            # receiving), so take each one off the queue straight away: copy
+            # it out when it's wanted, otherwise drop it. Copying every frame
+            # would make this receiver, not the sender, set the frame rate.
             if first is None:
                 first, t_first = snapshot(frame), now
+                if first is None:
+                    continue
                 result.update({"width": first[1], "height": first[2], "stride": first[3], "fourcc": int(frame.get_fourcc()), "rate": str(frame.get_frame_rate())})
             elif mid is None and now - t_first >= 1.0:
                 # A second on: the test page's animations repeat every 3 s.
                 mid = snapshot(frame)
-            if now - t_first >= seconds:
+            elif now - t_first >= seconds:
                 last = snapshot(frame)
                 break
-    if first is not None and last is None:
-        last = snapshot(frame)
+            else:
+                frame.skip_frames(False)
+        elif got & ReceiveFrameType.recv_buffers_full:
+            frame.skip_frames(True)
+    if last is None:
+        last = mid or first
+    perf = receiver.get_performance_data()["video"]
+    result["ndi_frames"] = {"total": int(perf["frames_total"]), "dropped": int(perf["frames_dropped"])}
     if last is not None:
         img = last[0]
 
@@ -85,7 +96,7 @@ if source is not None:
             b, g, r, a = (int(v) for v in img[y, x])
             return [r, g, b, a]
 
-        result["frames"] = count
+        result["frames"] = len(times)
         span = times[-1] - times[0] if len(times) > 1 else 0
         result["fps"] = round((len(times) - 1) / span, 1) if span else 0
         result["pixels"] = {

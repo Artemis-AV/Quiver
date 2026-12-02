@@ -6,7 +6,7 @@ use crate::scorebug::Scorebug;
 use std::path::PathBuf;
 use std::sync::Arc;
 use studio_core::scoreboard::Display;
-use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
+use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, PixmapRef, Transform};
 
 /// A captured web overlay frame, premultiplied RGBA.
 pub struct WebFrame {
@@ -17,7 +17,7 @@ pub struct WebFrame {
 
 enum Source {
     Scorebug(Box<Scorebug>),
-    Web { frame: Option<Arc<WebFrame>>, pixmap: Option<Pixmap>, shown: Tween },
+    Web { frame: Option<Arc<WebFrame>>, shown: Tween },
 }
 
 pub struct Layer {
@@ -52,7 +52,7 @@ impl Compositor {
                 self.layers.push(old.remove(i));
             } else {
                 let source = if *web {
-                    Source::Web { frame: None, pixmap: None, shown: Tween::at(1.0) }
+                    Source::Web { frame: None, shown: Tween::at(1.0) }
                 } else {
                     Source::Scorebug(Box::new(Scorebug::new(logo_dir.clone())))
                 };
@@ -82,9 +82,8 @@ impl Compositor {
     pub fn set_web_frame(&mut self, id: &str, frame: Arc<WebFrame>) {
         for l in &mut self.layers {
             if l.id == id {
-                if let Source::Web { frame: f, pixmap, .. } = &mut l.source {
+                if let Source::Web { frame: f, .. } = &mut l.source {
                     *f = Some(frame.clone());
-                    *pixmap = None;
                 }
             }
         }
@@ -115,31 +114,48 @@ impl Compositor {
 
     /// Draw the frame for time `now` (seconds).
     pub fn compose(&mut self, now: f64) -> &Pixmap {
-        self.canvas.fill(tiny_skia::Color::TRANSPARENT);
-        let (cw, ch) = (self.canvas.width() as f32, self.canvas.height() as f32);
+        let (cw, ch) = (self.canvas.width(), self.canvas.height());
+        // The canvas is cleared just before the first layer that draws, unless
+        // that layer covers it outright (then it's simply copied in).
+        let mut clear = true;
         for l in &mut self.layers {
             match &mut l.source {
-                Source::Scorebug(bug) => bug.draw(&mut self.canvas.as_mut(), now),
-                Source::Web { frame, pixmap, shown } => {
+                Source::Scorebug(bug) => {
+                    if std::mem::take(&mut clear) {
+                        self.canvas.fill(tiny_skia::Color::TRANSPARENT);
+                    }
+                    bug.draw(&mut self.canvas.as_mut(), now)
+                }
+                Source::Web { frame, shown } => {
                     let opacity = shown.value(now) as f32;
                     let Some(f) = frame else { continue };
                     if opacity <= 0.0 {
                         continue;
                     }
-                    if pixmap.is_none() {
-                        *pixmap = tiny_skia::IntSize::from_wh(f.width, f.height).and_then(|s| Pixmap::from_vec(f.rgba.clone(), s));
+                    let Some(pm) = PixmapRef::from_bytes(&f.rgba, f.width, f.height) else { continue };
+                    if clear && opacity >= 1.0 && (f.width, f.height) == (cw, ch) {
+                        // Bottom layer, full strength, same size: over a clear
+                        // canvas that's an exact copy.
+                        self.canvas.data_mut().copy_from_slice(&f.rgba);
+                        clear = false;
+                        continue;
                     }
-                    let Some(pm) = pixmap else { continue };
-                    let (sx, sy) = (cw / pm.width() as f32, ch / pm.height() as f32);
+                    if std::mem::take(&mut clear) {
+                        self.canvas.fill(tiny_skia::Color::TRANSPARENT);
+                    }
+                    let (sx, sy) = (cw as f32 / f.width as f32, ch as f32 / f.height as f32);
                     let same = (sx - 1.0).abs() < 1e-6 && (sy - 1.0).abs() < 1e-6;
                     let paint = PixmapPaint {
                         opacity,
                         quality: if same { FilterQuality::Nearest } else { FilterQuality::Bilinear },
                         ..PixmapPaint::default()
                     };
-                    self.canvas.draw_pixmap(0, 0, pm.as_ref(), &paint, Transform::from_scale(sx, sy), None);
+                    self.canvas.draw_pixmap(0, 0, pm, &paint, Transform::from_scale(sx, sy), None);
                 }
             }
+        }
+        if clear {
+            self.canvas.fill(tiny_skia::Color::TRANSPARENT);
         }
         &self.canvas
     }
@@ -162,8 +178,40 @@ mod tests {
         c.set_web_visible("w", false, 0.0);
         assert!(c.animating(0.1));
         assert_eq!(c.compose(1.0).pixel(0, 0).unwrap().alpha(), 0, "faded out");
+        // Shown in full, a frame is copied in; half faded, the canvas is
+        // cleared first rather than drawn over the last picture.
+        let mut lit = vec![0u8; 4 * 2 * 4];
+        lit[4..8].copy_from_slice(&[0, 0, 255, 255]);
+        c.set_web_frame("w", Arc::new(WebFrame { width: 4, height: 2, rgba: lit }));
+        c.set_web_visible("w", true, 1.0);
+        assert_eq!(c.compose(2.0).pixel(1, 0).unwrap().blue(), 255);
+        c.set_web_frame("w", Arc::new(WebFrame { width: 4, height: 2, rgba: vec![0; 32] }));
+        c.set_web_visible("w", false, 2.0);
+        assert_eq!(c.compose(2.15).pixel(1, 0).unwrap().alpha(), 0, "the old picture is gone");
         // Re-setting the same layers keeps their state.
         c.set_layers(&[("w".into(), true), ("bug".into(), false)], None);
         assert_eq!(c.compose(1.0).pixel(0, 0).unwrap().alpha(), 0);
+    }
+
+    #[test]
+    fn copying_the_bottom_layer_matches_drawing_it() {
+        // A frame with every alpha level, premultiplied.
+        let (w, h) = (16u32, 16u32);
+        let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+        for i in 0..w * h {
+            let a = (i % 256) as u8;
+            rgba.extend_from_slice(&[a / 2, a / 3, a, a]);
+        }
+        let frame = Arc::new(WebFrame { width: w, height: h, rgba });
+        let mut c = Compositor::new(w, h);
+        c.set_layers(&[("w".into(), true), ("bug".into(), false)], None);
+        c.set_web_frame("w", frame.clone());
+        let copied = c.compose(0.0).data().to_vec();
+        let mut drawn = Pixmap::new(w, h).unwrap();
+        drawn.draw_pixmap(0, 0, PixmapRef::from_bytes(&frame.rgba, w, h).unwrap(), &PixmapPaint::default(), Transform::identity(), None);
+        assert_eq!(copied, drawn.data(), "same pixels as source-over onto a clear canvas");
+        // Nothing visible at all: a clear canvas, not the last frame.
+        c.set_layers(&[], None);
+        assert!(c.compose(0.0).data().iter().all(|&b| b == 0));
     }
 }

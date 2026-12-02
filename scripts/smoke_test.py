@@ -248,17 +248,28 @@ def outputs_test():
         # How the feed keeps up while NDI is being received.
         seen = []
         feed_fps = []
+        top = None
         while rx.poll() is None:
             try:
                 st = app.state()["feeds"][0]["status"]
                 if (st.get("ndi") or {}).get("watching"):
                     feed_fps.append(st["fps"])
+                    if top is None:
+                        # What keeps the runner busy while NDI goes out.
+                        top = subprocess.Popen(["top", "-l", "2", "-s", "1", "-n", "8", "-o", "cpu", "-stats", "pid,command,cpu,th"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
                 seen.append(f"{st['fps']:.1f} fps ({st.get('timing', '')}), {(st.get('ndi') or {}).get('watching')} watching")
             except Exception:  # noqa: BLE001
                 pass
             time.sleep(0.5)
         out, err = rx.communicate()
         print("Feed while receiving NDI:\n  " + "\n  ".join(seen[-6:]), flush=True)
+        if top is not None:
+            try:
+                sample = top.communicate(timeout=15)[0].rsplit("\nPID", 1)[-1]
+                cores = subprocess.run(["sysctl", "-n", "hw.ncpu"], capture_output=True, text=True).stdout.strip()
+                print(f"Busiest processes then ({cores} cores):\n  PID" + "\n  ".join(sample.rstrip().splitlines()), flush=True)
+            except Exception as e:  # noqa: BLE001
+                print(f"(no process sample: {e})")
         try:
             res = json.loads(out.strip().splitlines()[-1])
         except Exception:  # noqa: BLE001
@@ -278,7 +289,9 @@ def outputs_test():
             # The runner's few cores also render the page and run the receiver,
             # so judge NDI against the rate the feed itself managed.
             managed = sorted(feed_fps)[len(feed_fps) // 2] if feed_fps else 29.97
-            check("NDI: keeps up with the feed", res.get("fps", 0) >= min(20, 0.7 * managed), f"{res.get('fps')} fps received, feed at {managed:.1f} fps")
+            got = res.get("ndi_frames") or {}
+            check("NDI: keeps up with the feed", res.get("fps", 0) >= min(20, 0.7 * managed),
+                  f"{res.get('fps')} fps received ({res.get('frames')} frames; NDI saw {got.get('total')}, dropped {got.get('dropped')}), feed at {managed:.1f} fps")
     else:
         print("SKIP  NDI (no NDI_LIB)")
 
