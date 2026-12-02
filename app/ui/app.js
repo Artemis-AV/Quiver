@@ -106,7 +106,11 @@ function showTab(name) {
   for (const p of document.querySelectorAll('.page')) p.classList.toggle('active', p.id === `tab-${name}`);
   loadSources();
   if (name === 'outputs') buildOutputs();
-  if (name === 'reader') buildReader();
+  if (name === 'reader') {
+    // Start from the saved settings (swapping sides moves the boxes).
+    R = null;
+    buildReader();
+  }
   if (name === 'settings') buildSettings();
   render();
 }

@@ -170,7 +170,7 @@ def serve(directory):
     return server.server_address[1]
 
 
-FFMPEG_SRT = "srt" in run(["ffmpeg", "-hide_banner", "-protocols"]).stdout
+FFMPEG_SRT = any(line.strip() == "srt" for line in run(["ffmpeg", "-hide_banner", "-protocols"]).stdout.splitlines())
 
 
 def grab(url, w, h, after=10):
@@ -180,7 +180,7 @@ def grab(url, w, h, after=10):
     slt = None
     if url.startswith("srt://") and not FFMPEG_SRT:
         port = url.split(":")[2].split("?")[0]
-        slt = subprocess.Popen(["srt-live-transmit", f"srt://127.0.0.1:{port}?mode=caller&latency=120", "file://con"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        slt = subprocess.Popen([os.environ.get("SRT_LIVE_TRANSMIT", "srt-live-transmit"), f"srt://127.0.0.1:{port}?mode=caller&latency=120", "file://con"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         stdin = slt.stdout
         cmd += ["-f", "mpegts", "-i", "pipe:0"]
     else:

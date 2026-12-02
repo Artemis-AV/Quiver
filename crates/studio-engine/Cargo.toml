@@ -19,6 +19,5 @@ tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier", "json"] }
-qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 sha2 = "0.10"
 semver = "1"

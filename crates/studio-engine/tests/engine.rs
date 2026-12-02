@@ -46,13 +46,43 @@ fn http(port: u16, method: &str, path: &str, body: Option<&Value>) -> (u16, Stri
     (status, text)
 }
 
-/// One decoded frame (RGB24) pulled from an SRT or RTMP URL with ffmpeg.
+fn ffmpeg_has_srt() -> bool {
+    Command::new("ffmpeg")
+        .args(["-hide_banner", "-protocols"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l.trim() == "srt"))
+        .unwrap_or(false)
+}
+
+/// One decoded frame (RGB24) pulled from an SRT or RTMP URL with ffmpeg (and
+/// srt-live-transmit, when this ffmpeg has no SRT).
 fn grab(url: &str, w: usize, h: usize) -> Result<Vec<u8>, String> {
-    let out = Command::new("ffmpeg")
-        .args(["-hide_banner", "-loglevel", "error", "-rw_timeout", "10000000", "-i", url])
+    let mut cmd = Command::new("ffmpeg");
+    cmd.args(["-hide_banner", "-loglevel", "error", "-rw_timeout", "10000000"]);
+    let mut receiver = None;
+    if url.starts_with("srt://") && !ffmpeg_has_srt() {
+        let port = url.trim_start_matches("srt://").split(&[':', '?'][..]).nth(1).unwrap_or("");
+        let slt = std::env::var("SRT_LIVE_TRANSMIT").unwrap_or_else(|_| "srt-live-transmit".into());
+        let mut child = Command::new(slt)
+            .args([&format!("srt://127.0.0.1:{port}?mode=caller&latency=120"), "file://con"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        cmd.stdin(child.stdout.take().unwrap()).args(["-f", "mpegts", "-i", "pipe:0"]);
+        receiver = Some(child);
+    } else {
+        cmd.args(["-i", url]);
+    }
+    let out = cmd
         .args(["-vf", "select=gte(n\\,10)", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
         .output()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string());
+    if let Some(mut c) = receiver {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+    let out = out?;
     if out.stdout.len() != w * h * 3 {
         return Err(format!("got {} bytes: {}", out.stdout.len(), String::from_utf8_lossy(&out.stderr)));
     }
