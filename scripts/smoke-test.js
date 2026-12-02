@@ -301,6 +301,21 @@ async function scoreboardTest() {
   feed.close();
 }
 
+// Publish Release.command runs its script on the Node built into the app.
+function publisherTest() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'or-smoke-pub-'));
+  const script = path.join(tmp, 'publish.js');
+  execFileSync('/bin/sh', ['-c', `sed -n '/^\\/\\/ ---- publisher ----$/,$p' "$1" > "$2"`, 'sh', path.join(root, 'Publish Release.command'), script]);
+  let out = '';
+  try {
+    out = execFileSync(exe, [script, '--self-test'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, timeout: 30000 }).toString().trim();
+  } catch (err) {
+    out = err.message.split('\n')[0];
+  }
+  check('Publish Release: runs on the app\'s built-in Node', /^ok: Node \d+.* fetch function$/.test(out), out);
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
 async function uiTest() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'or-smoke-'));
   const ndi = !!process.env.NDI_LIB;
@@ -333,6 +348,7 @@ async function uiTest() {
   await srtTest();
   await ndiTest();
   await scoreboardTest();
+  publisherTest();
   await uiTest();
   console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
   process.exit(failures ? 1 : 0);

@@ -82,23 +82,35 @@ The app checks this repository's GitHub Releases when it launches and every six 
 
 If macOS blocks the swap, the app explains what happened and shows you the downloaded copy so you can install it by hand. To let future updates through, turn on Overlay Relay under **System Settings → Privacy & Security → App Management**.
 
-To publish a release, do one of these:
-
-- Bump `version` in `package.json` and push to `main`.
-- Push a tag like `v1.0.1`. The tag sets the version.
-- Run the **Build and release** workflow by hand with **Publish** checked.
-
-The workflow builds the app on a Mac runner and runs the end-to-end tests: RTMP and SRT pixel checks (SRT with and without a passphrase, received by the SRT project's own tools), an NDI straight-alpha check with a real receiver, the scoreboard from a fake ScoreSight feed to pixels on an output, and UI screenshots. If they pass, it publishes the release. Every other push to `main` is built and tested without publishing.
-
 For a private repository, add a read-only token under **Settings → Updates**.
+
+## Changes and releases
+
+Changes arrive as pull requests. Every pull request and every merge into `main` is built and tested on a Mac: RTMP and SRT pixel checks (SRT with and without a passphrase, received by the SRT project's own tools), an NDI straight-alpha check with a real receiver, the scoreboard from a fake ScoreSight feed to pixels on an output, and UI screenshots. Merging never publishes anything.
+
+### Publishing a release
+
+1. Merge the pull requests that should go out. A pull request that changes the app raises `version` in `package.json`.
+2. Double-click **Publish Release.command** (in `~/Developer/Overlay Relay`, or at the top of this repository). It shows the version on `main` and the latest release, and asks you to type `y`.
+3. GitHub builds that version on a Mac, runs every test, and publishes the release only if they all pass. The window follows along (about 6 minutes) and ends with the release link. You can close it early; the release still goes out.
+
+Installed copies offer the update within six hours, or right away from **Settings → Updates → Check now**. A version is published once: to publish again, merge a pull request that raises the version.
+
+The command needs Overlay Relay in your Applications folder, because it runs on the app's built-in Node. The first time, it asks for a GitHub token and keeps it in your Keychain as "Overlay Relay releases". To make one, go to github.com/settings/personal-access-tokens/new:
+
+- **Name**: Overlay Relay releases
+- **Repository access**: Only select repositories, then **overlay-relay**
+- **Repository permissions**: **Actions**: Read and write, and **Contents**: Read-only
+
+If GitHub stops accepting the token (for example, once it expires), the command removes it and asks for a new one next time.
 
 ## Build from source
 
 ```sh
 npm ci
 npm start            # run the app
-npm test             # RTMP, SRT and scoreboard tests (needs ffmpeg on PATH, and an SRT receiver:
-                     #   ffmpeg built with libsrt, or `brew install srt`)
+npm test             # RTMP, SRT, scoreboard and Publish Release tests (needs ffmpeg on PATH, and an
+                     #   SRT receiver: ffmpeg built with libsrt, or `brew install srt`)
 SMOKE_DEV=1 node scripts/smoke-test.js   # end-to-end checks without packaging
 npm run dist:mac     # dist/Overlay-Relay-<version>-mac-arm64.zip
 ```

@@ -104,7 +104,7 @@ async function main() {
     prune: true,
     overwrite: true,
     darwinDarkModeSupport: true,
-    ignore: [/^\/(dist|vendor|scripts|build|test|\.github)(\/|$)/, /^\/README\.md$/, /^\/\.gitignore$/],
+    ignore: [/^\/(dist|vendor|scripts|build|test|\.github)(\/|$)/, /^\/(README|CLAUDE)\.md$/, /^\/\.gitignore$/, /^\/Publish Release\.command$/],
     extendInfo: {
       LSUIElement: true, // engines run headless; the control app shows its Dock icon itself
       LSMinimumSystemVersion: '12.0',
