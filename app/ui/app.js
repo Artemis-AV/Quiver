@@ -272,7 +272,7 @@ function buildGame() {
   G = { feedSel, img, empty, chips, onair, home, away, clock, period, startStop, shot, caption, show, position, scale, sources, qr, link, readerOff };
 }
 
-function chipsFor(st) {
+function chipsFor(st, id) {
   const out = [];
   const names = { ndi: 'NDI', srt: 'SRT', rtmp: 'RTMP', display: 'Display' };
   for (const k of ['ndi', 'srt', 'rtmp', 'display']) {
@@ -281,6 +281,13 @@ function chipsFor(st) {
     const cls = !o.ok ? 'bad' : o.watching > 0 ? 'ok' : '';
     const txt = !o.ok ? `${names[k]}: problem` : k === 'display' ? names[k] : `${names[k]} ${o.watching}`;
     out.push(h('span', { class: 'chip', title: o.detail }, h('span', { class: `dot ${cls}` }), txt));
+  }
+  // The frame rate going out, flagged when the Mac can't keep up.
+  const want = Number(((S.settings.feeds || []).find((f) => f.id === id) || {}).fps) || 0;
+  if (st.running && st.fps > 0) {
+    const slow = want > 0 && st.fps < 0.9 * want;
+    const title = slow ? `${st.fps.toFixed(1)} of ${want} frames a second: this Mac is too busy. Close other apps, or pick a smaller size or a lower frame rate.` : 'Frames a second going out';
+    out.push(h('span', { class: 'chip', title }, h('span', { class: `dot ${slow ? 'bad' : ''}` }), `${st.fps.toFixed(1)} fps`));
   }
   return out;
 }
@@ -309,7 +316,7 @@ function updateGame() {
   }
   G.empty.hidden = !!running;
   G.empty.textContent = !feeds.length ? 'Add an output on the Outputs tab.' : S.phoneError ? S.phoneError : 'Turn on an output for this feed (NDI, SRT, RTMP or a display) to see it here.';
-  G.chips.replaceChildren(...chipsFor(feedStatus(previewFeed)));
+  G.chips.replaceChildren(...chipsFor(feedStatus(previewFeed), previewFeed));
   G.onair.textContent = d.visible ? 'ON AIR — click to take it off' : 'Put the scorebug on air';
   G.onair.classList.toggle('on', d.visible);
 
@@ -512,7 +519,7 @@ function feedCard(d) {
 
 function updateOutputs() {
   if (!drafts.length && S.settings.feeds.length) buildOutputs();
-  for (const el of document.querySelectorAll('[data-status]')) el.replaceChildren(...chipsFor(feedStatus(el.dataset.status)));
+  for (const el of document.querySelectorAll('[data-status]')) el.replaceChildren(...chipsFor(feedStatus(el.dataset.status), el.dataset.status));
   for (const el of document.querySelectorAll('[data-layer]')) {
     for (const f of S.feeds || []) {
       const l = (f.status.layers || []).find((x) => x.id === el.dataset.layer);

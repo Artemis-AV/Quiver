@@ -48,7 +48,7 @@ Each output on the **Outputs** tab is a picture at one size and frame rate:
 - **Background**: fills the see-through parts on SRT, RTMP and the display (and on NDI too, if you turn that on). Pick **chroma green** to key it out on an ATEM.
 - **Quality**: SRT and RTMP are encoded by the Mac's hardware H.264 encoder at about 0.1 bits per pixel (roughly 6 Mbps at 1080p30) unless you set a bitrate. Nothing is encoded while no one is watching.
 
-The status lights show how many receivers are watching each output, and explain anything that's wrong (a port in use, no NDI runtime, a page that won't load).
+The status lights show how many receivers are watching each output, and explain anything that's wrong (a port in use, no NDI runtime, a page that won't load). Next to them is the frame rate going out, which turns amber if the Mac can't keep up.
 
 While any output or the reader is running, the Mac doesn't sleep and its displays stay on, so a display output into a switcher never goes dark.
 
