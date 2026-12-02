@@ -108,6 +108,11 @@ impl Compositor {
         })
     }
 
+    /// The last frame drawn.
+    pub fn canvas(&self) -> &Pixmap {
+        &self.canvas
+    }
+
     /// Draw the frame for time `now` (seconds).
     pub fn compose(&mut self, now: f64) -> &Pixmap {
         self.canvas.fill(tiny_skia::Color::TRANSPARENT);

@@ -1,0 +1,440 @@
+//! The running app: settings, the scoreboard, feeds, the reader, the RTMP
+//! and phone servers, and saving.
+
+use crate::clock;
+use crate::feed::{needs_restart, FeedEnv, FeedHandle, FeedStatus};
+use crate::http::HttpHandle;
+use crate::paths::Paths;
+use crate::platform::Platform;
+use crate::preview::PreviewHub;
+use crate::reader::{ReaderEnv, ReaderHandle, ReaderStatus};
+use crate::updater::Updater;
+use serde_json::{json, Value};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use std::thread::JoinHandle;
+use std::time::Duration;
+use studio_core::migrate::from_overlay_relay;
+use studio_core::scoreboard::is_logo_name;
+use studio_core::settings::{Feed, FeedErrors, Settings};
+use studio_core::{Action, Scoreboard, Side};
+use studio_stream::rtmp::RtmpServer;
+
+pub struct Studio {
+    pub platform: Arc<dyn Platform>,
+    pub paths: Paths,
+    pub version: String,
+    settings: RwLock<Settings>,
+    pub scoreboard: Arc<Mutex<Scoreboard>>,
+    pub previews: Arc<PreviewHub>,
+    pub updater: Arc<Updater>,
+    feeds: Mutex<Vec<FeedHandle>>,
+    rtmp: Mutex<Option<Arc<RtmpServer>>>,
+    rtmp_error: Mutex<Option<String>>,
+    reader: Mutex<Option<ReaderHandle>>,
+    http: Mutex<Option<HttpHandle>>,
+    http_error: Mutex<Option<String>>,
+    pub runtime: tokio::runtime::Runtime,
+    notices: Mutex<Vec<String>>,
+    stop: AtomicBool,
+    chores: Mutex<Option<JoinHandle<()>>>,
+    me: std::sync::OnceLock<std::sync::Weak<Studio>>,
+}
+
+/// Load settings, or import Overlay Relay's the first time.
+fn load_settings(paths: &Paths) -> (Settings, Option<String>) {
+    if let Some(s) = Settings::load(&paths.settings()) {
+        return (s, None);
+    }
+    // Overlay Relay kept config.json in its own folder (and in this one, for
+    // builds made just before the rename).
+    for dir in [&paths.data, &paths.old_data] {
+        let Ok(text) = std::fs::read_to_string(dir.join("config.json")) else { continue };
+        let Ok(old) = serde_json::from_str::<Value>(&text) else { continue };
+        let imported = from_overlay_relay(&old);
+        let _ = std::fs::create_dir_all(paths.logos());
+        for logo in &imported.logos {
+            let from = dir.join("scoreboard").join("logos").join(logo);
+            let _ = std::fs::copy(&from, paths.logos().join(logo));
+        }
+        let note = "Your outputs, scoreboard and settings came across from Overlay Relay.".to_string();
+        return (imported.settings, Some(note));
+    }
+    (Settings::default(), None)
+}
+
+impl Studio {
+    pub fn start(platform: Arc<dyn Platform>, paths: Paths, version: &str) -> Arc<Studio> {
+        let _ = std::fs::create_dir_all(&paths.data);
+        let (settings, note) = load_settings(&paths);
+        let _ = settings.save(&paths.settings());
+        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("tokio");
+        let studio = Arc::new(Studio {
+            platform,
+            version: version.to_string(),
+            scoreboard: Arc::new(Mutex::new(Scoreboard::new(settings.scoreboard.clone()))),
+            previews: Arc::new(PreviewHub::default()),
+            updater: Arc::new(Updater::new(version, &paths)),
+            paths,
+            settings: RwLock::new(Settings::default()),
+            feeds: Mutex::new(Vec::new()),
+            rtmp: Mutex::new(None),
+            rtmp_error: Mutex::new(None),
+            reader: Mutex::new(None),
+            http: Mutex::new(None),
+            http_error: Mutex::new(None),
+            runtime,
+            notices: Mutex::new(note.into_iter().collect()),
+            stop: AtomicBool::new(false),
+            chores: Mutex::new(None),
+            me: std::sync::OnceLock::new(),
+        });
+        let _ = studio.me.set(Arc::downgrade(&studio));
+        // Start everything by applying the settings over empty ones.
+        let empty = Settings { feeds: Vec::new(), ..settings.clone() };
+        *studio.settings.write().unwrap() = settings.clone();
+        studio.apply(&empty, &settings, true);
+        let weak = Arc::downgrade(&studio);
+        *studio.chores.lock().unwrap() = Some(std::thread::spawn(move || chores(weak)));
+        studio
+    }
+
+    pub fn settings(&self) -> Settings {
+        let mut s = self.settings.read().unwrap().clone();
+        s.scoreboard = self.scoreboard.lock().unwrap().cfg.clone();
+        s
+    }
+
+    fn save(&self) {
+        if let Err(e) = self.settings().save(&self.paths.settings()) {
+            log::error!("saving settings: {e}");
+        }
+    }
+
+    /// Change settings: everything affected restarts, and they're saved.
+    pub fn update(&self, change: impl FnOnce(&mut Settings)) -> Result<(), String> {
+        let old = self.settings();
+        let mut new = old.clone();
+        change(&mut new);
+        new.normalize();
+        // The scoreboard's own settings go through the scoreboard.
+        new.scoreboard = old.scoreboard.clone();
+        for f in &new.feeds {
+            if let Some((_, msg)) = new.validate_feed(f).into_iter().next() {
+                return Err(format!("{}: {msg}", f.name));
+            }
+        }
+        *self.settings.write().unwrap() = new.clone();
+        self.apply(&old, &new, false);
+        self.save();
+        Ok(())
+    }
+
+    /// Add or change a feed. Returns the problems by setting, if any.
+    pub fn set_feed(&self, mut feed: Feed) -> Result<Feed, FeedErrors> {
+        feed.normalize();
+        let errors = self.settings().validate_feed(&feed);
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        let saved = feed.clone();
+        self.update(|s| match s.feeds.iter_mut().find(|f| f.id == feed.id) {
+            Some(f) => *f = feed,
+            None => s.feeds.push(feed),
+        })
+        .map_err(|e| FeedErrors::from([("name", e)]))?;
+        Ok(saved)
+    }
+
+    pub fn remove_feed(&self, id: &str) -> Result<(), String> {
+        self.update(|s| s.feeds.retain(|f| f.id != id))
+    }
+
+    /// Show or hide one web overlay, live.
+    pub fn set_layer_visible(&self, feed: &str, layer: &str, visible: bool) -> Result<(), String> {
+        self.update(|s| {
+            if let Some(f) = s.feeds.iter_mut().find(|f| f.id == feed) {
+                if let Some(l) = f.layers.iter_mut().find(|l| l.id == layer) {
+                    l.visible = visible;
+                }
+            }
+        })
+    }
+
+    fn feed_env(&self, s: &Settings) -> FeedEnv {
+        FeedEnv {
+            platform: self.platform.clone(),
+            scoreboard: self.scoreboard.clone(),
+            previews: self.previews.clone(),
+            rtmp: self.rtmp.lock().unwrap().clone(),
+            logos: self.paths.logos(),
+            ndi_lib: s.ndi_lib_path.clone(),
+        }
+    }
+
+    fn apply(&self, old: &Settings, new: &Settings, first: bool) {
+        let mut feeds = self.feeds.lock().unwrap();
+        let rtmp_needed = new.feeds.iter().any(|f| f.rtmp);
+        let rtmp_restart = {
+            let running = self.rtmp.lock().unwrap().is_some();
+            (rtmp_needed && (!running || old.rtmp_port != new.rtmp_port)) || (!rtmp_needed && running)
+        };
+        let ndi_changed = old.ndi_lib_path != new.ndi_lib_path;
+        // Stop feeds that went away or changed.
+        let mut keep: Vec<FeedHandle> = Vec::new();
+        for h in feeds.drain(..) {
+            let next = new.feeds.iter().find(|f| f.id == h.cfg.id);
+            let restart = match next {
+                None => true,
+                Some(n) => needs_restart(&h.cfg, n) || (rtmp_restart && (h.cfg.rtmp || n.rtmp)) || (ndi_changed && n.ndi),
+            };
+            if restart {
+                drop(h);
+            } else {
+                keep.push(h);
+            }
+        }
+        if rtmp_restart {
+            *self.rtmp.lock().unwrap() = None;
+            *self.rtmp_error.lock().unwrap() = None;
+            if rtmp_needed {
+                match RtmpServer::bind(new.rtmp_port) {
+                    Ok(r) => *self.rtmp.lock().unwrap() = Some(Arc::new(r)),
+                    Err(e) => *self.rtmp_error.lock().unwrap() = Some(format!("Port {} is busy ({e}). Pick another RTMP port in Settings.", new.rtmp_port)),
+                }
+            }
+        }
+        // Start new and changed feeds, in the settings' order.
+        let env = self.feed_env(new);
+        for f in &new.feeds {
+            if let Some(i) = keep.iter().position(|h| h.cfg.id == f.id) {
+                let h = keep.remove(i);
+                for l in &f.layers {
+                    h.set_visible(&l.id, l.visible);
+                }
+                feeds.push(h.with_cfg(f.clone()));
+            } else if f.has_destination() {
+                feeds.push(FeedHandle::start(f.clone(), env.clone()));
+            }
+        }
+        drop(feeds);
+
+        if first || old.reader != new.reader || ndi_changed {
+            let mut r = self.reader.lock().unwrap();
+            *r = None;
+            if new.reader.enabled {
+                *r = Some(ReaderHandle::start(new.reader.clone(), self.reader_env(new)));
+            }
+        }
+        if first || old.phone != new.phone {
+            let mut h = self.http.lock().unwrap();
+            *h = None;
+            *self.http_error.lock().unwrap() = None;
+            let me = self.me.get().cloned().unwrap_or_default();
+            match HttpHandle::start(&self.runtime, new.phone.port, new.phone.enabled, me) {
+                Ok(handle) => *h = Some(handle),
+                Err(e) => *self.http_error.lock().unwrap() = Some(e),
+            }
+        }
+    }
+
+    fn reader_env(&self, s: &Settings) -> ReaderEnv {
+        ReaderEnv {
+            platform: self.platform.clone(),
+            scoreboard: self.scoreboard.clone(),
+            previews: self.previews.clone(),
+            ndi_lib: s.ndi_lib_path.clone(),
+        }
+    }
+
+    pub fn act(&self, action: &Action) -> Result<(), String> {
+        let mut sb = self.scoreboard.lock().unwrap();
+        let swap = matches!(action, Action::SwapTeams);
+        sb.act(action, clock::now_ms())?;
+        drop(sb);
+        if swap {
+            // The reader's boxes follow the teams to their new sides.
+            self.update(|s| s.reader.swap_sides())?;
+        }
+        Ok(())
+    }
+
+    pub fn update_scoreboard(&self, patch: &Value) -> Result<(), String> {
+        self.scoreboard.lock().unwrap().update(patch, clock::now_ms())
+    }
+
+    /// Store a team's logo (PNG, JPEG, GIF or WebP bytes).
+    pub fn set_logo(&self, side: Side, bytes: &[u8]) -> Result<(), String> {
+        let ext = match bytes {
+            [0x89, b'P', b'N', b'G', ..] => "png",
+            [0xff, 0xd8, ..] => "jpg",
+            [b'G', b'I', b'F', ..] => "gif",
+            [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "webp",
+            _ => return Err("Use a PNG, JPEG, GIF or WebP image.".into()),
+        };
+        if bytes.len() > 10 * 1024 * 1024 {
+            return Err("That image is over 10 MB.".into());
+        }
+        use sha2::Digest;
+        let hash = sha2::Sha256::digest(bytes);
+        let hex: String = hash.iter().take(8).map(|b| format!("{b:02x}")).collect();
+        let side_name = if side == Side::Home { "home" } else { "away" };
+        let name = format!("{side_name}-{hex}.{ext}");
+        std::fs::create_dir_all(self.paths.logos()).map_err(|e| e.to_string())?;
+        let path = self.paths.logos().join(&name);
+        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+        if studio_render::scorebug::load_logo(&path).is_none() {
+            let _ = std::fs::remove_file(&path);
+            return Err("That image couldn't be opened.".into());
+        }
+        self.scoreboard.lock().unwrap().set_logo(side, &name);
+        self.after_logo_change();
+        Ok(())
+    }
+
+    pub fn clear_logo(&self, side: Side) {
+        self.scoreboard.lock().unwrap().set_logo(side, "");
+        self.after_logo_change();
+    }
+
+    fn after_logo_change(&self) {
+        for f in self.feeds.lock().unwrap().iter() {
+            f.reload_logos();
+        }
+        // Remove logo files no team uses.
+        let used: Vec<String> = {
+            let sb = self.scoreboard.lock().unwrap();
+            vec![sb.cfg.teams.home.logo.clone(), sb.cfg.teams.away.logo.clone()]
+        };
+        if let Ok(list) = std::fs::read_dir(self.paths.logos()) {
+            for e in list.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if is_logo_name(&name) && !used.contains(&name) {
+                    let _ = std::fs::remove_file(e.path());
+                }
+            }
+        }
+        self.save();
+    }
+
+    pub fn logo_path(&self, side: Side) -> Option<std::path::PathBuf> {
+        let sb = self.scoreboard.lock().unwrap();
+        let name = if side == Side::Home { &sb.cfg.teams.home.logo } else { &sb.cfg.teams.away.logo };
+        (!name.is_empty()).then(|| self.paths.logos().join(name))
+    }
+
+    pub fn feed_statuses(&self) -> Vec<(String, FeedStatus)> {
+        self.feeds.lock().unwrap().iter().map(|h| (h.cfg.id.clone(), h.status())).collect()
+    }
+
+    pub fn reader_status(&self) -> Option<ReaderStatus> {
+        self.reader.lock().unwrap().as_ref().map(|r| r.status())
+    }
+
+    /// The link phones open, and the address it uses on this network.
+    pub fn phone_link(&self) -> Option<String> {
+        let s = self.settings.read().unwrap();
+        if !s.phone.enabled {
+            return None;
+        }
+        let ip = lan_address().unwrap_or_else(|| "127.0.0.1".into());
+        Some(format!("http://{ip}:{}/?key={}", s.phone.port, s.phone.key))
+    }
+
+    pub fn key_ok(&self, key: &str) -> bool {
+        let s = self.settings.read().unwrap();
+        let want = s.phone.key.as_bytes();
+        let got = key.as_bytes();
+        // Compare without leaking where they differ.
+        want.len() == got.len() && want.iter().zip(got).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0
+    }
+
+    pub fn take_notices(&self) -> Vec<String> {
+        std::mem::take(&mut *self.notices.lock().unwrap())
+    }
+
+    /// What the controls show: the scoreboard and how everything's running.
+    pub fn state(&self) -> Value {
+        let now = clock::now_ms();
+        let sb = self.scoreboard.lock().unwrap();
+        let scoreboard = json!({
+            "display": sb.display(now),
+            "config": sb.cfg,
+            "fields": sb.field_status(now),
+            "clockRunning": sb.clock_running(),
+        });
+        drop(sb);
+        let feeds: Vec<Value> = self.feed_statuses().into_iter().map(|(id, st)| json!({ "id": id, "status": st })).collect();
+        json!({
+            "version": self.version,
+            "scoreboard": scoreboard,
+            "feeds": feeds,
+            "reader": self.reader_status(),
+            "rtmpError": *self.rtmp_error.lock().unwrap(),
+            "phoneError": *self.http_error.lock().unwrap(),
+            "update": self.updater.state(),
+        })
+    }
+
+    pub fn shutdown(&self) {
+        if self.stop.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        if let Some(t) = self.chores.lock().unwrap().take() {
+            let _ = t.join();
+        }
+        self.save();
+        *self.reader.lock().unwrap() = None;
+        self.feeds.lock().unwrap().clear();
+        *self.rtmp.lock().unwrap() = None;
+        *self.http.lock().unwrap() = None;
+    }
+
+    pub fn data_dir(&self) -> &Path {
+        &self.paths.data
+    }
+}
+
+/// Ten times a second: run the scoreboard's clock, and save changes a moment
+/// after they stop coming.
+fn chores(studio: std::sync::Weak<Studio>) {
+    let mut dirty_at: Option<u64> = None;
+    let mut update_check_at = clock::now_ms() + 8_000;
+    loop {
+        std::thread::sleep(Duration::from_millis(100));
+        let Some(s) = studio.upgrade() else { return };
+        if s.stop.load(Ordering::SeqCst) {
+            return;
+        }
+        let now = clock::now_ms();
+        {
+            let mut sb = s.scoreboard.lock().unwrap();
+            sb.tick(now);
+            if sb.take_dirty() {
+                dirty_at = Some(now);
+            }
+        }
+        if dirty_at.is_some_and(|t| now - t > 1000) {
+            dirty_at = None;
+            s.save();
+        }
+        if now >= update_check_at {
+            update_check_at = now + 6 * 60 * 60 * 1000;
+            let settings = s.settings.read().unwrap().updates.clone();
+            if settings.auto {
+                let u = s.updater.clone();
+                std::thread::spawn(move || u.check(&settings.repo));
+            }
+        }
+    }
+}
+
+/// This Mac's address on the local network (the one a phone would use).
+pub fn lan_address() -> Option<String> {
+    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    // No packet is sent: connecting a UDP socket just picks the route.
+    sock.connect("192.0.2.1:9").ok()?;
+    let ip = sock.local_addr().ok()?.ip();
+    (!ip.is_unspecified() && !ip.is_loopback()).then(|| ip.to_string())
+}

@@ -6,6 +6,7 @@ members = [
   "crates/studio-render",
   "crates/studio-stream",
   "crates/studio-reader",
+  "crates/studio-engine",
 ]
 
 [workspace.package]
