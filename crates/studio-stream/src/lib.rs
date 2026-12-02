@@ -1,14 +1,12 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Overlay Studio's streaming: MPEG-TS for SRT, FLV for RTMP, a silent audio
+//! track, an SRT listener and an RTMP server that players pull from.
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub mod aac;
+pub mod amf0;
+pub mod flv;
+pub mod h264;
+pub mod rtmp;
+pub mod srt;
+pub mod ts;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use h264::{AvcConfig, VideoFrame};
