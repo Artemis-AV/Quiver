@@ -287,11 +287,14 @@ def outputs_test():
             check("NDI: script animation moves", None not in res["js"] and res["js"][0] != res["js"][1], res["js"])
             check("NDI: CSS animation moves", None not in res["css"] and res["css"][0] != res["css"][1], res["css"])
             # The runner's few cores also render the page and run the receiver,
-            # so judge NDI against the rate the feed itself managed.
+            # so judge NDI against the rate the feed itself managed, by NDI's
+            # own count of the frames that arrived (the receiving script's
+            # loop can fall behind on the runner; that's not the sender).
             managed = sorted(feed_fps)[len(feed_fps) // 2] if feed_fps else 29.97
             got = res.get("ndi_frames") or {}
-            check("NDI: keeps up with the feed", res.get("fps", 0) >= min(20, 0.7 * managed),
-                  f"{res.get('fps')} fps received ({res.get('frames')} frames; NDI saw {got.get('total')}, dropped {got.get('dropped')}), feed at {managed:.1f} fps")
+            delivered = res.get("delivered_fps", res.get("fps", 0))
+            check("NDI: keeps up with the feed", delivered >= min(20, 0.7 * managed),
+                  f"{delivered} fps arrived ({got.get('total')} frames, {got.get('dropped')} dropped; the script took {res.get('frames')} at {res.get('fps')} fps), feed at {managed:.1f} fps")
     else:
         print("SKIP  NDI (no NDI_LIB)")
 

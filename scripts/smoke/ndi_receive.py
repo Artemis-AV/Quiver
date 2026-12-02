@@ -87,8 +87,14 @@ if source is not None:
             frame.skip_frames(True)
     if last is None:
         last = mid or first
+    # NDI's own count of the frames that arrived, which this loop may not
+    # have kept up with on a slow runner: the rate the sender delivered.
+    t_end = time.time()
     perf = receiver.get_performance_data()["video"]
-    result["ndi_frames"] = {"total": int(perf["frames_total"]), "dropped": int(perf["frames_dropped"])}
+    total, dropped = int(perf["frames_total"]), int(perf["frames_dropped"])
+    result["ndi_frames"] = {"total": total, "dropped": dropped}
+    if t_first is not None and total > 1 and t_end > t_first:
+        result["delivered_fps"] = round((total - 1) / (t_end - t_first), 1)
     if last is not None:
         img = last[0]
 

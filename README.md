@@ -50,6 +50,8 @@ Each output on the **Outputs** tab is a picture at one size and frame rate:
 
 The status lights show how many receivers are watching each output, and explain anything that's wrong (a port in use, no NDI runtime, a page that won't load).
 
+While any output or the reader is running, the Mac doesn't sleep and its displays stay on, so a display output into a switcher never goes dark.
+
 ## Scoreboard reader
 
 The **Scoreboard reader** tab reads the score off the gym's scoreboard:
