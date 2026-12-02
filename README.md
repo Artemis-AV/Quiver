@@ -6,7 +6,7 @@ A Mac app that renders a web page, like a [Singular.live](https://www.singular.l
 - **RTMP from a built-in server.** Players pull `rtmp://<your-mac>:1935/live/<stream-key>`.
 - **SRT from a built-in listener.** Receivers connect as callers to `srt://<your-mac>:<port>`, optionally with a passphrase.
 
-RTMP and SRT video have no transparency, so see-through areas are filled with a background color you choose.
+RTMP and SRT video have no transparency, so see-through areas are filled with a background color you choose, like chroma green for a keyer. The color can go behind NDI too.
 
 It does the same job as Singular Recast, which is Windows-only. Each output is a separate offscreen Chromium renderer with its own resolution, frame rate and GPU setting. You can run as many outputs as the Mac can handle.
 
@@ -25,6 +25,7 @@ Requires an Apple Silicon Mac running macOS 12 or later.
 
 - **Add output**: name it (that's the NDI source name), paste the page URL, and pick a resolution and frame rate.
 - **Send over NDI**, **Serve over RTMP** and **Serve over SRT** can be on together. RTMP and SRT share one encode, with the output's background color and bitrate. Bitrate defaults to about 0.1 bits per pixel, which is roughly 6 Mbps for 1080p30.
+- **Background** is the color behind see-through areas on RTMP and SRT: black, **Chroma green** (`#00FF00`, the green OBS's chroma key looks for by default), or any color. Turn on **Use it on NDI too** to put it behind NDI as well, for receivers and keyers that need a key color instead of transparency.
 - **RTMP**: each output has its own stream key on the shared server.
 - **SRT**: each output listens on its own UDP port (9000, 9001...). In vMix, add an SRT input in *Caller* mode with the Mac's address and that port; in OBS, add a Media Source with `srt://<mac>:9000?mode=caller`. Several receivers can connect at once. Set a latency (120 ms by default; a receiver asking for more gets more) and, if you like, a passphrase of 10 to 79 characters that receivers must match. With SRT alone, nothing is encoded until a receiver connects.
 - **Start / Stop** each output. Live thumbnails show what's being sent. When a receiver puts the NDI source on program or preview, the tile's label turns red or green, like tally on a multiviewer.
@@ -69,8 +70,10 @@ The renderer can run without the window, using the same flags as Recast's `cef-n
   --name "Scorebug" --url "https://app.singular.live/output/.../Output" \
   --width 1920 --height 1080 --fps 29.97 [--group Public] [--disable-gpu] \
   [--rtmp-port 1935 --rtmp-key scorebug] [--srt-port 9000 --srt-latency 120] \
-  [--bg "#000000"] [--no-ndi]
+  [--bg "#000000"] [--solid-bg "#00ff00"] [--no-ndi]
 ```
+
+`--bg` is the color behind see-through areas on RTMP and SRT. `--solid-bg` paints a color behind the page itself, so every feed, NDI included, is opaque.
 
 For an SRT passphrase, set `OR_SRT_PASSPHRASE` in the environment (or pass `--srt-passphrase`, which other users on the Mac can see in `ps`).
 
@@ -119,7 +122,7 @@ npm run dist:mac     # dist/Overlay-Relay-<version>-mac-arm64.zip
 
 ## How it works
 
-- **Rendering**: Electron's offscreen rendering, with a transparent window and a device scale factor of 1, so pixels match the output size exactly. Each output runs in its own process (`--engine`). Every load and reload gets a fresh offscreen window, because navigating one in place can lose its transparency.
+- **Rendering**: Electron's offscreen rendering, with a transparent window (or one filled with the solid background color) and a device scale factor of 1, so pixels match the output size exactly. Each output runs in its own process (`--engine`). Every load and reload gets a fresh offscreen window, because navigating one in place can lose its transparency.
 - **NDI**: the NDI runtime is called directly through [koffi](https://koffi.dev), with nothing compiled. Frames move between threads through lock-free triple-buffered shared memory. Chromium's premultiplied alpha is converted to the straight alpha NDI expects. The NDI clock paces sending at the exact frame rate, and nothing is encoded while no receiver is connected.
 - **RTMP and SRT**: a bundled static FFmpeg composites the page over the background color and encodes H.264 with VideoToolbox (falling back to x264) plus silent AAC, once; with both on, its tee muxer writes FLV for RTMP and MPEG-TS for SRT. A small play-only RTMP server feeds any number of players, with a GOP cache for instant start. It supports the handshake digest that ffmpeg, OBS and librtmp verify.
 - **SRT**: the bundled FFmpeg has no SRT support, so the listener is written in JavaScript and runs in the encoder thread: the HSv5 caller-listener handshake with SYN cookies, timestamp-based delivery with negotiated latency, retransmission on loss reports, ACKACKs for the receiver's round-trip measurement, keepalives, and AES-CTR encryption with the passphrase-derived key (PBKDF2 and RFC 3394 key unwrap, as libsrt does it). It's tested against libsrt receivers, including with 5% packet loss.

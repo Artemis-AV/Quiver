@@ -73,6 +73,7 @@ function normalizeOutput(input) {
     srtLatency: Math.max(20, Math.min(8000, parseInt(o.srtLatency, 10) || 120)), // ms
     srtPassphrase: String(o.srtPassphrase || '').slice(0, 79),
     background: /^#[0-9a-f]{6}$/i.test(o.background || '') ? o.background.toLowerCase() : '#000000',
+    ndiBackground: !!o.ndiBackground, // the background goes behind NDI too, instead of transparency
     bitrate: Math.max(0, Math.min(100000, parseInt(o.bitrate, 10) || 0)), // kbps, 0 = automatic
     autostart: !!o.autostart,
   };
