@@ -1,0 +1,13 @@
+//! Overlay Studio's core: the scoreboard, settings, and the move from Overlay Relay.
+
+pub mod clock;
+pub mod feed;
+pub mod fields;
+pub mod lenient;
+pub mod migrate;
+pub mod scoreboard;
+pub mod settings;
+
+pub use fields::{Field, Kind};
+pub use scoreboard::{Action, Display, Mode, Scoreboard, ScoreboardConfig, Side, Source};
+pub use settings::Settings;

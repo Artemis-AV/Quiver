@@ -1,0 +1,14 @@
+[package]
+name = "studio-core"
+version = "0.1.0"
+description = "Overlay Studio's scoreboard, settings and migration from Overlay Relay"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+regex = "1"
+getrandom = "0.3"
+roxmltree = "0.20"
