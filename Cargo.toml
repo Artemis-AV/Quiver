@@ -7,6 +7,16 @@ members = [
   "crates/studio-stream",
   "crates/studio-reader",
   "crates/studio-engine",
+  "app",
+]
+# The app itself builds only on a Mac (it needs the Mac's frameworks).
+default-members = [
+  "crates/studio-mac",
+  "crates/studio-core",
+  "crates/studio-render",
+  "crates/studio-stream",
+  "crates/studio-reader",
+  "crates/studio-engine",
 ]
 
 [workspace.package]

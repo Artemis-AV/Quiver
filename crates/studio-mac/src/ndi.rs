@@ -280,6 +280,11 @@ impl Sender {
         Ok(Sender { ndi, inst, _name: cname, _groups: cgroups, buffers: [Vec::new(), Vec::new()], next: 0 })
     }
 
+    /// Which of the two buffers [`buffer`](Self::buffer) hands out next.
+    pub fn next_index(&self) -> usize {
+        self.next
+    }
+
     /// A buffer to fill with the next frame (`stride * height` bytes, BGRA).
     pub fn buffer(&mut self, len: usize) -> &mut [u8] {
         let b = &mut self.buffers[self.next];

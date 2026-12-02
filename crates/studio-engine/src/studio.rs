@@ -328,6 +328,11 @@ impl Studio {
         self.feeds.lock().unwrap().iter().map(|h| (h.cfg.id.clone(), h.status())).collect()
     }
 
+    /// The reader's newest video frame (for setting boxes up).
+    pub fn reader_frame(&self) -> Option<Arc<crate::platform::OwnedFrame>> {
+        self.reader.lock().unwrap().as_ref().and_then(|r| r.frame())
+    }
+
     pub fn reader_status(&self) -> Option<ReaderStatus> {
         self.reader.lock().unwrap().as_ref().map(|r| r.status())
     }

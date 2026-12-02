@@ -1,0 +1,339 @@
+//! Overlay Studio: the window around the engine.
+
+#[cfg(not(target_os = "macos"))]
+fn main() {
+    eprintln!("Overlay Studio runs on macOS.");
+}
+
+#[cfg(target_os = "macos")]
+mod platform;
+
+#[cfg(target_os = "macos")]
+fn main() {
+    mac::run();
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use crate::platform::MacPlatform;
+    use serde_json::{json, Value};
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex, OnceLock};
+    use studio_core::settings::{Feed, ReaderSettings, Settings};
+    use studio_core::{Action, Side};
+    use studio_engine::{Paths, Studio};
+    use studio_mac::ndi;
+    use tauri::{Manager, RunEvent, WindowEvent};
+    use tauri_plugin_dialog::DialogExt;
+
+    type S<'a> = tauri::State<'a, Arc<Studio>>;
+
+    static QUITTING: AtomicBool = AtomicBool::new(false);
+    static NOTICES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    /// Overlay Relay updated itself to this app under its old name: take the
+    /// new name and reopen from there. Returns true when the app should quit.
+    fn rename_from_overlay_relay() -> bool {
+        let Some(bundle) = studio_engine::updater::current_bundle() else { return false };
+        if bundle.file_name().and_then(|n| n.to_str()) != Some("Overlay Relay.app") {
+            return false;
+        }
+        let renamed = bundle.with_file_name("Overlay Studio.app");
+        if renamed.exists() || std::fs::rename(&bundle, &renamed).is_err() {
+            NOTICES.lock().unwrap().push(format!("Overlay Studio couldn't rename itself. It's still at {}.", bundle.display()));
+            return false;
+        }
+        let mut args: Vec<String> = std::env::args().skip(1).filter(|a| a != "--renamed").collect();
+        args.push("--renamed".into());
+        // Reopen from the new path (relaunching in place would look for the
+        // old one), with the environment this copy was opened with.
+        let mut cmd = std::process::Command::new("/usr/bin/open");
+        cmd.arg("-n");
+        for (k, v) in std::env::vars() {
+            if k == "HOME" || k.starts_with("OVERLAY_STUDIO_") {
+                cmd.arg("--env").arg(format!("{k}={v}"));
+            }
+        }
+        cmd.arg(&renamed).arg("--args").args(&args).spawn().is_ok()
+    }
+
+    fn side(s: &str) -> Side {
+        if s == "away" {
+            Side::Away
+        } else {
+            Side::Home
+        }
+    }
+
+    fn qr_svg(link: &str) -> String {
+        qrcode::QrCode::new(link.as_bytes())
+            .map(|c| c.render::<qrcode::render::svg::Color>().min_dimensions(180, 180).quiet_zone(true).build())
+            .unwrap_or_default()
+    }
+
+    fn ndi_info(path: &str) -> Value {
+        let lib = (!path.is_empty()).then(|| PathBuf::from(path));
+        match ndi::load(lib.as_deref()) {
+            Ok(n) => json!({ "ok": true, "version": n.version, "path": n.path }),
+            Err(e) => json!({ "ok": false, "error": e }),
+        }
+    }
+
+    static FINDER: OnceLock<Mutex<Option<ndi::Finder>>> = OnceLock::new();
+
+    fn ndi_sources(path: &str) -> Vec<String> {
+        let cell = FINDER.get_or_init(|| Mutex::new(None));
+        let mut f = cell.lock().unwrap();
+        if f.is_none() {
+            let lib = (!path.is_empty()).then(|| PathBuf::from(path));
+            if let Ok(n) = ndi::load(lib.as_deref()) {
+                *f = ndi::Finder::new(n).ok();
+            }
+        }
+        f.as_ref().map(|f| f.sources()).unwrap_or_default()
+    }
+
+    fn set_open_at_login(on: bool) -> Result<(), String> {
+        use objc2_service_management::{SMAppService, SMAppServiceStatus};
+        unsafe {
+            let svc = SMAppService::mainAppService();
+            let enabled = svc.status() == SMAppServiceStatus::Enabled;
+            if on && !enabled {
+                svc.registerAndReturnError().map_err(|e| e.localizedDescription().to_string())?;
+            } else if !on && enabled {
+                svc.unregisterAndReturnError().map_err(|e| e.localizedDescription().to_string())?;
+            }
+        }
+        Ok(())
+    }
+
+    // ---- commands (async, so the main thread stays free for the app's windows) ----
+
+    #[tauri::command]
+    async fn state(studio: S<'_>) -> Result<Value, String> {
+        let mut v = studio.state();
+        v["settings"] = serde_json::to_value(studio.settings()).unwrap_or_default();
+        v["phoneLink"] = json!(studio.phone_link());
+        let mut notes: Vec<String> = std::mem::take(&mut *NOTICES.lock().unwrap());
+        notes.extend(studio.take_notices());
+        v["notices"] = json!(notes);
+        Ok(v)
+    }
+
+    /// Slower things the setup screens list: displays, cameras, NDI sources.
+    #[tauri::command]
+    async fn sources(studio: S<'_>) -> Result<Value, String> {
+        let s = studio.settings();
+        Ok(json!({
+            "screens": studio.platform.screens(),
+            "cameras": studio.platform.cameras(),
+            "ndiSources": ndi_sources(&s.ndi_lib_path),
+            "ndi": ndi_info(&s.ndi_lib_path),
+            "lanAddress": studio_engine::studio::lan_address(),
+            "phoneQr": studio.phone_link().map(|l| qr_svg(&l)),
+            "dataDir": studio.data_dir(),
+        }))
+    }
+
+    #[tauri::command]
+    async fn save_feed(studio: S<'_>, feed: Feed) -> Result<Feed, Value> {
+        studio.set_feed(feed).map_err(|e| json!(e))
+    }
+
+    #[tauri::command]
+    async fn remove_feed(studio: S<'_>, id: String) -> Result<(), String> {
+        studio.remove_feed(&id)
+    }
+
+    #[tauri::command]
+    async fn set_layer_visible(studio: S<'_>, feed: String, layer: String, visible: bool) -> Result<(), String> {
+        studio.set_layer_visible(&feed, &layer, visible)
+    }
+
+    #[tauri::command]
+    async fn act(studio: S<'_>, action: Action) -> Result<(), String> {
+        studio.act(&action)
+    }
+
+    #[tauri::command]
+    async fn update_scoreboard(studio: S<'_>, patch: Value) -> Result<(), String> {
+        studio.update_scoreboard(&patch)
+    }
+
+    #[tauri::command]
+    async fn pick_logo(app: tauri::AppHandle, studio: S<'_>, team: String) -> Result<bool, String> {
+        let picked = app.dialog().file().set_title("Choose a logo").add_filter("Images", &["png", "jpg", "jpeg", "gif", "webp"]).blocking_pick_file();
+        let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(false) };
+        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+        studio.set_logo(side(&team), &bytes)?;
+        Ok(true)
+    }
+
+    #[tauri::command]
+    async fn clear_logo(studio: S<'_>, team: String) -> Result<(), String> {
+        studio.clear_logo(side(&team));
+        Ok(())
+    }
+
+    #[tauri::command]
+    async fn save_reader(studio: S<'_>, reader: ReaderSettings) -> Result<(), String> {
+        studio.update(|s| s.reader = reader)
+    }
+
+    #[tauri::command]
+    async fn pick_video_file(app: tauri::AppHandle) -> Result<Option<String>, String> {
+        let picked = app.dialog().file().set_title("Choose a video of the scoreboard").add_filter("Video", &["mov", "mp4", "m4v"]).blocking_pick_file();
+        Ok(picked.and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().to_string()))
+    }
+
+    /// How far a box's digits lean, from the reader's newest frame.
+    #[tauri::command]
+    async fn detect_slant(studio: S<'_>, x: f32, y: f32, w: f32, h: f32) -> Result<f32, String> {
+        let f = studio.reader_frame().ok_or("No video yet.")?;
+        let frame = studio_reader::Frame { data: &f.data, width: f.width, height: f.height, stride: f.stride, format: studio_reader::PixelFormat::Bgra };
+        Ok(studio_reader::region_slant(&frame, x, y, w, h))
+    }
+
+    /// Settings outside feeds and the reader: phone control, RTMP port, NDI,
+    /// updates and opening at login.
+    #[tauri::command]
+    async fn save_general(studio: S<'_>, patch: Value) -> Result<(), String> {
+        let before = studio.settings();
+        let mut v = serde_json::to_value(&before).map_err(|e| e.to_string())?;
+        for key in ["phone", "updates"] {
+            if let (Some(obj), Some(p)) = (v.get_mut(key).and_then(Value::as_object_mut), patch.get(key).and_then(Value::as_object)) {
+                for (k, val) in p {
+                    obj.insert(k.clone(), val.clone());
+                }
+            }
+        }
+        for key in ["rtmpPort", "ndiLibPath", "openAtLogin"] {
+            if let Some(val) = patch.get(key) {
+                v[key] = val.clone();
+            }
+        }
+        let next: Settings = serde_json::from_value(v).map_err(|e| e.to_string())?;
+        if next.open_at_login != before.open_at_login {
+            set_open_at_login(next.open_at_login)?;
+        }
+        studio.update(|s| {
+            s.phone = next.phone;
+            s.updates = next.updates;
+            s.rtmp_port = next.rtmp_port;
+            s.ndi_lib_path = next.ndi_lib_path;
+            s.open_at_login = next.open_at_login;
+        })
+    }
+
+    #[tauri::command]
+    async fn new_phone_link(studio: S<'_>) -> Result<(), String> {
+        studio.update(|s| s.phone.key = String::new())
+    }
+
+    #[tauri::command]
+    async fn check_updates(studio: S<'_>) -> Result<(), String> {
+        let repo = studio.settings().updates.repo;
+        let u = studio.updater.clone();
+        std::thread::spawn(move || u.check(&repo));
+        Ok(())
+    }
+
+    #[tauri::command]
+    async fn install_update(app: tauri::AppHandle, studio: S<'_>) -> Result<(), String> {
+        let u = studio.updater.clone();
+        std::thread::spawn(move || u.install(move || app.exit(0)));
+        Ok(())
+    }
+
+    #[tauri::command]
+    async fn open_external(url: String) -> Result<(), String> {
+        let ok = url.starts_with("https://") || url.starts_with("x-apple.systempreferences:") || url.starts_with("file://");
+        if !ok {
+            return Err("Not a link Overlay Studio opens.".into());
+        }
+        std::process::Command::new("/usr/bin/open").arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+
+    #[tauri::command]
+    async fn show_data_folder(studio: S<'_>) -> Result<(), String> {
+        std::process::Command::new("/usr/bin/open").arg(studio.data_dir()).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+
+    pub fn run() {
+        if rename_from_overlay_relay() {
+            return;
+        }
+        let args: Vec<String> = std::env::args().collect();
+        if args.iter().any(|a| a == "--renamed") {
+            NOTICES.lock().unwrap().push("Overlay Relay is now Overlay Studio. Everything you set up came along.".into());
+        } else if args.iter().any(|a| a == "--updated") {
+            NOTICES.lock().unwrap().push(format!("Updated to Overlay Studio {}.", env!("CARGO_PKG_VERSION")));
+        }
+        if let Some(failed) = args.iter().find_map(|a| a.strip_prefix("--update-failed=")) {
+            NOTICES.lock().unwrap().push(format!("The update couldn't be installed. The new version is at {failed}."));
+        }
+
+        let app = tauri::Builder::default()
+            .plugin(tauri_plugin_dialog::init())
+            .setup(|app| {
+                let version = app.package_info().version.to_string();
+                let studio = Studio::start(Arc::new(MacPlatform), Paths::standard(), &version);
+                app.manage(studio);
+                Ok(())
+            })
+            .on_window_event(|window, event| {
+                // Closing the window keeps the outputs running; quit with ⌘Q.
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    if !QUITTING.load(Ordering::SeqCst) {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
+            })
+            .invoke_handler(tauri::generate_handler![
+                state,
+                sources,
+                save_feed,
+                remove_feed,
+                set_layer_visible,
+                act,
+                update_scoreboard,
+                pick_logo,
+                clear_logo,
+                save_reader,
+                pick_video_file,
+                detect_slant,
+                save_general,
+                new_phone_link,
+                check_updates,
+                install_update,
+                open_external,
+                show_data_folder
+            ])
+            .build(tauri::generate_context!())
+            .expect("Overlay Studio couldn't start");
+
+        app.run(|handle, event| match event {
+            RunEvent::Reopen { .. } => {
+                if let Some(w) = handle.get_webview_window("main") {
+                    let _ = w.show();
+                    let _ = w.set_focus();
+                }
+            }
+            RunEvent::ExitRequested { api, .. } => {
+                if QUITTING.swap(true, Ordering::SeqCst) {
+                    return;
+                }
+                // Stop the outputs off the main thread (they close windows on it), then quit.
+                api.prevent_exit();
+                let studio = handle.state::<Arc<Studio>>().inner().clone();
+                std::thread::spawn(move || {
+                    studio.shutdown();
+                    std::process::exit(0);
+                });
+            }
+            _ => {}
+        });
+    }
+}

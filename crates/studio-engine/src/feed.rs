@@ -233,6 +233,7 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
     let mut last_preview = Instant::now() - Duration::from_secs(1);
     let mut last_display: Option<Display> = None;
     let mut ndi_receivers = 0usize;
+    let mut ndi_serials = [u64::MAX; 2];
     let mut ndi_checked = Instant::now() - Duration::from_secs(1);
     let mut status_at = Instant::now();
     let mut frames_this_second = 0u32;
@@ -295,11 +296,16 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
                 ndi_checked = Instant::now();
             }
             if ndi_receivers > 0 {
-                if cfg.ndi_background {
-                    make_over(&mut over);
-                    s.buffer(stride * hu).copy_from_slice(&over);
-                } else {
-                    to_bgra_straight(px, s.buffer(stride * hu), wu, hu, stride);
+                // Each of the two buffers is redrawn only when the frame changed.
+                let i = s.next_index();
+                if ndi_serials[i] != serial {
+                    if cfg.ndi_background {
+                        make_over(&mut over);
+                        s.buffer(stride * hu).copy_from_slice(&over);
+                    } else {
+                        to_bgra_straight(px, s.buffer(stride * hu), wu, hu, stride);
+                    }
+                    ndi_serials[i] = serial;
                 }
                 s.send(w, h, stride, !cfg.ndi_background, (rate_n as i32, rate_d as i32));
             }

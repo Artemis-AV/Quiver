@@ -1,0 +1,778 @@
+'use strict';
+
+const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+
+let S = null; // state from the app
+let SRC = null; // displays, cameras, NDI sources
+let tab = 'game';
+let previewFeed = null;
+
+const FIELDS = [
+  ['homeScore', 'Home score', '#3e8ef7'],
+  ['awayScore', 'Away score', '#e5484d'],
+  ['clock', 'Game clock', '#f5a524'],
+  ['period', 'Period', '#a78bfa'],
+  ['shotClock', 'Shot clock', '#30a46c'],
+  ['homeFouls', 'Home fouls', '#7dd3fc'],
+  ['awayFouls', 'Away fouls', '#fda4af'],
+];
+const FPS = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60'];
+const SIZES = [[1920, 1080], [1280, 720], [3840, 2160], [1080, 1920]];
+const CHROMA = '#00b140';
+
+// ---- helpers -------------------------------------------------------------------------
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'class') e.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+    else if (k === 'html') e.innerHTML = v;
+    else if (k === 'value') e.value = v;
+    else if (k === 'checked') e.checked = !!v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    e.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return e;
+}
+
+function sw(checked, onchange, title) {
+  return h('label', { class: 'switch', title }, h('input', { type: 'checkbox', checked, onchange: (e) => onchange(e.target.checked) }), h('span'));
+}
+
+function seg(options, value, onpick) {
+  return h('div', { class: 'seg' }, options.map(([v, label]) => h('button', { class: v === value ? 'on' : '', onclick: () => onpick(v) }, label)));
+}
+
+function errText(e) {
+  if (typeof e === 'string') return e;
+  if (e && typeof e === 'object') return Object.values(e).join(' ');
+  return String(e);
+}
+
+function toast(msg, err = false, ms = 4000) {
+  const t = h('div', { class: `toast${err ? ' err' : ''}` }, msg);
+  document.getElementById('toasts').append(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+async function call(cmd, args, ok) {
+  try {
+    const r = await invoke(cmd, args);
+    if (ok) toast(ok);
+    refresh();
+    return r;
+  } catch (e) {
+    toast(errText(e), true);
+    throw e;
+  }
+}
+
+const scoreboard = (patch) => call('update_scoreboard', { patch }).catch(() => {});
+const act = (action) => call('act', { action }).catch(() => {});
+
+function debounce(fn, ms) {
+  let t = null;
+  return (...a) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...a), ms);
+  };
+}
+
+const phone = () => (S && S.settings ? S.settings.phone : { port: 18120, key: '' });
+const local = (path) => `http://127.0.0.1:${phone().port}${path}${path.includes('?') ? '&' : '?'}key=${phone().key}`;
+const feedStatus = (id) => ((S && S.feeds) || []).find((f) => f.id === id)?.status || {};
+const field = (id) => ((S && S.scoreboard.fields) || []).find((f) => f.field === id);
+const lan = () => (SRC && SRC.lanAddress) || 'this-mac.local';
+
+function setFocusSafe(input, value) {
+  if (document.activeElement !== input && input.value !== value) input.value = value;
+}
+
+// ---- tabs and refresh --------------------------------------------------------------------
+
+for (const b of document.querySelectorAll('.tab')) {
+  b.addEventListener('click', () => showTab(b.dataset.tab));
+}
+
+function showTab(name) {
+  tab = name;
+  for (const b of document.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === name);
+  for (const p of document.querySelectorAll('.page')) p.classList.toggle('active', p.id === `tab-${name}`);
+  loadSources();
+  if (name === 'outputs') buildOutputs();
+  if (name === 'reader') buildReader();
+  if (name === 'settings') buildSettings();
+  render();
+}
+
+async function refresh() {
+  try {
+    S = await invoke('state');
+  } catch {
+    return;
+  }
+  for (const n of S.notices || []) toast(n, false, 10000);
+  render();
+}
+
+async function loadSources() {
+  try {
+    SRC = await invoke('sources');
+  } catch {
+    /* keep the old list */
+  }
+}
+
+function render() {
+  if (!S) return;
+  renderTop();
+  if (tab === 'game') updateGame();
+  if (tab === 'outputs') updateOutputs();
+  if (tab === 'reader') updateReader();
+  if (tab === 'settings') updateSettings();
+}
+
+function renderTop() {
+  const d = S.scoreboard.display;
+  const watching = (S.feeds || []).reduce((n, f) => n + ['ndi', 'srt', 'rtmp'].reduce((m, k) => m + ((f.status[k] && f.status[k].watching) || 0), 0), 0);
+  const problems = (S.feeds || []).some((f) => ['ndi', 'srt', 'rtmp', 'display'].some((k) => f.status[k] && !f.status[k].ok));
+  const top = document.getElementById('topstatus');
+  top.replaceChildren(
+    h('span', { class: 'chip' }, h('span', { class: `dot ${d.visible ? 'live' : ''}` }), d.visible ? 'Scorebug on air' : 'Scorebug off air'),
+    h('span', { class: 'chip', title: 'Receivers watching all outputs' }, h('span', { class: `dot ${problems ? 'bad' : watching ? 'ok' : ''}` }), `${watching} watching`),
+  );
+  const u = S.update || {};
+  const banner = document.getElementById('banner');
+  if (u.status === 'available' && u.latest) {
+    banner.hidden = false;
+    banner.replaceChildren(
+      h('span', {}, `Overlay Studio ${u.latest.version} is available.`),
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn', onclick: () => invoke('open_external', { url: u.latest.url }) }, 'What’s new'),
+      h('button', { class: 'btn primary', onclick: () => call('install_update') }, 'Install and restart'),
+    );
+  } else if (['downloading', 'installing', 'relaunching'].includes(u.status)) {
+    banner.hidden = false;
+    const pct = u.status === 'downloading' ? ` ${Math.round((u.progress || 0) * 100)}%` : '';
+    banner.replaceChildren(h('span', {}, `${u.status === 'downloading' ? 'Downloading the update' : u.status === 'installing' ? 'Checking the update' : 'Restarting'}…${pct}`));
+  } else {
+    banner.hidden = true;
+  }
+}
+
+// ---- Game ----------------------------------------------------------------------------------
+
+let G = null;
+
+function teamBlock(side) {
+  const name = h('input', { type: 'text', class: 'name', placeholder: side === 'home' ? 'HOME' : 'AWAY', onchange: (e) => scoreboard({ teams: { [side]: { name: e.target.value } } }) });
+  const color = h('input', { type: 'color', title: 'Team color', oninput: debounce((e) => scoreboard({ teams: { [side]: { color: e.target.value } } }), 250) });
+  const logo = h('div', { class: 'logo', title: 'Choose a logo (right-click to remove)', onclick: () => call('pick_logo', { team: side }).catch(() => {}), oncontextmenu: (e) => { e.preventDefault(); call('clear_logo', { team: side }).catch(() => {}); } }, '+');
+  const score = h('div', { class: 'score' });
+  const fouls = h('b');
+  const bonus = h('span', { class: 'badge', hidden: true }, 'BONUS');
+  const src = h('div', { class: 'src' });
+  const root = h('div', { class: 'team' },
+    h('div', { class: 'head' }, logo, name, color),
+    score,
+    h('div', { class: 'btns c4' },
+      [1, 2, 3].map((n) => h('button', { class: 'btn', onclick: () => act({ type: 'score', team: side, delta: n }) }, `+${n}`)),
+      h('button', { class: 'btn', onclick: () => act({ type: 'score', team: side, delta: -1 }) }, '−1')),
+    h('div', { class: 'fouls' }, 'Fouls',
+      h('button', { class: 'btn icon', onclick: () => act({ type: 'fouls', team: side, delta: -1 }) }, '−'),
+      fouls,
+      h('button', { class: 'btn icon', onclick: () => act({ type: 'fouls', team: side, delta: 1 }) }, '+'),
+      bonus,
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn small', onclick: () => { const v = prompt(`${side === 'home' ? 'Home' : 'Away'} score`, S.scoreboard.display[side].score); if (v !== null && /^\d+$/.test(v.trim())) act({ type: 'set-score', team: side, value: Number(v.trim()) }); } }, 'Set score…')),
+    src);
+  return { root, name, color, logo, score, fouls, bonus, src };
+}
+
+function buildGame() {
+  const page = document.getElementById('tab-game');
+  const feedSel = h('select', { onchange: (e) => { previewFeed = e.target.value; G.img.dataset.src = ''; updateGame(); } });
+  const img = h('img', { alt: '' });
+  const empty = h('div', { class: 'empty' });
+  const chips = h('span', { class: 'outputs-chips' });
+  const onair = h('button', { class: 'onair', onclick: () => act({ type: 'on-air', on: !S.scoreboard.display.visible }) });
+  const home = teamBlock('home');
+  const away = teamBlock('away');
+  const clock = h('div', { class: 'clock' });
+  const period = h('div', { class: 'period' });
+  const startStop = h('button', { class: 'btn big primary', onclick: () => act({ type: 'clock', op: 'toggle' }) });
+  const shot = h('div', { class: 'shot' });
+  const caption = h('input', { type: 'text', class: 'grow', placeholder: 'A line under the scorebug', onchange: (e) => scoreboard({ caption: e.target.value }) });
+  const show = {};
+  const showSwitch = (key, label) => {
+    show[key] = h('input', { type: 'checkbox', onchange: (e) => scoreboard({ show: { [key]: e.target.checked } }) });
+    return h('label', { class: 'check' }, h('span', { class: 'switch' }, show[key], h('span')), label);
+  };
+  const position = h('div');
+  const scale = h('input', { type: 'range', min: 50, max: 150, step: 5, class: 'grow', oninput: debounce((e) => scoreboard({ layout: { scale: Number(e.target.value) } }), 120) });
+  const sources = h('tbody');
+  const qr = h('div', { class: 'qr' });
+  const link = h('code', { class: 'small' });
+
+  const readerOff = h('div', {});
+  page.replaceChildren(h('div', { class: 'game' },
+    h('div', {},
+      h('div', { class: 'card' },
+        h('div', { class: 'teams' }, home.root, away.root),
+        h('div', { class: 'clockrow' },
+          h('div', {}, clock, h('div', { class: 'row' }, period,
+            h('button', { class: 'btn icon', title: 'Previous period', onclick: () => act({ type: 'period', delta: -1 }) }, '‹'),
+            h('button', { class: 'btn icon', title: 'Next period', onclick: () => act({ type: 'period', delta: 1 }) }, '›'))),
+          h('div', { class: 'row wrap' },
+            startStop,
+            h('button', { class: 'btn', onclick: () => act({ type: 'clock', op: 'adjust', seconds: -1 }) }, '−1s'),
+            h('button', { class: 'btn', onclick: () => act({ type: 'clock', op: 'adjust', seconds: 1 }) }, '+1s'),
+            h('button', { class: 'btn', onclick: () => { const v = prompt('Game clock (m:ss)', S.scoreboard.display.clock); if (v) act({ type: 'clock', op: 'set', value: v.trim() }); } }, 'Set…'),
+            h('button', { class: 'btn', onclick: () => act({ type: 'clock', op: 'reset' }) }, 'Reset')),
+          h('div', {},
+            h('div', { class: 'row' }, h('span', { class: 'dim' }, 'Shot clock'), shot),
+            h('div', { class: 'row' }, ['30', '24', '14'].map((v) => h('button', { class: 'btn', onclick: () => act({ type: 'shot-clock', value: v }) }, v)),
+              h('button', { class: 'btn', onclick: () => act({ type: 'shot-clock', value: '' }) }, 'Off'))))),
+      h('div', { class: 'card' },
+        h('h2', {}, 'On the scorebug'),
+        h('div', { class: 'row' }, h('span', { class: 'dim' }, 'Caption'), caption),
+        h('div', { class: 'row wrap', style: { marginTop: '10px', gap: '18px' } }, showSwitch('caption', 'Show the caption'), showSwitch('fouls', 'Fouls'), showSwitch('shotClock', 'Shot clock'),
+          h('span', { class: 'grow' }), position),
+        h('div', { class: 'row', style: { marginTop: '10px' } }, h('span', { class: 'dim' }, 'Size'), scale)),
+      h('div', { class: 'card' },
+        h('h2', {}, 'Game'),
+        h('div', { class: 'row wrap' },
+          h('button', { class: 'btn', onclick: () => confirm('Start a new game? Scores, fouls, the period and the clock reset.') && act({ type: 'new-game' }) }, 'New game'),
+          h('button', { class: 'btn', onclick: () => act({ type: 'swap-teams' }) }, 'Swap sides'),
+          h('button', { class: 'btn', onclick: () => act({ type: 'reset-fouls' }) }, 'Reset fouls')))),
+    h('div', {},
+      h('div', { class: 'card' },
+        h('div', { class: 'row', style: { marginBottom: '10px' } }, h('h2', { style: { margin: 0 } }, 'Output'), feedSel, h('span', { class: 'grow' })),
+        h('div', { class: 'preview' }, img, empty),
+        h('div', { class: 'outputs-chips', style: { marginTop: '8px' } }, chips),
+        onair),
+      h('div', { class: 'card' },
+        h('h2', {}, 'Where the numbers come from'),
+        readerOff,
+        h('table', { class: 'fields' }, sources)),
+      h('div', { class: 'card' },
+        h('h2', {}, 'Score from a phone'),
+        h('div', { class: 'row', style: { alignItems: 'flex-start', gap: '12px' } }, qr,
+          h('div', { class: 'grow' }, h('div', { class: 'dim small' }, 'Scan with a phone or tablet on the same Wi-Fi.'), h('div', { class: 'spacer' }), link))))));
+  G = { feedSel, img, empty, chips, onair, home, away, clock, period, startStop, shot, caption, show, position, scale, sources, qr, link, readerOff };
+}
+
+function chipsFor(st) {
+  const out = [];
+  const names = { ndi: 'NDI', srt: 'SRT', rtmp: 'RTMP', display: 'Display' };
+  for (const k of ['ndi', 'srt', 'rtmp', 'display']) {
+    const o = st[k];
+    if (!o) continue;
+    const cls = !o.ok ? 'bad' : o.watching > 0 ? 'ok' : '';
+    const txt = !o.ok ? `${names[k]}: problem` : k === 'display' ? names[k] : `${names[k]} ${o.watching}`;
+    out.push(h('span', { class: 'chip', title: o.detail }, h('span', { class: `dot ${cls}` }), txt));
+  }
+  return out;
+}
+
+function updateGame() {
+  if (!G) buildGame();
+  const sb = S.scoreboard;
+  const d = sb.display;
+  const cfg = sb.config;
+  const feeds = S.settings.feeds;
+  if (!feeds.find((f) => f.id === previewFeed)) previewFeed = feeds[0]?.id || null;
+  if (G.feedSel.options.length !== feeds.length || [...G.feedSel.options].some((o, i) => o.value !== feeds[i].id || o.text !== feeds[i].name)) {
+    G.feedSel.replaceChildren(...feeds.map((f) => h('option', { value: f.id }, f.name)));
+  }
+  G.feedSel.value = previewFeed || '';
+  G.feedSel.hidden = feeds.length < 2;
+  const running = previewFeed && feedStatus(previewFeed).running;
+  const src = previewFeed ? local(`/preview/${previewFeed}`) : '';
+  if (running && G.img.dataset.src !== src) {
+    G.img.src = src;
+    G.img.dataset.src = src;
+  }
+  if (!running && G.img.dataset.src) {
+    G.img.removeAttribute('src');
+    G.img.dataset.src = '';
+  }
+  G.empty.hidden = !!running;
+  G.empty.textContent = !feeds.length ? 'Add an output on the Outputs tab.' : S.phoneError ? S.phoneError : 'Turn on an output for this feed (NDI, SRT, RTMP or a display) to see it here.';
+  G.chips.replaceChildren(...chipsFor(feedStatus(previewFeed)));
+  G.onair.textContent = d.visible ? 'ON AIR — click to take it off' : 'Put the scorebug on air';
+  G.onair.classList.toggle('on', d.visible);
+
+  for (const side of ['home', 'away']) {
+    const t = G[side];
+    const td = d[side];
+    const tc = cfg.teams[side];
+    t.root.style.setProperty('--team', tc.color);
+    setFocusSafe(t.name, tc.name);
+    if (document.activeElement !== t.color) t.color.value = tc.color;
+    t.score.textContent = td.score;
+    t.fouls.textContent = td.fouls;
+    t.bonus.hidden = !td.bonus;
+    const logo = tc.logo ? `url("${local(`/logo/${side}`)}&v=${tc.logo}")` : '';
+    if (t.logo.style.backgroundImage !== logo) t.logo.style.backgroundImage = logo;
+    t.logo.classList.toggle('has', !!tc.logo);
+    t.logo.textContent = tc.logo ? '' : '+';
+    const f = field(`${side}Score`);
+    t.src.textContent = f && f.source === 'reader' ? 'From the scoreboard' : '';
+  }
+  G.clock.textContent = d.clock;
+  G.period.textContent = d.period;
+  G.startStop.textContent = sb.clockRunning ? 'Stop clock' : 'Start clock';
+  G.shot.textContent = d.shotClock || '–';
+  setFocusSafe(G.caption, cfg.caption || '');
+  for (const k of ['caption', 'fouls', 'shotClock']) G.show[k].checked = !!cfg.show[k];
+  G.position.replaceChildren(seg([['bottom', 'Bottom'], ['top', 'Top'], ['center', 'Middle']], cfg.layout.position, (v) => scoreboard({ layout: { position: v } })));
+  if (document.activeElement !== G.scale) G.scale.value = cfg.layout.scale;
+
+  const reading = S.settings.reader.enabled;
+  G.readerOff.hidden = reading;
+  if (!reading && !G.readerOff.childNodes.length) {
+    G.readerOff.append(h('div', { class: 'dim' }, 'Everything comes from your buttons (and phones).'),
+      h('button', { class: 'btn', style: { marginTop: '8px' }, onclick: () => showTab('reader') }, 'Read the gym’s scoreboard instead…'));
+  }
+  G.sources.hidden = !reading;
+  G.sources.replaceChildren(...(!reading ? [] : FIELDS.map(([id, label]) => {
+    const f = field(id) || {};
+    const mode = (cfg.mode && cfg.mode[id]) || 'auto';
+    const fromReader = f.source === 'reader';
+    return h('tr', {},
+      h('td', {}, label),
+      h('td', {}, h('span', { class: 'from', title: fromReader ? 'From the scoreboard' : 'From your buttons' }, h('span', { class: `dot ${fromReader ? 'ok' : ''}` }), h('b', {}, f.value || '–'))),
+      h('td', { style: { textAlign: 'right' } }, seg([['auto', 'Auto'], ['manual', 'Buttons']], mode, (v) => scoreboard({ mode: { [id]: v } }))));
+  })));
+  const link = S.phoneLink;
+  if (G.link.textContent !== (link || '')) G.link.textContent = link || 'Phone control is off (Settings).';
+  if (SRC && SRC.phoneQr && G.qr.dataset.for !== link) {
+    G.qr.innerHTML = SRC.phoneQr;
+    G.qr.dataset.for = link;
+  }
+  G.qr.hidden = !link;
+}
+
+// ---- Outputs -------------------------------------------------------------------------------
+
+let drafts = []; // { feed, dirty, isNew, errors, el }
+
+function newFeed() {
+  const n = S.settings.feeds.length + drafts.filter((d) => d.isNew).length + 1;
+  const id = Math.random().toString(16).slice(2, 14);
+  return {
+    id, name: `Feed ${n}`, width: 1920, height: 1080, fps: '29.97',
+    layers: [{ id: Math.random().toString(16).slice(2, 14), kind: 'scorebug', name: '', url: '', visible: true }],
+    ndi: true, ndiGroups: '', srt: false, srtPort: 9000 + n - 1, srtLatency: 120, srtPassphrase: '', rtmp: false, rtmpKey: '',
+    display: false, displayScreen: '', keyScreen: '', background: '#000000', ndiBackground: false, bitrate: 0,
+  };
+}
+
+function buildOutputs() {
+  if (!S) return;
+  const keep = drafts.filter((d) => d.dirty || d.isNew);
+  drafts = S.settings.feeds.map((f) => keep.find((d) => d.feed.id === f.id) || { feed: structuredClone(f), dirty: false, isNew: false, errors: {} });
+  drafts.push(...keep.filter((d) => d.isNew));
+  const page = document.getElementById('tab-outputs');
+  page.replaceChildren(h('div', { class: 'feeds' },
+    h('div', { class: 'row', style: { marginBottom: '12px' } },
+      h('div', {}, h('h2', { style: { margin: 0 } }, 'Outputs'), h('div', { class: 'dim small' }, 'Each output is a picture (the scorebug and any web overlays) sent to NDI, SRT, RTMP or a display.')),
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn primary', onclick: () => { drafts.push({ feed: newFeed(), dirty: true, isNew: true, errors: {} }); buildOutputs(); } }, '+ New output')),
+    drafts.map(feedCard)));
+}
+
+function feedCard(d) {
+  const f = d.feed;
+  const touch = () => {
+    d.dirty = true;
+    saveBtn.disabled = false;
+    revertBtn.hidden = false;
+  };
+  const set = (k, v) => {
+    f[k] = v;
+    touch();
+  };
+  const err = (k) => (d.errors[k] ? h('div', { class: 'err small' }, d.errors[k]) : null);
+  const saveBtn = h('button', { class: 'btn primary', disabled: !d.dirty, onclick: async () => {
+    try {
+      const saved = await invoke('save_feed', { feed: f });
+      d.feed = saved;
+      d.dirty = false;
+      d.isNew = false;
+      d.errors = {};
+      toast(`Saved ${saved.name}.`);
+      await refresh();
+      buildOutputs();
+    } catch (e) {
+      d.errors = typeof e === 'object' ? e : { name: String(e) };
+      buildOutputs();
+    }
+  } }, d.isNew ? 'Add output' : 'Save changes');
+  const revertBtn = h('button', { class: 'btn', hidden: !d.dirty, onclick: () => {
+    if (d.isNew) drafts = drafts.filter((x) => x !== d);
+    else Object.assign(d, { feed: structuredClone(S.settings.feeds.find((x) => x.id === f.id)), dirty: false, errors: {} });
+    buildOutputs();
+  } }, d.isNew ? 'Cancel' : 'Undo changes');
+  const status = h('div', { class: 'outputs-chips', 'data-status': f.id });
+
+  const sizeKey = `${f.width}x${f.height}`;
+  const sizeSel = h('select', { onchange: (e) => { if (e.target.value === 'custom') { custom.hidden = false; return; } const [w, hh] = e.target.value.split('x').map(Number); f.width = w; f.height = hh; custom.hidden = true; touch(); } },
+    SIZES.map(([w, hh]) => h('option', { value: `${w}x${hh}`, selected: sizeKey === `${w}x${hh}` }, `${w} × ${hh}${hh > w ? ' (vertical)' : ''}`)),
+    h('option', { value: 'custom', selected: !SIZES.some(([w, hh]) => `${w}x${hh}` === sizeKey) }, 'Other size'));
+  const custom = h('span', { class: 'row', hidden: SIZES.some(([w, hh]) => `${w}x${hh}` === sizeKey) },
+    h('input', { type: 'number', value: f.width, min: 16, max: 7680, onchange: (e) => set('width', Number(e.target.value)) }), '×',
+    h('input', { type: 'number', value: f.height, min: 16, max: 4320, onchange: (e) => set('height', Number(e.target.value)) }));
+  const fpsSel = h('select', { onchange: (e) => set('fps', e.target.value) }, FPS.map((v) => h('option', { value: v, selected: f.fps === v }, `${v} fps`)));
+
+  const layerStatus = (id) => (feedStatus(f.id).layers || []).find((l) => l.id === id)?.status || '';
+  const layers = h('div', { class: 'layers' }, f.layers.map((l, i) => h('div', { class: 'layer' },
+    h('span', { style: { width: '96px' }, class: 'dim' }, l.kind === 'scorebug' ? 'Scorebug' : 'Web overlay'),
+    l.kind === 'web'
+      ? h('div', { class: 'grow' }, h('input', { type: 'url', style: { width: '100%' }, value: l.url, placeholder: 'https://… (the overlay’s output link)', onchange: (e) => { l.url = e.target.value.trim(); touch(); } }), h('div', { class: 'faint small', 'data-layer': l.id }, layerStatus(l.id)))
+      : h('span', { class: 'grow faint small' }, 'Drawn by Overlay Studio from the scoreboard'),
+    h('span', { title: 'Show on this output' }, sw(l.visible, async (on) => {
+      l.visible = on;
+      if (d.isNew) return touch();
+      try { await invoke('set_layer_visible', { feed: f.id, layer: l.id, visible: on }); } catch (e) { toast(errText(e), true); }
+    })),
+    h('button', { class: 'btn icon', title: 'Move down (in front)', disabled: i === f.layers.length - 1, onclick: () => { f.layers.splice(i + 1, 0, f.layers.splice(i, 1)[0]); touch(); buildOutputs(); } }, '↓'),
+    h('button', { class: 'btn icon', title: 'Move up (behind)', disabled: i === 0, onclick: () => { f.layers.splice(i - 1, 0, f.layers.splice(i, 1)[0]); touch(); buildOutputs(); } }, '↑'),
+    h('button', { class: 'btn icon danger', title: 'Remove', onclick: () => { f.layers.splice(i, 1); touch(); buildOutputs(); } }, '×'))),
+    h('div', { class: 'row', style: { marginTop: '8px' } },
+      h('button', { class: 'btn', onclick: () => { f.layers.push({ id: Math.random().toString(16).slice(2, 14), kind: 'web', name: '', url: '', visible: true }); touch(); buildOutputs(); } }, '+ Web overlay'),
+      !f.layers.some((l) => l.kind === 'scorebug') && h('button', { class: 'btn', onclick: () => { f.layers.push({ id: Math.random().toString(16).slice(2, 14), kind: 'scorebug', name: '', url: '', visible: true }); touch(); buildOutputs(); } }, '+ Scorebug'),
+      h('span', { class: 'faint small' }, 'Lower in the list is in front.')),
+    err('layers'));
+
+  const screens = (SRC && SRC.screens) || [];
+  const screenSel = (value, onpick, none) => h('select', { onchange: (e) => onpick(e.target.value) },
+    none && h('option', { value: '', selected: !value }, none),
+    !none && h('option', { value: '', selected: !value }, 'The first display that isn’t the main one'),
+    screens.map((s) => h('option', { value: s.id, selected: value === s.id }, `${s.name} (${s.width}×${s.height})${s.main ? ' — main screen' : ''}`)));
+
+  const dest = (key, title, desc, body) => h('div', { class: 'dest' },
+    h('div', { class: 'row' }, sw(f[key], (on) => { set(key, on); buildOutputs(); }), h('b', {}, title), h('span', { class: 'dim small' }, desc), h('span', { class: 'grow' })),
+    f[key] && h('div', { class: 'body' }, body));
+
+  const srtUrl = `srt://${lan()}:${f.srtPort}`;
+  const rtmpUrl = `rtmp://${lan()}:${S.settings.rtmpPort}/live/${f.rtmpKey || 'key'}`;
+  const bgSel = (c) => h('button', { class: `swatch${f.background.toLowerCase() === c ? ' sel' : ''}`, style: { background: c }, title: c === CHROMA ? 'Chroma green' : c, onclick: () => { set('background', c); buildOutputs(); } });
+
+  d.el = h('div', { class: 'card' },
+    h('div', { class: 'feed-head' },
+      h('input', { type: 'text', class: `title${d.errors.name ? ' invalid' : ''}`, value: f.name, onchange: (e) => set('name', e.target.value) }),
+      status, h('span', { class: 'grow' }), revertBtn, saveBtn,
+      !d.isNew && h('button', { class: 'btn danger', onclick: async () => { if (confirm(`Remove ${f.name}?`)) { await call('remove_feed', { id: f.id }); buildOutputs(); } } }, 'Remove')),
+    err('name'),
+    h('h3', {}, 'Picture'),
+    h('div', { class: 'row wrap' }, sizeSel, custom, fpsSel),
+    h('h3', {}, 'Graphics'),
+    layers,
+    h('h3', {}, 'Send to'),
+    dest('ndi', 'NDI', 'vMix, OBS, TriCaster and other NDI apps', [
+      h('div', { class: 'small' }, 'Shows up on the network as ', h('b', {}, `${f.name}`), ' from this Mac.'),
+      h('div', { class: 'row', style: { marginTop: '6px' } }, h('label', { class: 'check' }, sw(f.ndiBackground, (on) => set('ndiBackground', on)), 'Use the background color on NDI too (no transparency)')),
+      SRC && SRC.ndi && !SRC.ndi.ok && h('div', { class: 'err small', style: { marginTop: '6px' } }, SRC.ndi.error),
+    ]),
+    dest('srt', 'SRT', 'a stream other computers and encoders pull', [
+      h('div', { class: 'field' }, h('label', {}, 'Port'), h('div', {}, h('input', { type: 'number', value: f.srtPort, min: 1024, max: 65535, onchange: (e) => set('srtPort', Number(e.target.value)) }), err('srtPort'))),
+      h('div', { class: 'field' }, h('label', {}, 'Latency'), h('div', { class: 'row' }, h('input', { type: 'number', value: f.srtLatency, min: 20, max: 8000, onchange: (e) => set('srtLatency', Number(e.target.value)) }), h('span', { class: 'dim' }, 'ms'))),
+      h('div', { class: 'field' }, h('label', {}, 'Passphrase'), h('div', {}, h('input', { type: 'password', value: f.srtPassphrase, placeholder: 'None', onchange: (e) => set('srtPassphrase', e.target.value) }), err('srtPassphrase'), h('div', { class: 'help' }, 'Optional: 10 to 79 characters. Receivers then need it too.'))),
+      h('div', { class: 'urlbox' }, h('span', { class: 'dim' }, 'Receivers open'), h('code', {}, srtUrl), h('span', { class: 'faint small' }, 'as caller')),
+    ]),
+    dest('rtmp', 'RTMP', 'players pull it from this Mac', [
+      h('div', { class: 'field' }, h('label', {}, 'Stream key'), h('div', {}, h('input', { type: 'text', value: f.rtmpKey, placeholder: 'from the name', onchange: (e) => set('rtmpKey', e.target.value) }), err('rtmpKey'))),
+      h('div', { class: 'urlbox' }, h('span', { class: 'dim' }, 'Players open'), h('code', {}, rtmpUrl)),
+      S.rtmpError && h('div', { class: 'err small' }, S.rtmpError),
+    ]),
+    dest('display', 'Display', 'full screen on a display: HDMI into an ATEM or another switcher', [
+      h('div', { class: 'field' }, h('label', {}, 'Show on'), screenSel(f.displayScreen, (v) => set('displayScreen', v))),
+      h('div', { class: 'field' }, h('label', {}, 'Key on'), h('div', {}, screenSel(f.keyScreen, (v) => set('keyScreen', v), 'No key output'), err('keyScreen'), h('div', { class: 'help' }, 'For a switcher’s fill + key: a second display shows the key in black and white.'))),
+    ]),
+    h('h3', {}, 'Background'),
+    h('div', { class: 'row' }, bgSel('#000000'), bgSel(CHROMA), bgSel('#0047bb'), bgSel('#ffffff'),
+      h('input', { type: 'color', value: f.background, title: 'Another color', onchange: (e) => { set('background', e.target.value); buildOutputs(); } }),
+      h('span', { class: 'dim small' }, 'Fills the see-through parts on SRT, RTMP and the display. Chroma green keys out on an ATEM.')),
+    h('h3', {}, 'Quality'),
+    h('div', { class: 'row' }, h('span', { class: 'dim' }, 'SRT and RTMP bitrate'), h('input', { type: 'number', value: f.bitrate || '', placeholder: 'Auto', min: 0, max: 100000, onchange: (e) => set('bitrate', Number(e.target.value) || 0) }), h('span', { class: 'dim' }, 'kbps')));
+  return d.el;
+}
+
+function updateOutputs() {
+  if (!drafts.length && S.settings.feeds.length) buildOutputs();
+  for (const el of document.querySelectorAll('[data-status]')) el.replaceChildren(...chipsFor(feedStatus(el.dataset.status)));
+  for (const el of document.querySelectorAll('[data-layer]')) {
+    for (const f of S.feeds || []) {
+      const l = (f.status.layers || []).find((x) => x.id === el.dataset.layer);
+      if (l && el.textContent !== l.status) el.textContent = l.status;
+    }
+  }
+}
+
+// ---- Scoreboard reader --------------------------------------------------------------------
+
+let R = null; // { reader draft, selected field }
+
+function readerDraft() {
+  return structuredClone(S.settings.reader);
+}
+
+const saveReader = debounce(async () => {
+  try {
+    await invoke('save_reader', { reader: R.reader });
+    await refresh();
+  } catch (e) {
+    toast(errText(e), true);
+  }
+}, 300);
+
+function buildReader() {
+  if (!S) return;
+  R = R || { reader: readerDraft(), selected: 'homeScore' };
+  const r = R.reader;
+  const page = document.getElementById('tab-reader');
+  const setR = (k, v, rebuild = true) => {
+    r[k] = v;
+    saveReader();
+    if (rebuild) buildReader();
+  };
+  const kinds = [['camera', 'Camera or capture card'], ['ndi', 'NDI'], ['file', 'Video file'], ['feed', 'ScoreSight or data feed']];
+  const cams = (SRC && SRC.cameras) || [];
+  const ndis = (SRC && SRC.ndiSources) || [];
+  let sourceBody = null;
+  if (r.kind === 'camera') {
+    sourceBody = h('select', { style: { width: '100%' }, onchange: (e) => setR('device', e.target.value) }, h('option', { value: '' }, cams.length ? 'Pick one' : 'No cameras found'), cams.map((c) => h('option', { value: c.id, selected: r.device === c.id }, c.name)));
+  } else if (r.kind === 'ndi') {
+    sourceBody = h('div', { class: 'row' }, h('select', { class: 'grow', onchange: (e) => setR('device', e.target.value) }, h('option', { value: '' }, ndis.length ? 'Pick one' : 'Looking for NDI sources…'),
+      [...new Set([...ndis, r.device].filter(Boolean))].map((n) => h('option', { value: n, selected: r.device === n }, n))),
+      h('button', { class: 'btn', onclick: async () => { await loadSources(); buildReader(); } }, 'Refresh'));
+  } else if (r.kind === 'file') {
+    sourceBody = h('div', { class: 'row' }, h('code', { class: 'grow small' }, r.path || 'None chosen'),
+      h('button', { class: 'btn', onclick: async () => { const p = await invoke('pick_video_file'); if (p) setR('path', p); } }, 'Choose…'));
+  } else if (r.kind === 'feed') {
+    sourceBody = h('div', {},
+      h('div', { class: 'field' }, h('label', {}, 'Address'), h('input', { type: 'url', value: r.url, onchange: (e) => setR('url', e.target.value, false) })),
+      h('div', { class: 'help' }, 'ScoreSight’s feed is http://127.0.0.1:18099/xml. Below, the name each number has in the feed.'),
+      FIELDS.map(([id, label]) => h('div', { class: 'field' }, h('label', {}, label), h('input', { type: 'text', value: r.feedMap[id] || '', onchange: (e) => { r.feedMap[id] = e.target.value; saveReader(); } }))));
+  }
+  const video = r.kind !== 'feed' && r.kind !== 'none';
+  const list = h('div', { class: 'fieldlist' }, FIELDS.map(([id, label, color]) => {
+    const b = r.boxes.find((x) => x.field === id);
+    const f = field(id) || {};
+    return h('div', { class: `item${R.selected === id ? ' sel' : ''}`, onclick: () => { R.selected = id; buildReader(); } },
+      h('span', { class: 'sw', style: { background: color } }),
+      h('div', {}, h('div', {}, label), h('div', { class: 'faint small', 'data-reading': id })),
+      video ? (b ? h('span', { class: 'dim small' }, 'boxed') : h('span', { class: 'faint small' }, 'no box')) : h('span'));
+  }));
+  const sel = r.boxes.find((x) => x.field === R.selected);
+  const boxTools = video && h('div', { class: 'card' },
+    h('h2', {}, FIELDS.find((x) => x[0] === R.selected)[1]),
+    !sel ? h('div', { class: 'dim' }, 'Drag on the video to draw a box around these digits.') : h('div', {},
+      h('div', { class: 'field' }, h('label', {}, 'Digits'), seg([['segments', 'Seven-segment'], ['text', 'Printed or matrix']], sel.style, (v) => { sel.style = v; saveReader(); buildReader(); })),
+      sel.style === 'segments' && h('div', { class: 'field' }, h('label', {}, 'Lean'), h('div', { class: 'row' },
+        h('input', { type: 'number', value: sel.slant, step: 1, min: -20, max: 20, onchange: (e) => { sel.slant = Number(e.target.value); saveReader(); } }), h('span', { class: 'dim' }, '°'),
+        h('button', { class: 'btn', onclick: async () => { try { sel.slant = await invoke('detect_slant', { x: sel.x, y: sel.y, w: sel.w, h: sel.h }); saveReader(); buildReader(); } catch (e) { toast(errText(e), true); } } }, 'Detect'))),
+      h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'btn danger', onclick: () => { r.boxes = r.boxes.filter((x) => x !== sel); saveReader(); buildReader(); } }, 'Remove box'))));
+
+  const vid = h('div', { class: 'video' }, h('img', { alt: '', id: 'readerImg' }), h('div', { class: 'empty', id: 'readerEmpty' }, 'Waiting for video…'));
+  if (video) attachBoxEditor(vid);
+
+  page.replaceChildren(h('div', { class: 'reader' },
+    h('div', {},
+      h('div', { class: 'card' },
+        h('div', { class: 'row' }, h('h2', { style: { margin: 0 } }, 'Read the scoreboard'), h('span', { class: 'grow' }), h('span', { class: 'small dim', id: 'readerStatus' })),
+        h('div', { class: 'help' }, 'Point a camera at the gym’s scoreboard (or use a capture card, NDI or a recording), then draw a box around each number.')),
+      video ? h('div', { class: 'card' }, vid) : null,
+      !video && r.kind === 'feed' && h('div', { class: 'card' }, sourceBody)),
+    h('div', {},
+      h('div', { class: 'card' },
+        h('div', { class: 'row' }, h('label', { class: 'check' }, sw(r.enabled, (on) => setR('enabled', on)), h('b', {}, r.enabled ? 'Reading' : 'Off'))),
+        h('h3', {}, 'From'),
+        h('select', { style: { width: '100%' }, onchange: (e) => { r.kind = e.target.value; r.device = ''; saveReader(); buildReader(); } },
+          h('option', { value: 'none', selected: r.kind === 'none' }, 'Pick a source'),
+          kinds.map(([v, l]) => h('option', { value: v, selected: r.kind === v }, l))),
+        video && h('div', { style: { marginTop: '8px' } }, sourceBody),
+        h('div', { class: 'field' }, h('label', {}, 'Readings a second'), h('input', { type: 'number', min: 1, max: 30, value: r.rate, onchange: (e) => setR('rate', Number(e.target.value), false) }))),
+      h('div', { class: 'card' }, h('h2', {}, 'Numbers'), list),
+      boxTools)));
+  updateReader();
+}
+
+function attachBoxEditor(vid) {
+  const r = R.reader;
+  const pos = (e) => {
+    const b = vid.getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), Math.min(1, Math.max(0, (e.clientY - b.top) / b.height))];
+  };
+  for (const b of r.boxes) {
+    const color = (FIELDS.find((f) => f[0] === b.field) || [])[2] || '#3e8ef7';
+    const el = h('div', { class: `box${b.field === R.selected ? ' sel' : ''}`, style: { left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, '--c': color } },
+      h('span', { class: 'tag' }, (FIELDS.find((f) => f[0] === b.field) || [])[1], ' ', h('span', { 'data-boxread': b.field })),
+      h('span', { class: 'grip' }));
+    el.style.setProperty('--c', color);
+    el.addEventListener('mousedown', (e) => {
+      e.stopPropagation();
+      R.selected = b.field;
+      const resize = e.target.classList.contains('grip');
+      const [sx, sy] = pos(e);
+      const start = { ...b };
+      const move = (ev) => {
+        const [x, y] = pos(ev);
+        if (resize) {
+          b.w = Math.max(0.01, Math.min(1 - b.x, start.w + x - sx));
+          b.h = Math.max(0.01, Math.min(1 - b.y, start.h + y - sy));
+        } else {
+          b.x = Math.max(0, Math.min(1 - b.w, start.x + x - sx));
+          b.y = Math.max(0, Math.min(1 - b.h, start.y + y - sy));
+        }
+        Object.assign(el.style, { left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` });
+      };
+      const up = () => {
+        window.removeEventListener('mousemove', move);
+        window.removeEventListener('mouseup', up);
+        saveReader();
+        buildReader();
+      };
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+    });
+    vid.append(el);
+  }
+  // Drag on empty video: draw the selected number's box.
+  vid.addEventListener('mousedown', (e) => {
+    const [sx, sy] = pos(e);
+    const ghost = h('div', { class: 'box sel' });
+    const color = (FIELDS.find((f) => f[0] === R.selected) || [])[2];
+    ghost.style.setProperty('--c', color);
+    vid.append(ghost);
+    let rect = null;
+    const move = (ev) => {
+      const [x, y] = pos(ev);
+      rect = { x: Math.min(sx, x), y: Math.min(sy, y), w: Math.abs(x - sx), h: Math.abs(y - sy) };
+      Object.assign(ghost.style, { left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` });
+    };
+    const up = async () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      if (rect && rect.w > 0.005 && rect.h > 0.005) {
+        r.boxes = r.boxes.filter((b) => b.field !== R.selected);
+        const box = { field: R.selected, ...rect, style: 'segments', digits: 0, slant: 0 };
+        r.boxes.push(box);
+        try {
+          box.slant = await invoke('detect_slant', { x: box.x, y: box.y, w: box.w, h: box.h });
+        } catch { /* no video yet */ }
+        saveReader();
+      }
+      buildReader();
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  });
+}
+
+function updateReader() {
+  if (!R) return;
+  const st = S.reader;
+  const r = R.reader;
+  const status = document.getElementById('readerStatus');
+  if (status) {
+    status.textContent = !r.enabled ? '' : !st ? 'Starting…' : st.error ? st.error : st.width ? `${st.width}×${st.height}, ${st.rate.toFixed(1)} readings a second` : `${st.rate.toFixed(1)} readings a second`;
+    status.className = `small ${st && st.error ? 'err' : 'dim'}`;
+  }
+  const img = document.getElementById('readerImg');
+  const empty = document.getElementById('readerEmpty');
+  if (img) {
+    const live = r.enabled && st && st.running && !st.error;
+    if (st && st.width && st.height) img.parentElement.style.aspectRatio = `${st.width} / ${st.height}`;
+    const src = local('/preview/reader');
+    if (live && img.dataset.src !== src) {
+      img.src = src;
+      img.dataset.src = src;
+    }
+    if (!live && img.dataset.src) {
+      img.removeAttribute('src');
+      img.dataset.src = '';
+    }
+    empty.hidden = !!live;
+    empty.textContent = !r.enabled ? 'Turn the reader on to see the video.' : (st && st.error) || 'Waiting for video…';
+  }
+  for (const el of document.querySelectorAll('[data-reading]')) {
+    const f = field(el.dataset.reading) || {};
+    const txt = f.raw === undefined || f.raw === null ? 'nothing read yet' : `reads “${f.raw}” → ${f.value || '–'}${f.pending ? ` (checking ${f.pending})` : ''}`;
+    if (el.textContent !== txt) el.textContent = txt;
+  }
+  for (const el of document.querySelectorAll('[data-boxread]')) {
+    const f = field(el.dataset.boxread) || {};
+    const txt = f.raw ? `· ${f.raw}` : '';
+    if (el.textContent !== txt) el.textContent = txt;
+  }
+}
+
+// ---- Settings ------------------------------------------------------------------------------
+
+function buildSettings() {
+  if (!S) return;
+  const s = S.settings;
+  const general = (patch, ok) => call('save_general', { patch }, ok).catch(() => {});
+  const u = S.update || {};
+  const ndi = SRC && SRC.ndi;
+  const page = document.getElementById('tab-settings');
+  page.replaceChildren(h('div', { class: 'settings' },
+    h('div', { class: 'card' },
+      h('h2', {}, 'Phone control'),
+      h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.phone.enabled, (on) => general({ phone: { enabled: on } })), 'Let phones and tablets on this network keep score')),
+      h('div', { class: 'field' }, h('label', {}, 'Port'), h('input', { type: 'number', value: s.phone.port, min: 1024, max: 65535, onchange: (e) => general({ phone: { port: Number(e.target.value) } }) })),
+      S.phoneLink && h('div', { class: 'field' }, h('label', {}, 'Link'), h('div', { class: 'row' }, h('code', { class: 'small grow' }, S.phoneLink),
+        h('button', { class: 'btn', onclick: () => { navigator.clipboard.writeText(S.phoneLink); toast('Copied.'); } }, 'Copy'),
+        h('button', { class: 'btn', onclick: () => confirm('Make a new link? Phones using the old one stop working.') && call('new_phone_link', {}, 'Made a new link.').then(() => { loadSources(); buildSettings(); }) }, 'New link'))),
+      S.phoneError && h('div', { class: 'err' }, S.phoneError)),
+    h('div', { class: 'card' },
+      h('h2', {}, 'NDI'),
+      ndi ? (ndi.ok ? h('div', {}, 'NDI ', ndi.version, h('div', { class: 'faint small' }, ndi.path)) : h('div', {}, h('div', { class: 'err' }, ndi.error),
+        h('button', { class: 'btn', style: { marginTop: '8px' }, onclick: () => invoke('open_external', { url: 'https://ndi.video/tools/' }) }, 'Get NDI Tools'))) : h('div', { class: 'dim' }, 'Checking…'),
+      h('div', { class: 'field' }, h('label', {}, 'NDI library'), h('input', { type: 'text', value: s.ndiLibPath, placeholder: 'Found automatically', onchange: (e) => general({ ndiLibPath: e.target.value }) }))),
+    h('div', { class: 'card' },
+      h('h2', {}, 'RTMP server'),
+      h('div', { class: 'field' }, h('label', {}, 'Port'), h('input', { type: 'number', value: s.rtmpPort, min: 1, max: 65535, onchange: (e) => general({ rtmpPort: Number(e.target.value) }) })),
+      S.rtmpError && h('div', { class: 'err' }, S.rtmpError)),
+    h('div', { class: 'card' },
+      h('h2', {}, 'Updates'),
+      h('div', {}, `This is Overlay Studio ${S.version}.`),
+      h('div', { class: 'row', style: { marginTop: '8px' } }, h('label', { class: 'check' }, sw(s.updates.auto, (on) => general({ updates: { auto: on } })), 'Check for updates automatically')),
+      h('div', { class: 'row', style: { marginTop: '8px' } },
+        h('button', { class: 'btn', onclick: () => call('check_updates') }, 'Check now'),
+        u.status === 'available' && h('button', { class: 'btn primary', onclick: () => call('install_update') }, `Install ${u.latest.version} and restart`),
+        h('span', { class: 'dim', id: 'updateStatus' }))),
+    h('div', { class: 'card' },
+      h('h2', {}, 'This Mac'),
+      h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.openAtLogin, (on) => general({ openAtLogin: on })), 'Open Overlay Studio when you log in')),
+      h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: () => invoke('show_data_folder') }, 'Show settings folder'),
+        SRC && h('span', { class: 'faint small' }, SRC.dataDir)))));
+  updateSettings();
+}
+
+function updateSettings() {
+  const el = document.getElementById('updateStatus');
+  if (!el) return;
+  const u = S.update || {};
+  const txt = { checking: 'Checking…', 'up-to-date': 'You have the latest version.', available: `${u.latest && u.latest.version} is available.`, error: u.error || '' }[u.status] || '';
+  if (el.textContent !== txt) el.textContent = txt;
+}
+
+// ---- start ---------------------------------------------------------------------------------
+
+(async () => {
+  await loadSources();
+  await refresh();
+  showTab('game');
+  setInterval(refresh, 300);
+  setInterval(() => { if (tab !== 'game' || !SRC || !SRC.phoneQr) loadSources(); }, 5000);
+})();

@@ -46,6 +46,8 @@ pub struct ReaderEnv {
 struct Shared {
     stop: AtomicBool,
     status: Mutex<ReaderStatus>,
+    /// The newest video frame, for setting boxes up.
+    frame: Mutex<Option<Arc<OwnedFrame>>>,
 }
 
 pub struct ReaderHandle {
@@ -65,6 +67,10 @@ impl ReaderHandle {
 
     pub fn status(&self) -> ReaderStatus {
         self.shared.status.lock().unwrap().clone()
+    }
+
+    pub fn frame(&self) -> Option<Arc<OwnedFrame>> {
+        self.shared.frame.lock().unwrap().clone()
     }
 }
 
@@ -164,6 +170,7 @@ fn video_loop(cfg: &ReaderSettings, env: &ReaderEnv, sh: &Shared, mut src: Box<d
     let mut last_read = Instant::now() - every;
     let mut last_frame = Instant::now();
     let mut last_preview = Instant::now() - Duration::from_secs(1);
+    let mut last_kept = Instant::now() - Duration::from_secs(1);
     let mut count = 0u32;
     let mut since = Instant::now();
     let mut rgba = Vec::new();
@@ -197,6 +204,10 @@ fn video_loop(cfg: &ReaderSettings, env: &ReaderEnv, sh: &Shared, mut src: Box<d
             set_status(sh, |s| s.rate = rate);
             count = 0;
             since = Instant::now();
+        }
+        if last_kept.elapsed() >= Duration::from_millis(200) {
+            last_kept = Instant::now();
+            *sh.frame.lock().unwrap() = Some(Arc::new(frame));
         }
     }
 }

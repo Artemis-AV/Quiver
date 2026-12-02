@@ -5,3 +5,11 @@
 pub mod ndi;
 #[cfg(target_os = "macos")]
 pub mod vt;
+#[cfg(target_os = "macos")]
+pub mod display;
+#[cfg(target_os = "macos")]
+pub mod web;
+#[cfg(target_os = "macos")]
+pub mod capture;
+#[cfg(target_os = "macos")]
+pub mod vision;
