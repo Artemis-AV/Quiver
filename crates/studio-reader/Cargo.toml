@@ -1,6 +1,12 @@
 [package]
 name = "studio-reader"
 version = "0.1.0"
-edition = "2024"
+description = "Overlay Studio's scoreboard reader: seven-segment digits from video frames"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
 
 [dependencies]
+
+[dev-dependencies]
+tiny-skia = "0.11"
