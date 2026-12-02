@@ -422,10 +422,21 @@ function syncEditor() {
   for (const name of ['ndi', 'rtmp', 'srt']) {
     form.elements[name].closest('.group').classList.toggle('off', !form.elements[name].checked);
   }
+  const ndiOn = form.elements.ndi.checked;
   const rtmpOn = form.elements.rtmp.checked;
   const srtOn = form.elements.srt.checked;
-  $('#encode-settings').hidden = !rtmpOn && !srtOn;
-  $('#bg-hint').textContent = `${rtmpOn && srtOn ? 'RTMP and SRT video have' : rtmpOn ? 'RTMP video has' : 'SRT video has'} no transparency, so see-through areas show this color.`;
+  const encoded = rtmpOn || srtOn;
+  $('#encode-settings').hidden = !encoded;
+  $('#background-field').hidden = !ndiOn && !encoded;
+  $('#bg-ndi-row').hidden = !ndiOn;
+  const feeds = rtmpOn && srtOn ? 'RTMP and SRT' : rtmpOn ? 'RTMP' : 'SRT';
+  $('#bg-hint').textContent = ndiOn && form.elements.ndiBackground.checked
+    ? 'Shown behind the graphics on every feed, NDI included, so nothing is transparent.'
+    : encoded
+      ? `Shown behind the graphics on ${feeds}, which can’t carry transparency.${ndiOn ? ' NDI stays transparent.' : ''}`
+      : 'NDI stays transparent unless you use this color on NDI too.';
+  const color = form.elements.background.value.toLowerCase();
+  for (const b of form.querySelectorAll('.swatch')) b.setAttribute('aria-pressed', String(b.dataset.color === color));
   const key = form.elements.rtmpKey.value.trim() || slugify(form.elements.name.value) || 'stream-key';
   $('#rtmp-url-preview').textContent = `Players connect to ${rtmpUrl(slugify(key))}`;
   const port = Number(form.elements.srtPort.value) || 9000;
@@ -442,11 +453,14 @@ form.addEventListener('input', (e) => {
   syncEditor();
 });
 form.addEventListener('change', syncEditor);
+for (const b of form.querySelectorAll('.swatch')) {
+  b.addEventListener('click', () => { form.elements.background.value = b.dataset.color; syncEditor(); });
+}
 
 function openEditor(o, preset) {
   editing = o || null;
   keyTouched = !!(o && o.rtmpKey && o.rtmpKey !== slugify(o.name));
-  const v = o || { name: '', url: '', width: 1920, height: 1080, fps: '29.97', gpu: true, ndi: true, groups: '', rtmp: false, rtmpKey: '', srt: false, srtPort: nextSrtPort(null), srtLatency: 120, srtPassphrase: '', background: '#000000', bitrate: 0, autostart: false, ...(preset || {}) };
+  const v = o || { name: '', url: '', width: 1920, height: 1080, fps: '29.97', gpu: true, ndi: true, groups: '', rtmp: false, rtmpKey: '', srt: false, srtPort: nextSrtPort(null), srtLatency: 120, srtPassphrase: '', background: '#000000', ndiBackground: false, bitrate: 0, autostart: false, ...(preset || {}) };
   $('#editor-title').textContent = o ? `Edit ${o.name}` : 'New output';
   $('#editor-save').textContent = o ? 'Save' : 'Add output';
   form.elements.name.value = v.name;
@@ -466,6 +480,7 @@ function openEditor(o, preset) {
   form.elements.srtLatency.value = String(SRT_LATENCIES.includes(Number(v.srtLatency)) ? v.srtLatency : 120);
   form.elements.srtPassphrase.value = v.srtPassphrase || '';
   form.elements.background.value = v.background;
+  form.elements.ndiBackground.checked = !!v.ndiBackground;
   $('#f-bitrate').value = String(v.bitrate || 0);
   form.elements.autostart.checked = v.autostart;
   for (const el of form.querySelectorAll('.error')) el.textContent = '';
@@ -496,6 +511,7 @@ form.addEventListener('submit', async (e) => {
     srtLatency: Number(form.elements.srtLatency.value),
     srtPassphrase: form.elements.srtPassphrase.value,
     background: form.elements.background.value,
+    ndiBackground: form.elements.ndiBackground.checked,
     bitrate: Number($('#f-bitrate').value || 0),
     autostart: form.elements.autostart.checked,
   };

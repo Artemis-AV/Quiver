@@ -1,22 +1,21 @@
 name: Build and release
 
-# Builds the Mac app, tests it end to end on a Mac, and publishes a GitHub
-# release that installed copies pick up through their built-in updater.
+# Builds the Mac app and tests it end to end on a Mac, for every pull request
+# and every push to main. Merging never publishes anything.
 #
-# A release is published when:
-#   - a push to main carries a version (package.json) that has no release yet
-#   - a tag like v1.2.0 is pushed (the tag sets the version)
-#   - the workflow is run by hand with "Publish" checked
-# Any other push to main just builds and tests.
+# A release is published only when Publish Release.command asks for one: a
+# manual run of this workflow on main with "Publish" on. It publishes the
+# version in package.json, which must not have a release yet, and installed
+# copies then update themselves.
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
+  pull_request:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish a release for the version in package.json
+        description: Publish a release for the version in package.json (main only)
         type: boolean
         default: false
 
@@ -25,7 +24,7 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   mac:
@@ -48,27 +47,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUBLISH_INPUT: ${{ inputs.publish }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-            PUBLISH=true
-          else
-            VERSION=$(node -p "require('./package.json').version")
-            if gh release view "v$VERSION" >/dev/null 2>&1; then
-              PUBLISH=false
-            elif [[ "$GITHUB_EVENT_NAME" == "push" || "$PUBLISH_INPUT" == "true" ]]; then
-              PUBLISH=true
-            else
-              PUBLISH=false
+          VERSION=$(node -p "require('./package.json').version")
+          PUBLISH=false
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$PUBLISH_INPUT" == "true" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+              echo "::error::Releases are published from main only."
+              exit 1
             fi
+            if gh release view "v$VERSION" >/dev/null 2>&1; then
+              echo "::error::Overlay Relay $VERSION is already published. Merge a pull request that raises the version in package.json, then publish again."
+              exit 1
+            fi
+            PUBLISH=true
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "PUBLISH=$PUBLISH" >> "$GITHUB_ENV"
           echo "Version $VERSION, publish: $PUBLISH"
 
       - name: Install dependencies
-        run: |
-          npm ci
-          npm version --no-git-tag-version --allow-same-version "$VERSION"
+        run: npm ci
 
       - name: Build the app
         run: npm run dist:mac

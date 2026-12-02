@@ -97,6 +97,8 @@ class EngineManager extends EventEmitter {
       args.push(`--bg=${output.background}`);
       if (output.bitrate) args.push(`--bitrate=${output.bitrate}`);
     }
+    // On NDI too: the page renders over the color, so every feed is opaque.
+    if (output.ndi && output.ndiBackground) args.push(`--solid-bg=${output.background}`);
     if (settings.previews) args.push('--preview');
 
     const env = { ...process.env };

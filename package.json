@@ -1,7 +1,7 @@
 {
   "name": "overlay-relay",
   "productName": "Overlay Relay",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Send any web page or HTML overlay (like a Singular.live output or the built-in basketball scorebug) out as an NDI source with alpha, or from built-in RTMP and SRT servers.",
   "main": "src/main.js",
   "private": true,
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "dist:mac": "node scripts/build-mac.js",
-    "test": "node test/rtmp-server.test.js && node test/srt-server.test.js && node test/scoreboard.test.js"
+    "test": "node test/rtmp-server.test.js && node test/srt-server.test.js && node test/scoreboard.test.js && node test/publish-release.test.js"
   },
   "dependencies": {
     "koffi": "3.4.0"

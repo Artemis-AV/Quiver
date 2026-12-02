@@ -395,9 +395,30 @@ dialog.sheet::backdrop { background: rgba(8, 10, 12, 0.45); }
 .group-body { padding-top: 2px; }
 .group.off .group-body { display: none; }
 .rtmp-url { margin: -6px 0 12px; color: var(--ink-2); font-size: 12.5px; user-select: text; word-break: break-all; }
-.color-row { display: flex; align-items: center; gap: 12px; }
-.encode-settings { margin: 2px 0 6px; }
-.encode-settings .field-row { align-items: flex-start; }
+.encode-settings { margin: 2px 0 0; }
+.encode-settings .field { max-width: 240px; }
+.color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--raised-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.swatch:hover { background: #383f46; color: var(--ink); }
+.swatch[aria-pressed="true"] { border-color: var(--signal); color: var(--ink); }
+.chip { width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.chip.black { background: #000; }
+.chip.green { background: #00ff00; }
+.background-field .bg-ndi { padding-top: 4px; font-size: 13px; color: var(--ink-2); }
 input[type="color"] { width: 44px; height: 30px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: #1b1f23; }
 
 .sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }

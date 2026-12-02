@@ -158,19 +158,26 @@
       </fieldset>
 
       <div class="encode-settings" id="encode-settings">
-        <div class="field-row">
-          <div class="field narrow">
-            <label for="f-bitrate">Bitrate</label>
-            <select id="f-bitrate" name="bitrate"></select>
-          </div>
-          <div class="field color-field">
-            <label for="f-bg">Background</label>
-            <div class="color-row">
-              <input id="f-bg" name="background" type="color" value="#000000">
-              <span class="hint" id="bg-hint">RTMP and SRT video have no transparency, so see-through areas show this color.</span>
-            </div>
+        <div class="field narrow">
+          <label for="f-bitrate">Bitrate</label>
+          <select id="f-bitrate" name="bitrate"></select>
+        </div>
+      </div>
+
+      <div class="field background-field" id="background-field">
+        <label for="f-bg">Background</label>
+        <div class="color-row">
+          <input id="f-bg" name="background" type="color" value="#000000">
+          <div class="swatches" role="group" aria-label="Background colors">
+            <button type="button" class="swatch" data-color="#000000" aria-pressed="false"><span class="chip black"></span>Black</button>
+            <button type="button" class="swatch" data-color="#00ff00" aria-pressed="false"><span class="chip green"></span>Chroma green</button>
           </div>
         </div>
+        <label class="switch-row tight bg-ndi" id="bg-ndi-row">
+          <span>Use it on NDI too</span>
+          <input type="checkbox" class="switch" name="ndiBackground">
+        </label>
+        <span class="hint" id="bg-hint"></span>
       </div>
       <p class="error" data-for="destinations"></p>
 

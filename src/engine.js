@@ -50,6 +50,8 @@ Options:
   --srt-passphrase <p> Encrypt SRT (10 to 79 characters). The OR_SRT_PASSPHRASE
                        environment variable works too and stays out of ps.
   --bg <#rrggbb>       Background behind transparent areas on RTMP and SRT (default #000000)
+  --solid-bg <#rrggbb> Paint this color behind the page on every feed, NDI included, so
+                       nothing is transparent (like chroma green, #00ff00, for a keyer)
   --bitrate <kbps>     RTMP/SRT video bitrate (default: automatic)
   --ffmpeg <file>      ffmpeg to use for RTMP/SRT encoding
 `;
@@ -84,6 +86,7 @@ function runEngine(opts) {
   const srtPassphrase = typeof opts['srt-passphrase'] === 'string' ? opts['srt-passphrase'] : (process.env.OR_SRT_PASSPHRASE || '');
   delete process.env.OR_SRT_PASSPHRASE; // keep it out of the page's processes
   const background = typeof opts.bg === 'string' ? opts.bg : '#000000';
+  const solidBg = /^#[0-9a-f]{6}$/i.test(String(opts['solid-bg'] || '')) ? String(opts['solid-bg']).toLowerCase() : null;
   const bitrateKbps = clampInt(opts.bitrate, 300, 100000, 0) || ffmpeg.autoBitrateKbps(width, height, fps.n, fps.d);
   let previewOn = !!opts.preview;
 
@@ -433,8 +436,10 @@ function runEngine(opts) {
       useContentSize: true,
       show: false,
       frame: false,
-      transparent: true,
-      backgroundColor: '#00000000',
+      // See-through by default (NDI carries the alpha); with --solid-bg the
+      // page renders over that color instead.
+      transparent: !solidBg,
+      backgroundColor: solidBg || '#00000000',
       enableLargerThanScreen: true,
       skipTaskbar: true,
       webPreferences: {

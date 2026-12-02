@@ -5,12 +5,14 @@
 // on a Mac runner before publishing):
 //   1. RTMP: the engine renders test/fixtures/testpage.html and serves it from
 //      its own RTMP server; the bundled ffmpeg pulls a frame and we check that
-//      see-through areas were composited over the background correctly.
+//      see-through areas were composited over the background correctly; then
+//      with a solid background (chroma green), painted behind the page itself.
 //   2. SRT: the same page over SRT and RTMP at once (one encode, tee'd), pulled
 //      by an SRT receiver and checked the same way; then SRT alone with a
 //      passphrase, where encoding only starts once a receiver connects.
 //   3. NDI (when NDI_LIB points at a libndi): the engine sends NDI and a Python
-//      receiver checks the resolution and straight (non-premultiplied) alpha.
+//      receiver checks the resolution and straight (non-premultiplied) alpha,
+//      then that a solid background makes NDI opaque.
 //   4. Scoreboard: the control app's scoreboard server reads a fake ScoreSight
 //      feed, and an engine renders the scorebug page from it.
 //   5. UI: the control app starts with outputs and saves screenshots.
@@ -138,6 +140,24 @@ async function rtmpTest() {
   await e.stop();
 }
 
+// A solid background (like chroma green) is painted behind the page itself, so
+// it reaches every feed. The RTMP background is set to red here to tell the two apart.
+async function solidBgTest() {
+  const e = startEngine(['--no-ndi', '--name=Smoke Solid', `--url=${page}`, '--width=1280', '--height=720', '--fps=30',
+    '--rtmp-port=19353', '--rtmp-key=smoke-solid', '--bg=#ff0000', '--solid-bg=#00ff00'], 'engine-solid.log');
+  await e.waitFor((m) => m.type === 'rtmp-server', 60000);
+  await e.waitFor((m) => m.type === 'page' && m.state === 'loaded', 30000);
+  await new Promise((r) => setTimeout(r, 2000));
+  try {
+    const frame = grabFrame('rtmp://127.0.0.1:19353/live/smoke-solid');
+    fs.writeFileSync(path.join(out, 'solid-frame.rgb'), frame);
+    checkTestPage('Solid background', frame, [0, 255, 0]);
+  } catch (err) {
+    check('Solid background: pull a frame', false, err.message.split('\n')[0]);
+  }
+  await e.stop();
+}
+
 async function srtTest() {
   if (!srtFfmpeg && !srtTool) {
     console.log('SKIP  SRT (no SRT receiver: install the SRT tools, e.g. brew install srt)');
@@ -218,6 +238,25 @@ async function ndiTest() {
   const median = windows.length ? [...windows].sort((a, b) => a - b)[Math.floor(windows.length / 2)] : 0;
   check('NDI: sending at about the requested rate', median >= 20, `median ${median} fps over ${windows.length} windows: ${windows.join(', ')}`);
   await e.stop();
+
+  // With a solid background, NDI is opaque: see-through areas carry the color.
+  const s = startEngine(['--name=Smoke NDI Solid', `--url=${page}`, '--width=1280', '--height=720', '--fps=29.97', `--ndi-lib=${lib}`, '--solid-bg=#00ff00'], 'engine-ndi-solid.log');
+  await s.waitFor((m) => m.type === 'page' && m.state === 'loaded', 60000);
+  let solid = {};
+  try {
+    const py = process.env.PYTHON || 'python3';
+    const raw = execFileSync(py, [path.join(root, 'test', 'ndi_receive.py'), 'Smoke NDI Solid', '3', path.join(out, 'ndi-solid-frame.png')], { timeout: 90000 }).toString();
+    solid = JSON.parse(raw.trim().split('\n').pop());
+  } catch (err) {
+    check('NDI solid background: receiver ran', false, err.message.split('\n')[0]);
+  }
+  if (solid.pixels) {
+    check('NDI solid background: see-through area is opaque green', near(solid.pixels.transparent, [0, 255, 0, 255], 8), JSON.stringify(solid.pixels.transparent));
+    check('NDI solid background: 50% red is blended over the green', near(solid.pixels.red50, [128, 128, 0, 255], 12), JSON.stringify(solid.pixels.red50));
+  } else {
+    check('NDI solid background: frame received', false, JSON.stringify(solid).slice(0, 200));
+  }
+  await s.stop();
 }
 
 // The scoreboard end to end: a fake ScoreSight feed -> the control app's
@@ -301,6 +340,21 @@ async function scoreboardTest() {
   feed.close();
 }
 
+// Publish Release.command runs its script on the Node built into the app.
+function publisherTest() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'or-smoke-pub-'));
+  const script = path.join(tmp, 'publish.js');
+  execFileSync('/bin/sh', ['-c', `sed -n '/^\\/\\/ ---- publisher ----$/,$p' "$1" > "$2"`, 'sh', path.join(root, 'Publish Release.command'), script]);
+  let out = '';
+  try {
+    out = execFileSync(exe, [script, '--self-test'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, timeout: 30000 }).toString().trim();
+  } catch (err) {
+    out = err.message.split('\n')[0];
+  }
+  check('Publish Release: runs on the app\'s built-in Node', /^ok: Node \d+.* fetch function$/.test(out), out);
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
 async function uiTest() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'or-smoke-'));
   const ndi = !!process.env.NDI_LIB;
@@ -330,9 +384,11 @@ async function uiTest() {
   check('app bundle exists', fs.existsSync(exe));
   check('bundled ffmpeg runs', (() => { try { execFileSync(ffmpeg, ['-hide_banner', '-version']); return true; } catch { return false; } })());
   await rtmpTest();
+  await solidBgTest();
   await srtTest();
   await ndiTest();
   await scoreboardTest();
+  publisherTest();
   await uiTest();
   console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
   process.exit(failures ? 1 : 0);
