@@ -8,6 +8,7 @@
 // the same, so macOS permissions and the updater carry over.
 
 const { app } = require('electron');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -28,10 +29,15 @@ function renameBundle() {
   } catch {
     return false;
   }
-  app.relaunch({
-    execPath: path.join(renamed, 'Contents', 'MacOS', path.basename(process.execPath)),
-    args: [...process.argv.slice(1), '--renamed'],
-  });
+  // Reopen through Launch Services, as the updater does. (app.relaunch() can't
+  // be used: its helper lives inside the bundle that was just renamed.)
+  const args = ['-n', renamed];
+  // `open` doesn't pass on the environment, so the test hooks (OR_*) ride along.
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith('OR_')) args.push('--env', `${key}=${value}`);
+  }
+  args.push('--args', ...process.argv.slice(1), '--renamed');
+  spawn('/usr/bin/open', args, { detached: true, stdio: 'ignore' }).unref();
   app.exit(0);
   return true;
 }
