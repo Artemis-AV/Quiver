@@ -86,13 +86,19 @@ function markRetransmit(packet) {
 
 // ---- control packets ----------------------------------------------------------------
 
+// Control packets without a body (keepalive, ACKACK, shutdown) still carry
+// four zero bytes, as libsrt sends them: libsrt 1.5.4 and later drop control
+// packets whose body is empty.
+const EMPTY_CIF = Buffer.alloc(4);
+
 function buildControl(type, { subtype = 0, info = 0, timestamp = 0, dstId = 0, cif = null } = {}) {
-  const b = Buffer.alloc(16 + (cif ? cif.length : 0));
+  if (!cif || !cif.length) cif = EMPTY_CIF;
+  const b = Buffer.alloc(16 + cif.length);
   b.writeUInt32BE((((0x8000 | type) << 16) | (subtype & 0xffff)) >>> 0, 0);
   b.writeUInt32BE(info >>> 0, 4);
   b.writeUInt32BE(timestamp >>> 0, 8);
   b.writeUInt32BE(dstId >>> 0, 12);
-  if (cif) cif.copy(b, 16);
+  cif.copy(b, 16);
   return b;
 }
 

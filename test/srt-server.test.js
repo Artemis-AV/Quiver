@@ -27,7 +27,18 @@ const check = (label, ok, extra = '', always = false) => {
 const has = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return null; } };
 // SRT_RECEIVER=srt-live-transmit forces the SRT tools even when ffmpeg has libsrt.
 const ffmpegSrt = process.env.SRT_RECEIVER !== 'srt-live-transmit' && /^\s*srt\s*$/m.test(has('ffmpeg', ['-hide_banner', '-protocols']) || '');
-const slt = has('srt-live-transmit', ['-version']) !== null || has('which', ['srt-live-transmit']);
+const SLT = process.env.SRT_LIVE_TRANSMIT || 'srt-live-transmit';
+const slt = has(SLT, ['-version']) !== null;
+
+// Count the video frames in a TS file with whatever ffmpeg there is (no ffprobe needed).
+function countFrames(file) {
+  try {
+    const out = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'quiet', '-i', file, '-map', '0:v:0', '-f', 'framecrc', '-'], { maxBuffer: 64 * 1024 * 1024 }).toString();
+    return out.split('\n').filter((l) => /^0,/.test(l)).length;
+  } catch {
+    return 0;
+  }
+}
 
 // A live-paced MPEG-TS test stream: 30 fps H.264 + AAC, 1 s GOP.
 function encoder(server, seconds) {
@@ -59,23 +70,28 @@ function receiver(port, frames, { passphrase = '', latencyMs = 120, timeoutMs = 
       // srt-live-transmit writes the TS to a file; ffmpeg then counts its frames.
       const ts = path.join(os.tmpdir(), `srt-rx-${process.pid}-${Date.now()}.ts`);
       const url = `srt://127.0.0.1:${port}?mode=caller&latency=${latencyMs}${passphrase ? `&passphrase=${encodeURIComponent(passphrase)}` : ''}`;
-      proc = spawn('srt-live-transmit', ['-q', url, 'file://con'], { stdio: ['ignore', fs.openSync(ts, 'w'), 'pipe'] });
+      proc = spawn(SLT, ['-q', url, 'file://con'], { stdio: ['ignore', fs.openSync(ts, 'w'), 'pipe'] });
       proc.stderr.on('data', (d) => { err += d; });
       const poll = setInterval(() => {
-        let n = 0;
-        try {
-          const out = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-count_frames', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', ts]).toString();
-          n = parseInt(out, 10) || 0;
-        } catch { /* not enough yet */ }
-        if (n >= frames) { clearInterval(poll); proc.kill('SIGTERM'); finish({ code: 0, err: '' }); }
+        if (countFrames(ts) >= frames) {
+          clearInterval(poll);
+          proc.kill('SIGINT'); // lets it close the connection properly
+          finish({ code: 0, err: err.trim() });
+        }
       }, 1000);
       proc.on('exit', (code) => { clearInterval(poll); finish({ code: code || 1, err: err.trim() }); });
     }
     const timer = setTimeout(() => { try { proc.kill('SIGKILL'); } catch { /* gone */ } finish({ code: 'timeout', err: err.trim() }); }, timeoutMs);
+    proc.on('exit', () => {
+      // libsrt's own error lines look like "12:34:56.789012/*E:SRT.in: ..."
+      for (const line of err.split('\n')) if (/\*E:SRT\.|INVALID SIZE/.test(line)) complaints.push(line.trim());
+    });
   });
 }
+const complaints = [];
 
-// A UDP relay that drops a share of the server's data packets on the way to the receiver.
+// A UDP relay that drops a share of the server's data packets on the way to
+// the receiver. Retransmissions get through, so every loss must be repaired.
 function lossyProxy(listenPort, targetPort, lossRate) {
   const sock = dgram.createSocket('udp4');
   const up = dgram.createSocket('udp4');
@@ -85,7 +101,8 @@ function lossyProxy(listenPort, targetPort, lossRate) {
   up.on('message', (msg) => {
     if (!client) return;
     const isData = !(msg[0] & 0x80);
-    if (isData) {
+    const retransmitted = isData && msg.length >= 8 && (msg[4] & 0x04);
+    if (isData && !retransmitted) {
       stats.data++;
       if (Math.random() < lossRate) { stats.dropped++; return; }
     }
@@ -163,9 +180,10 @@ function lossyProxy(listenPort, targetPort, lossRate) {
   for (let i = 0; i < 50 && !lossy.receivers; i++) await sleep(100);
   const feeding3 = encoder(lossy, 12);
   const rx = await receiving;
-  await sleep(300);
+  for (let i = 0; i < 65 && lossy.receivers; i++) await sleep(100); // its stats arrive with the disconnect
   check('5% loss: 240 frames decode without a single error', rx.code === 0 && !rx.err, rx.err.split('\n').slice(0, 3).join(' | '));
   check('5% loss: lost packets were retransmitted', proxy.stats.dropped > 0 && rexmit >= proxy.stats.dropped * 0.8, `dropped ${proxy.stats.dropped} of ${proxy.stats.data}, retransmitted ${rexmit}`, true);
+  check('the receiver found nothing wrong with our packets', !complaints.length, complaints.slice(0, 3).join(' | '));
   proxy.close();
   await feeding3;
   lossy.close();

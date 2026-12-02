@@ -86,8 +86,10 @@ function grabFrame(url) {
 // An SRT receiver: an ffmpeg built with libsrt, or srt-live-transmit (the
 // bundled ffmpeg has no SRT; CI installs the SRT tools with Homebrew).
 const has = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return null; } };
-const srtFfmpeg = [ffmpeg, 'ffmpeg'].find((f) => /^\s*srt\s*$/m.test(has(f, ['-hide_banner', '-protocols']) || '')) || null;
-const srtTool = has('srt-live-transmit', ['-version']) !== null;
+// SMOKE_SRT_TOOL=1 uses the SRT tools even where ffmpeg has SRT; SRT_LIVE_TRANSMIT picks the binary.
+const SLT = process.env.SRT_LIVE_TRANSMIT || 'srt-live-transmit';
+const srtFfmpeg = process.env.SMOKE_SRT_TOOL ? null : [ffmpeg, 'ffmpeg'].find((f) => /^\s*srt\s*$/m.test(has(f, ['-hide_banner', '-protocols']) || '')) || null;
+const srtTool = has(SLT, ['-version']) !== null;
 
 function grabFrameSrt(port, { passphrase = '', frame = 20 } = {}) {
   const pass = passphrase ? `&passphrase=${encodeURIComponent(passphrase)}` : '';
@@ -98,7 +100,7 @@ function grabFrameSrt(port, { passphrase = '', frame = 20 } = {}) {
   }
   // Record a few seconds of TS, then decode a frame from the file.
   const ts = path.join(out, `srt-${port}.ts`);
-  execFileSync('/bin/sh', ['-c', `srt-live-transmit -q -t:6 "srt://127.0.0.1:${port}?mode=caller&latency=120${pass}" file://con > "${ts}"`], { timeout: 30000 });
+  execFileSync('/bin/sh', ['-c', `"${SLT}" -q -t:6 "srt://127.0.0.1:${port}?mode=caller&latency=120${pass}" file://con > "${ts}"`], { timeout: 30000 });
   return execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-i', ts, ...decode], { maxBuffer: 64 * 1024 * 1024, timeout: 60000 });
 }
 
