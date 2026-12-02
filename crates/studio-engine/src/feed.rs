@@ -244,6 +244,7 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
     let mut frame_no: u64 = 0;
     let mut start = Instant::now();
     let mut first = true;
+    let mut was_animating = false;
 
     shared.status.lock().unwrap().running = true;
     while !shared.stop.load(Ordering::SeqCst) {
@@ -281,10 +282,14 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
             }
         }
         let t0 = Instant::now();
-        if changed || comp.animating(now_s) {
+        // Draw while anything moves, and once more after it stops, so the
+        // last frame shows where animations ended (not a step before).
+        let animating = comp.animating(now_s);
+        if changed || animating || was_animating {
             comp.compose(now_s);
             serial += 1;
         }
+        was_animating = animating;
         let t_compose = t0.elapsed();
         let px = comp.canvas().data();
         let mut make_over = |over: &mut Vec<u8>| {
