@@ -4,9 +4,9 @@ name: Build and release
 # and every push to main. Merging never publishes anything.
 #
 # A release is published only when Publish Release.command asks for one: a
-# manual run of this workflow on main with "Publish" on. It publishes the
-# version in package.json, which must not have a release yet, and installed
-# copies then update themselves.
+# manual run of this workflow on main with "Publish" on and the version to
+# publish, which must be newer than the latest release. Installed copies then
+# update themselves.
 
 on:
   push:
@@ -15,9 +15,13 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish a release for the version in package.json (main only)
+        description: Publish a release (main only)
         type: boolean
         default: false
+      version:
+        description: The version to publish, like 2.0.1
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -29,14 +33,12 @@ concurrency:
 jobs:
   mac:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 75
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+      CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
 
       - uses: actions/setup-python@v5
         with:
@@ -46,35 +48,67 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH_INPUT: ${{ inputs.publish }}
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
-          VERSION=$(node -p "require('./package.json').version")
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml | head -1)
           PUBLISH=false
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$PUBLISH_INPUT" == "true" ]]; then
             if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
               echo "::error::Releases are published from main only."
               exit 1
             fi
+            VERSION="${VERSION_INPUT#v}"
+            if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::\"$VERSION_INPUT\" isn't a version like 2.0.1."
+              exit 1
+            fi
             if gh release view "v$VERSION" >/dev/null 2>&1; then
-              echo "::error::Overlay Studio $VERSION is already published. Merge a pull request that raises the version in package.json, then publish again."
+              echo "::error::Overlay Studio $VERSION is already published."
+              exit 1
+            fi
+            LATEST=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
+            if [[ -n "$LATEST" ]] && ! python3 -c 'import sys; v = lambda s: [int(x) for x in s.lstrip("v").split(".")]; sys.exit(0 if v(sys.argv[2]) > v(sys.argv[1]) else 1)' "$LATEST" "$VERSION"; then
+              echo "::error::$VERSION isn't newer than the latest release, ${LATEST#v}."
               exit 1
             fi
             PUBLISH=true
           fi
+          # The version comes from here, not from pull requests.
+          sed -i '' "s/^version = \".*\"/version = \"$VERSION\"/" app/Cargo.toml
+          python3 -c 'import json, sys; p = "app/tauri.conf.json"; c = json.load(open(p)); c["version"] = sys.argv[1]; open(p, "w").write(json.dumps(c, indent=2) + "\n")' "$VERSION"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "PUBLISH=$PUBLISH" >> "$GITHUB_ENV"
           echo "Version $VERSION, publish: $PUBLISH"
 
-      - name: Install dependencies
-        run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-
+
+      - name: Get ffmpeg and the SRT tools, to receive streams in the tests (not shipped)
+        run: brew install ffmpeg srt
+
+      - name: Test the engine, streaming, the reader and the scorebug
+        run: SRT_LIVE_TRANSMIT="$(command -v srt-live-transmit)" cargo test --release
 
       - name: Build the app
-        run: npm run dist:mac
+        working-directory: app
+        run: npx --yes @tauri-apps/cli@2 build --bundles app --ci
 
-      - name: Get the SRT tools, to receive SRT in the tests (not shipped)
-        run: brew install srt
-
-      - name: Test the RTMP and SRT servers and the scoreboard
-        run: PATH="$PWD/vendor/ffmpeg/darwin-arm64:$PATH" npm test
+      - name: Package the app
+        run: |
+          APP="target/release/bundle/macos/Overlay Studio.app"
+          codesign --verify --deep --strict "$APP"
+          plutil -p "$APP/Contents/Info.plist" | grep -E 'CFBundle(Identifier|ShortVersionString|Executable)|LSMinimumSystemVersion'
+          mkdir -p dist
+          ZIP="Overlay-Studio-$VERSION-mac-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/$ZIP"
+          (cd dist && shasum -a 256 "$ZIP" > "$ZIP.sha256")
+          ls -l dist
 
       - name: Get an NDI runtime and receiver for testing (not shipped)
         run: |
@@ -82,8 +116,13 @@ jobs:
           echo "NDI_LIB=$(python -c 'import cyndilib, os; print(os.path.join(os.path.dirname(cyndilib.__file__), "wrapper", "bin", "libndi.dylib"))')" >> "$GITHUB_ENV"
           echo "PYTHON=$(which python)" >> "$GITHUB_ENV"
 
-      - name: Smoke test the packaged app
-        run: node scripts/smoke-test.js
+      - name: Smoke test the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: $PYTHON scripts/smoke_test.py "target/release/bundle/macos/Overlay Studio.app" "dist/Overlay-Studio-$VERSION-mac-arm64.zip"
+
+      - name: Test Publish Release.command against a stand-in GitHub
+        run: $PYTHON scripts/test_publish.py
 
       - uses: actions/upload-artifact@v4
         if: always()

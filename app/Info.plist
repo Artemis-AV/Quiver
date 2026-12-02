@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSCameraUsageDescription</key>
+  <string>Overlay Studio reads the score from a camera or capture card pointed at the scoreboard.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Overlay Studio sends video over NDI, SRT and RTMP on your network, finds NDI sources, and serves the score controls to phones.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_ndi._tcp</string>
+  </array>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.video</string>
+</dict>
+</plist>

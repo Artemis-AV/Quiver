@@ -1,0 +1,17 @@
+[package]
+name = "studio-render"
+version = "0.1.0"
+description = "Overlay Studio's graphics: the scorebug, drawn natively, and frame compositing"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+studio-core = { path = "../studio-core" }
+tiny-skia = "0.11"
+rustybuzz = "0.20"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+log.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -1,302 +1,313 @@
 #!/bin/zsh
-# Publish Release: double-click in Finder to publish the version of Overlay
-# Studio that's on main. GitHub builds it on a Mac, runs every test, and only
-# then publishes the release; installed copies update themselves after that.
+# Publish Release: double-click in Finder to publish what's on main as a new
+# version of Overlay Studio. GitHub builds it on a Mac, runs every test, and
+# only then publishes the release; installed copies update themselves after
+# that.
 #
 # The first run asks for a GitHub token (README: "Publishing a release") and
-# keeps it in your Keychain as "Overlay Studio releases".
-#
-# The script runs on the Node that's built into Overlay Studio, so nothing else
-# needs installing. The JavaScript at the end of this file is what it runs.
+# keeps it in your Keychain as "Overlay Studio releases". Nothing needs
+# installing: this uses curl and the JavaScript that comes with macOS.
 
+emulate -L zsh
+autoload -Uz is-at-least
 clear 2>/dev/null
-# The app's built-in Node: Overlay Studio, or the app before it took that name
-# (Overlay Relay, or an update to it that hasn't renamed itself yet).
-for APP in "/Applications/Overlay Studio.app/Contents/MacOS/Overlay Studio" \
-           "/Applications/Overlay Relay.app/Contents/MacOS/Overlay Studio" \
-           "/Applications/Overlay Relay.app/Contents/MacOS/Overlay Relay"; do
-  [[ -x "$APP" ]] && break
-done
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
-sed -n '/^\/\/ ---- publisher ----$/,$p' "$0" > "$WORK/publish.js"
 
-if [[ -x "$APP" ]]; then
-  ELECTRON_RUN_AS_NODE=1 "$APP" "$WORK/publish.js" "$@"
-elif command -v node >/dev/null 2>&1; then
-  node "$WORK/publish.js" "$@"
-else
-  echo "Put Overlay Studio in your Applications folder first: this script runs on the Node built into it."
-  false
-fi
-STATUS=$?
-echo
-printf 'Press Return to close this window. '
-read -r _
-exit $STATUS
-
-# Everything below is JavaScript; the shell stops at "exit" above.
-// ---- publisher ----
-'use strict';
-
-const { execFileSync } = require('child_process');
-const os = require('os');
-const readline = require('readline');
-
-const API = (process.env.OR_PUBLISH_API || 'https://api.github.com').replace(/\/+$/, '');
-const REPO = process.env.OR_PUBLISH_REPO || 'Artemis-AV/overlay-studio';
-const WORKFLOW = 'release.yml';
-const KEYCHAIN = 'Overlay Studio releases';
-const OLD_KEYCHAIN = 'Overlay Relay releases'; // where the token was kept before the rename
-const POLL_MS = Number(process.env.OR_PUBLISH_POLL_MS) || 10000;
-const TOKEN_HELP = `Make one at github.com/settings/personal-access-tokens/new:
+API=${OS_PUBLISH_API:-https://api.github.com}
+API=${API%/}
+REPO=${OS_PUBLISH_REPO:-Artemis-AV/overlay-studio}
+WORKFLOW=release.yml
+KEYCHAIN="Overlay Studio releases"
+OLD_KEYCHAIN="Overlay Relay releases"
+POLL=${OS_PUBLISH_POLL:-10}
+TOKEN_HELP="Make one at github.com/settings/personal-access-tokens/new:
   - Name: Overlay Studio releases
   - Repository access: Only select repositories, then overlay-studio
-  - Repository permissions: Actions: Read and write, and Contents: Read-only`;
+  - Repository permissions: Actions: Read and write, and Contents: Read-only"
 
-// What each step of the release workflow means, in the order it runs.
-const STEPS = [
-  [/^Install dependencies$/, 'Installing the build tools'],
-  [/^Build the app$/, 'Building the app'],
-  [/^Test the /, 'Running the tests'],
-  [/^Smoke test /, 'Testing the built app: NDI, RTMP, SRT and the scoreboard'],
-  [/^Publish the release$/, 'Publishing the release'],
-];
-
-class StopError extends Error {}
-class TokenError extends StopError {}
-
-let rl = null;
-function ask(question) {
-  if (!rl) rl = readline.createInterface({ input: process.stdin, terminal: false });
-  process.stdout.write(question);
-  return new Promise((resolve) => {
-    const onClose = () => resolve('');
-    rl.once('close', onClose);
-    rl.once('line', (line) => {
-      rl.off('close', onClose);
-      resolve(line.trim());
-    });
-  });
+finish() {
+  echo
+  if [[ -z "$OS_PUBLISH_YES" ]]; then
+    printf 'Press Return to close this window. '
+    read -r _
+  fi
+  exit $1
 }
 
-async function askHidden(question) {
-  const stty = (arg) => { try { execFileSync('stty', [arg], { stdio: ['inherit', 'ignore', 'ignore'] }); } catch { /* not a terminal */ } };
-  stty('-echo');
-  try {
-    return await ask(question);
-  } finally {
-    stty('echo');
-    process.stdout.write('\n');
-  }
+# Read GitHub's JSON with the JavaScript built into macOS:  jget "$BODY" 'o.tag_name'
+jget() {
+  /usr/bin/osascript -l JavaScript -e 'function run(a) {
+    let v;
+    try { v = (new Function("o", "return (" + a[1] + ")"))(JSON.parse(a[0])); } catch (e) { v = undefined; }
+    return v === undefined || v === null ? "" : (typeof v === "string" ? v : JSON.stringify(v));
+  }' "$1" "$2" 2>/dev/null
 }
 
-// ---- the token, kept in the Keychain ----------------------------------------------
+# ---- the token, kept in the Keychain ----------------------------------------------------
 
-function keychainToken(service = KEYCHAIN) {
-  try {
-    return execFileSync('security', ['find-generic-password', '-s', service, '-w'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
-  } catch {
-    return '';
-  }
+forget_token() {
+  [[ -n "$GITHUB_TOKEN" ]] && return
+  /usr/bin/security delete-generic-password -s "$KEYCHAIN" >/dev/null 2>&1
+  /usr/bin/security delete-generic-password -s "$OLD_KEYCHAIN" >/dev/null 2>&1
 }
 
-function saveToken(token) {
-  try {
-    execFileSync('security', ['add-generic-password', '-s', KEYCHAIN, '-a', os.userInfo().username, '-w', token, '-U'], { stdio: 'ignore' });
-    return true;
-  } catch {
-    console.log('(The token couldn’t be saved in your Keychain, so you’ll be asked again next time.)');
-    return false;
-  }
+save_token() {
+  /usr/bin/security add-generic-password -s "$KEYCHAIN" -a "$USER" -w "$1" -U >/dev/null 2>&1 && return 0
+  echo "(The token couldn't be saved in your Keychain, so you'll be asked again next time.)"
+  return 1
 }
 
-function deleteKeychainItem(service) {
-  try { execFileSync('security', ['delete-generic-password', '-s', service], { stdio: 'ignore' }); } catch { /* wasn't there */ }
+get_token() {
+  if [[ -n "$GITHUB_TOKEN" ]]; then
+    TOKEN=$GITHUB_TOKEN
+    return
+  fi
+  TOKEN=$(/usr/bin/security find-generic-password -s "$KEYCHAIN" -w 2>/dev/null)
+  [[ -n "$TOKEN" ]] && return
+  # A token saved before the rename still works: keep it under the new name.
+  TOKEN=$(/usr/bin/security find-generic-password -s "$OLD_KEYCHAIN" -w 2>/dev/null)
+  if [[ -n "$TOKEN" ]]; then
+    save_token "$TOKEN" && /usr/bin/security delete-generic-password -s "$OLD_KEYCHAIN" >/dev/null 2>&1
+    return
+  fi
+  echo "This needs a GitHub token that can start the release workflow."
+  echo "$TOKEN_HELP"
+  echo
+  printf "Paste the token and press Return (it won't show): "
+  read -rs TOKEN
+  echo
+  if [[ -z "$TOKEN" ]]; then
+    echo "No token, so nothing was published."
+    finish 1
+  fi
+  save_token "$TOKEN"
 }
 
-function forgetToken() {
-  if (process.env.GITHUB_TOKEN) return;
-  deleteKeychainItem(KEYCHAIN);
-  deleteKeychainItem(OLD_KEYCHAIN);
+# ---- GitHub -------------------------------------------------------------------------------
+
+# github METHOD PATH [JSON body] [Accept]  sets CODE and BODY.
+github() {
+  local method=$1 path=$2 data=$3 accept=${4:-application/vnd.github+json} out
+  local -a args=(-sS -X "$method" -H "Accept: $accept" -H "Authorization: Bearer $TOKEN"
+    -H "X-GitHub-Api-Version: 2022-11-28" -H "User-Agent: overlay-studio-publish" -w $'\n%{http_code}')
+  [[ -n "$data" ]] && args+=(-H "Content-Type: application/json" --data "$data")
+  if ! out=$(/usr/bin/curl "${args[@]}" "$API$path" 2>&1); then
+    echo "Couldn't reach GitHub (${out##*: }). Check the internet connection and run this again."
+    finish 1
+  fi
+  CODE=${out##*$'\n'}
+  BODY=${out%$'\n'*}
+  case $CODE in
+    401)
+      forget_token
+      echo "GitHub didn't accept the saved token (it may have expired), so it was removed. Run this again to enter a new one."
+      finish 1
+      ;;
+    403)
+      if [[ "$BODY" == *"rate limit"* ]]; then
+        echo "GitHub is limiting requests right now. Try again in a few minutes."
+        finish 1
+      fi
+      forget_token
+      echo "The token isn't allowed to do that (GitHub said 403), so it was removed. Make a new one and run this again."
+      echo "$TOKEN_HELP"
+      finish 1
+      ;;
+  esac
 }
 
-async function getToken() {
-  if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
-  const saved = keychainToken();
-  if (saved) return saved;
-  // A token saved before the rename still works (GitHub tokens follow a renamed
-  // repository): keep it under the new name.
-  const old = keychainToken(OLD_KEYCHAIN);
-  if (old) {
-    if (saveToken(old)) deleteKeychainItem(OLD_KEYCHAIN);
-    return old;
-  }
-  console.log(`This needs a GitHub token that can start the release workflow.\n${TOKEN_HELP}\n`);
-  const token = await askHidden('Paste the token and press Return (it won’t show): ');
-  if (!token) throw new StopError('No token, so nothing was published.');
-  saveToken(token);
-  return token;
+runs() {
+  github GET "/repos/$REPO/actions/workflows/$WORKFLOW/runs?event=workflow_dispatch&branch=main&per_page=20"
 }
 
-// ---- GitHub --------------------------------------------------------------------------------
+# ---- publishing ---------------------------------------------------------------------------
 
-let TOKEN = '';
+echo "Publish Overlay Studio"
+echo
+get_token
 
-async function github(method, path, { body, raw = false, allow = [] } = {}) {
-  let res;
-  try {
-    res = await fetch(`${API}${path}`, {
-      method,
-      headers: {
-        Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
-        Authorization: `Bearer ${TOKEN}`,
-        'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'overlay-studio-publish',
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch (err) {
-    throw new StopError(`Couldn’t reach GitHub (${err.cause ? err.cause.code || err.cause.message : err.message}). Check the internet connection and run this again.`);
-  }
-  if (allow.includes(res.status)) return { status: res.status, data: null };
-  const text = await res.text();
-  if (res.status === 401) {
-    forgetToken();
-    throw new TokenError('GitHub didn’t accept the saved token (it may have expired), so it was removed. Run this again to enter a new one.');
-  }
-  if (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0') {
-    throw new StopError('GitHub is limiting requests right now. Try again in a few minutes.');
-  }
-  if (res.status === 403 || (res.status === 404 && method !== 'GET')) {
-    forgetToken();
-    throw new TokenError(`The token isn’t allowed to do that (GitHub said ${res.status}), so it was removed. Make a new one and run this again.\n${TOKEN_HELP}`);
-  }
-  if (res.status < 200 || res.status >= 300) {
-    let msg = text;
-    try { msg = JSON.parse(text).message || text; } catch { /* plain text */ }
-    throw new StopError(`GitHub answered ${res.status} for ${path}: ${String(msg).slice(0, 200)}`);
-  }
-  if (raw) return { status: res.status, data: text };
-  return { status: res.status, data: text ? JSON.parse(text) : null };
+github GET "/repos/$REPO/commits/main"
+if [[ $CODE != 200 ]]; then
+  echo "Couldn't read main on $REPO (GitHub said $CODE)."
+  finish 1
+fi
+SHA=$(jget "$BODY" 'o.sha')
+SUBJECT=$(jget "$BODY" 'o.commit.message.split("\n")[0]')
+
+github GET "/repos/$REPO/contents/app/Cargo.toml?ref=main" "" application/vnd.github.raw+json
+MAIN_VERSION=$(print -r -- "$BODY" | sed -n 's/^version = "\([0-9.]*\)"/\1/p' | head -1)
+
+github GET "/repos/$REPO/releases/latest"
+LATEST=""
+[[ $CODE == 200 ]] && LATEST=$(jget "$BODY" 'o.tag_name')
+LATEST=${LATEST#v}
+
+# The choices: the version main asks for, if it's ahead of the latest release
+# (like 2.0.0 after Overlay Relay 1.2.0), otherwise the next fix, feature or
+# big change.
+newer() { [[ -n "$1" && "$1" != "$2" ]] && is-at-least "$2" "$1" }
+typeset -a CHOICES LABELS
+if [[ -z "$LATEST" ]] || newer "$MAIN_VERSION" "$LATEST"; then
+  CHOICES=("${MAIN_VERSION:-1.0.0}")
+  LABELS=("")
+else
+  parts=("${(@s:.:)LATEST}")
+  CHOICES=("${parts[1]}.${parts[2]}.$((parts[3] + 1))" "${parts[1]}.$((parts[2] + 1)).0" "$((parts[1] + 1)).0.0")
+  LABELS=("fixes" "new features" "a big change")
+fi
+
+echo "From main: ${SHA[1,7]} “$SUBJECT”"
+if [[ -n "$LATEST" ]]; then
+  echo "The latest release is $LATEST."
+else
+  echo "This is the first release."
+fi
+echo
+
+if [[ -n "$OS_PUBLISH_VERSION" ]]; then
+  VERSION=${OS_PUBLISH_VERSION#v}
+else
+  echo "Which version is this?"
+  for i in {1..${#CHOICES}}; do
+    echo "  $i) ${CHOICES[$i]}${LABELS[$i]:+   (${LABELS[$i]})}"
+  done
+  OTHER=$(( ${#CHOICES} + 1 ))
+  echo "  $OTHER) Another version"
+  printf "Type a number and press Return [1]: "
+  read -r PICK
+  PICK=${PICK:-1}
+  if [[ "$PICK" == "$OTHER" ]]; then
+    printf "Version (like 2.3.0): "
+    read -r VERSION
+    VERSION=${VERSION#v}
+  elif [[ "$PICK" == <-> && "$PICK" -ge 1 && "$PICK" -le ${#CHOICES} ]]; then
+    VERSION=${CHOICES[$PICK]}
+  else
+    echo "That isn't one of the choices. Nothing was published."
+    finish 1
+  fi
+fi
+
+if [[ ! "$VERSION" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]]; then
+  echo "“$VERSION” isn't a version like 2.0.1. Nothing was published."
+  finish 1
+fi
+if [[ -n "$LATEST" ]] && ! newer "$VERSION" "$LATEST"; then
+  echo "$VERSION isn't newer than $LATEST, the latest release. Nothing was published."
+  finish 1
+fi
+github GET "/repos/$REPO/releases/tags/v$VERSION"
+if [[ $CODE == 200 ]]; then
+  echo "Overlay Studio $VERSION is already published:"
+  echo "  $(jget "$BODY" 'o.html_url')"
+  finish 0
+fi
+
+echo
+if [[ -n "$OS_PUBLISH_YES" ]]; then
+  ANSWER=y
+else
+  printf "Publish Overlay Studio $VERSION? Type y and press Return: "
+  read -r ANSWER
+fi
+if [[ "$ANSWER" != [yY]* ]]; then
+  echo "Nothing was published."
+  finish 0
+fi
+
+runs
+BEFORE=" $(jget "$BODY" 'o.workflow_runs.map(r => r.id).join(" ")') "
+ASKED=$(date +%s)
+github POST "/repos/$REPO/actions/workflows/$WORKFLOW/dispatches" "{\"ref\":\"main\",\"inputs\":{\"publish\":\"true\",\"version\":\"$VERSION\"}}"
+if [[ $CODE != 204 ]]; then
+  echo "GitHub didn't start the release (it said $CODE: $(jget "$BODY" 'o.message'))."
+  finish 1
+fi
+
+# GitHub doesn't say which run it started: find the new one.
+RUN=""
+for _ in {1..40}; do
+  sleep $(( POLL < 3 ? POLL : 3 ))
+  runs
+  for id in ${(f)"$(jget "$BODY" "o.workflow_runs.filter(r => Date.parse(r.created_at) / 1000 >= $ASKED - 120).map(r => r.id).join('\n')")"}; do
+    if [[ "$BEFORE" != *" $id "* ]]; then
+      RUN=$id
+      break
+    fi
+  done
+  [[ -n "$RUN" ]] && break
+done
+if [[ -z "$RUN" ]]; then
+  echo "GitHub accepted the request, but the run didn't show up. Check https://github.com/$REPO/actions"
+  finish 1
+fi
+RUN_URL="https://github.com/$REPO/actions/runs/$RUN"
+
+echo
+echo "GitHub is building and testing $VERSION on a Mac. This takes about 15 minutes."
+echo "You can close this window: the release still goes out once the tests pass."
+echo
+echo "  $RUN_URL"
+echo
+
+label_for() {
+  case $1 in
+    "Test the engine"*) echo "Running the tests" ;;
+    "Build the app") echo "Building the app" ;;
+    "Smoke test"*) echo "Testing the built app: NDI, SRT, RTMP, the display, the reader and updating" ;;
+    "Publish the release") echo "Publishing the release" ;;
+  esac
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const minutes = (ms) => {
-  const s = Math.round(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
+typeset -A SHOWN
+WAITING_SHOWN=""
+STARTED=$(date +%s)
+while true; do
+  github GET "/repos/$REPO/actions/runs/$RUN"
+  STATUS=$(jget "$BODY" 'o.status')
+  CONCLUSION=$(jget "$BODY" 'o.conclusion')
+  if [[ "$STATUS" == (queued|waiting|pending) ]]; then
+    if [[ -z "$WAITING_SHOWN" ]]; then
+      echo "  Waiting for a Mac (another build of main may be finishing first)…"
+      WAITING_SHOWN=1
+    fi
+  else
+    github GET "/repos/$REPO/actions/runs/$RUN/jobs"
+    for step in ${(f)"$(jget "$BODY" 'o.jobs.flatMap(j => j.steps || []).filter(s => s.status !== "queued" && s.conclusion !== "skipped").map(s => s.name).join("\n")')"}; do
+      label=$(label_for "$step")
+      if [[ -n "$label" && -z "${SHOWN[$label]}" ]]; then
+        SHOWN[$label]=1
+        elapsed=$(( $(date +%s) - STARTED ))
+        printf "  %d:%02d  %s…\n" $(( elapsed / 60 )) $(( elapsed % 60 )) "$label"
+      fi
+    done
+  fi
+  [[ "$STATUS" == completed ]] && break
+  if (( $(date +%s) - STARTED > 3600 )); then
+    echo "Still going after an hour. Check $RUN_URL"
+    finish 1
+  fi
+  sleep $POLL
+done
 
-async function workflowRuns() {
-  const { data } = await github('GET', `/repos/${REPO}/actions/workflows/${WORKFLOW}/runs?event=workflow_dispatch&branch=main&per_page=20`);
-  return data.workflow_runs || [];
-}
-
-// ---- publishing ----------------------------------------------------------------------------
-
-async function main() {
-  if (process.argv.includes('--self-test')) {
-    console.log(`ok: Node ${process.versions.node}${process.versions.electron ? ` in Electron ${process.versions.electron}` : ''}, fetch ${typeof fetch}`);
-    return 0;
-  }
-
-  console.log('Publish Overlay Studio\n');
-  TOKEN = await getToken();
-
-  const pkg = JSON.parse((await github('GET', `/repos/${REPO}/contents/package.json?ref=main`, { raw: true })).data);
-  const version = String(pkg.version || '').trim();
-  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new StopError(`package.json on main has no usable version (“${version}”).`);
-  const tag = `v${version}`;
-
-  const existing = await github('GET', `/repos/${REPO}/releases/tags/${tag}`, { allow: [404] });
-  if (existing.status !== 404) {
-    console.log(`Overlay Studio ${version} is already published:\n  ${existing.data.html_url}\n`);
-    console.log('To publish again, merge a pull request that raises the version in package.json first.');
-    return 0;
-  }
-
-  const head = (await github('GET', `/repos/${REPO}/commits/main`)).data;
-  const subject = String(head.commit.message || '').split('\n')[0];
-  const latest = await github('GET', `/repos/${REPO}/releases/latest`, { allow: [404] });
-  console.log(`Ready to publish Overlay Studio ${version}`);
-  console.log(`  from main: ${head.sha.slice(0, 7)} “${subject}”`);
-  console.log(`  ${latest.status === 404 ? 'first release' : `the latest release is ${latest.data.tag_name.replace(/^v/, '')}`}`);
-  console.log('');
-
-  const answer = process.env.OR_PUBLISH_YES ? 'y' : await ask('Publish it? Type y and press Return: ');
-  if (!/^y(es)?$/i.test(answer)) {
-    console.log('Nothing was published.');
-    return 0;
-  }
-
-  const before = new Set((await workflowRuns()).map((r) => r.id));
-  const askedAt = Date.now();
-  await github('POST', `/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, { body: { ref: 'main', inputs: { publish: 'true' } }, allow: [204] });
-
-  // GitHub doesn't say which run it started: find the new one.
-  let run = null;
-  for (let i = 0; i < 40 && !run; i++) {
-    await sleep(Math.min(POLL_MS, 3000));
-    run = (await workflowRuns()).find((r) => !before.has(r.id) && Date.parse(r.created_at) >= askedAt - 120000) || null;
-  }
-  if (!run) throw new StopError(`GitHub accepted the request, but the run didn’t show up. Check https://github.com/${REPO}/actions`);
-  const runId = run.id;
-  const runUrl = run.html_url || `https://github.com/${REPO}/actions/runs/${runId}`;
-
-  console.log(`\nGitHub is building and testing ${version} on a Mac. This takes about 6 minutes.`);
-  console.log('You can close this window: the release still goes out once the tests pass.\n');
-  console.log(`  ${runUrl}\n`);
-
-  const shown = new Set();
-  let waitingShown = false;
-  const started = Date.now();
-  for (;;) {
-    run = (await github('GET', `/repos/${REPO}/actions/runs/${runId}`)).data;
-    if (run.status === 'queued' || run.status === 'waiting' || run.status === 'pending') {
-      if (!waitingShown) {
-        console.log('  Waiting for a Mac (another build of main may be finishing first)…');
-        waitingShown = true;
-      }
-    } else {
-      const jobs = (await github('GET', `/repos/${REPO}/actions/runs/${runId}/jobs`)).data.jobs || [];
-      for (const step of jobs.flatMap((j) => j.steps || [])) {
-        if (step.status === 'queued' || step.conclusion === 'skipped') continue;
-        const label = (STEPS.find(([re]) => re.test(step.name)) || [])[1];
-        if (label && !shown.has(label)) {
-          shown.add(label);
-          console.log(`  ${minutes(Date.now() - started)}  ${label}…`);
-        }
-      }
-    }
-    if (run.status === 'completed') break;
-    if (Date.now() - started > 60 * 60 * 1000) throw new StopError(`Still going after an hour. Check ${runUrl}`);
-    await sleep(POLL_MS);
-  }
-
-  console.log('');
-  if (run.conclusion === 'success') {
-    const rel = await github('GET', `/repos/${REPO}/releases/tags/${tag}`, { allow: [404] });
-    if (rel.status === 404) throw new StopError(`The run finished, but there’s no ${tag} release. Check ${runUrl}`);
-    console.log(`Published Overlay Studio ${version}`);
-    console.log(`  ${rel.data.html_url}`);
-    console.log('\nInstalled copies offer the update within six hours, or right away from Settings → Updates → Check now.');
-    return 0;
-  }
-  const jobs = (await github('GET', `/repos/${REPO}/actions/runs/${runId}/jobs`)).data.jobs || [];
-  const failed = jobs.flatMap((j) => j.steps || []).find((s) => s.conclusion === 'failure');
-  if (run.conclusion === 'cancelled') console.log('The run was cancelled. Nothing was published.');
-  else console.log(`The run stopped${failed ? ` at “${failed.name}”` : ''}. Nothing was published.`);
-  console.log(`  ${runUrl}`);
-  return 1;
-}
-
-// Exit right away (open connections to GitHub would otherwise keep Node up for a while).
-const finish = (code) => {
-  if (rl) rl.close();
-  process.stdout.write('', () => process.exit(code));
-};
-main().then(finish, (err) => {
-  console.log(err instanceof StopError ? err.message : `Something went wrong: ${err && err.stack ? err.stack : err}`);
-  finish(1);
-});
+echo
+if [[ "$CONCLUSION" == success ]]; then
+  github GET "/repos/$REPO/releases/tags/v$VERSION"
+  if [[ $CODE != 200 ]]; then
+    echo "The run finished, but there's no v$VERSION release. Check $RUN_URL"
+    finish 1
+  fi
+  echo "Published Overlay Studio $VERSION"
+  echo "  $(jget "$BODY" 'o.html_url')"
+  echo
+  echo "Installed copies offer the update within six hours, or right away from Settings → Updates → Check now."
+  finish 0
+fi
+github GET "/repos/$REPO/actions/runs/$RUN/jobs"
+FAILED=$(jget "$BODY" '(o.jobs.flatMap(j => j.steps || []).find(s => s.conclusion === "failure") || {}).name')
+if [[ "$CONCLUSION" == cancelled ]]; then
+  echo "The run was cancelled. Nothing was published."
+else
+  echo "The run stopped${FAILED:+ at “$FAILED”}. Nothing was published."
+fi
+echo "  $RUN_URL"
+finish 1

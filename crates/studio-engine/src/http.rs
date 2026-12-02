@@ -1,0 +1,167 @@
+//! The phone server: score controls for phones and tablets on the network,
+//! and live previews of each feed (the app shows these too).
+
+use crate::studio::Studio;
+use axum::body::Body;
+use axum::extract::{Path, Query, State};
+use axum::http::{header, StatusCode};
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use futures_util::stream::{self, Stream};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::convert::Infallible;
+use std::sync::{Arc, Weak};
+use std::time::Duration;
+use studio_core::{Action, Side};
+use tokio::sync::oneshot;
+
+const PHONE_PAGE: &str = include_str!("../web/phone.html");
+
+pub struct HttpHandle {
+    shutdown: Option<oneshot::Sender<()>>,
+    pub port: u16,
+}
+
+impl Drop for HttpHandle {
+    fn drop(&mut self) {
+        if let Some(tx) = self.shutdown.take() {
+            let _ = tx.send(());
+        }
+    }
+}
+
+#[derive(Clone)]
+struct AppState {
+    studio: Weak<Studio>,
+}
+
+#[derive(Deserialize)]
+struct Key {
+    #[serde(default)]
+    key: String,
+}
+
+type Reply = Result<Response, (StatusCode, Json<Value>)>;
+
+fn fail(code: StatusCode, msg: &str) -> (StatusCode, Json<Value>) {
+    (code, Json(json!({ "ok": false, "error": msg })))
+}
+
+fn studio(st: &AppState, key: &str) -> Result<Arc<Studio>, (StatusCode, Json<Value>)> {
+    let s = st.studio.upgrade().ok_or_else(|| fail(StatusCode::SERVICE_UNAVAILABLE, "Overlay Studio is closing."))?;
+    if !s.key_ok(key) {
+        return Err(fail(StatusCode::UNAUTHORIZED, "This link is out of date. Scan the code in Overlay Studio again."));
+    }
+    Ok(s)
+}
+
+impl HttpHandle {
+    /// Serve on `port`: every network interface when phones are allowed,
+    /// otherwise only this Mac.
+    pub fn start(rt: &tokio::runtime::Runtime, port: u16, lan: bool, studio: Weak<Studio>) -> Result<HttpHandle, String> {
+        let ip = std::net::IpAddr::from(if lan { [0u8, 0, 0, 0] } else { [127, 0, 0, 1] });
+        let std_listener =
+            std::net::TcpListener::bind((ip, port)).map_err(|e| format!("Port {port} is busy ({e}). Pick another phone control port in Settings."))?;
+        std_listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+        let _guard = rt.enter();
+        let listener = tokio::net::TcpListener::from_std(std_listener).map_err(|e| e.to_string())?;
+        let app = Router::new()
+            .route("/", get(|| async { Html(PHONE_PAGE) }))
+            .route("/api/state", get(state))
+            .route("/api/events", get(events))
+            .route("/api/action", post(action))
+            .route("/api/scoreboard", post(scoreboard))
+            .route("/preview/{id}", get(preview))
+            .route("/logo/{side}", get(logo))
+            .with_state(AppState { studio });
+        let (tx, rx) = oneshot::channel::<()>();
+        rt.spawn(async move {
+            let serve = axum::serve(listener, app).with_graceful_shutdown(async {
+                let _ = rx.await;
+            });
+            if let Err(e) = serve.await {
+                log::error!("phone server: {e}");
+            }
+        });
+        Ok(HttpHandle { shutdown: Some(tx), port })
+    }
+}
+
+async fn state(State(st): State<AppState>, Query(k): Query<Key>) -> Reply {
+    let s = studio(&st, &k.key)?;
+    Ok(Json(s.state()).into_response())
+}
+
+async fn action(State(st): State<AppState>, Query(k): Query<Key>, Json(a): Json<Action>) -> Reply {
+    let s = studio(&st, &k.key)?;
+    s.act(&a).map_err(|e| fail(StatusCode::BAD_REQUEST, &e))?;
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+async fn scoreboard(State(st): State<AppState>, Query(k): Query<Key>, Json(patch): Json<Value>) -> Reply {
+    let s = studio(&st, &k.key)?;
+    s.update_scoreboard(&patch).map_err(|e| fail(StatusCode::BAD_REQUEST, &e))?;
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+/// The state as server-sent events, whenever it changes.
+async fn events(State(st): State<AppState>, Query(k): Query<Key>) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, (StatusCode, Json<Value>)> {
+    studio(&st, &k.key)?;
+    let weak = st.studio.clone();
+    let s = stream::unfold((weak, String::new()), |(weak, last)| async move {
+        loop {
+            let s = weak.upgrade()?;
+            let text = s.state().to_string();
+            drop(s);
+            if text != last {
+                return Some((Ok(Event::default().data(text.clone())), (weak, text)));
+            }
+            tokio::time::sleep(Duration::from_millis(150)).await;
+        }
+    });
+    Ok(Sse::new(s).keep_alive(KeepAlive::default()))
+}
+
+/// A feed's preview as MJPEG, which an <img> shows as live video.
+async fn preview(State(st): State<AppState>, Path(id): Path<String>, Query(k): Query<Key>) -> Reply {
+    let s = studio(&st, &k.key)?;
+    let id = id.trim_end_matches(".mjpg").to_string();
+    let rx = s.previews.watch(&id);
+    drop(s);
+    let body = stream::unfold(rx, |mut rx| async move {
+        loop {
+            if rx.changed().await.is_err() {
+                return None;
+            }
+            let jpeg = rx.borrow_and_update().clone();
+            if let Some(j) = jpeg {
+                let mut part = format!("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n", j.len()).into_bytes();
+                part.extend_from_slice(&j);
+                part.extend_from_slice(b"\r\n");
+                return Some((Ok::<_, Infallible>(part), rx));
+            }
+        }
+    });
+    Ok((
+        [(header::CONTENT_TYPE, "multipart/x-mixed-replace; boundary=frame"), (header::CACHE_CONTROL, "no-store")],
+        Body::from_stream(body),
+    )
+        .into_response())
+}
+
+async fn logo(State(st): State<AppState>, Path(side): Path<String>, Query(k): Query<Key>) -> Reply {
+    let s = studio(&st, &k.key)?;
+    let side = if side == "away" { Side::Away } else { Side::Home };
+    let path = s.logo_path(side).ok_or_else(|| fail(StatusCode::NOT_FOUND, "No logo."))?;
+    let bytes = std::fs::read(&path).map_err(|_| fail(StatusCode::NOT_FOUND, "No logo."))?;
+    let kind = match path.extension().and_then(|e| e.to_str()) {
+        Some("png") => "image/png",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        _ => "image/jpeg",
+    };
+    Ok(([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "max-age=3600")], bytes).into_response())
+}

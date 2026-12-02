@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Overlay Studio test page</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; font-family: sans-serif; }
+  .b { position: absolute; width: 200px; height: 100px; top: 40px; }
+  /* Moved from script every frame. */
+  #js { position: absolute; top: 200px; left: 0; width: 80px; height: 80px; background: #ffcc00; }
+  /* Moved by a CSS animation, which the GPU runs. */
+  #css { position: absolute; top: 320px; left: 40px; width: 80px; height: 80px; background: #00e0ff; animation: slide 3s linear infinite; }
+  @keyframes slide { from { transform: translateX(0); } to { transform: translateX(1000px); } }
+</style></head>
+<body>
+  <div class="b" style="left:40px; background:#ffffff"></div>
+  <div class="b" style="left:300px; background:rgba(255,0,0,0.5)"></div>
+  <div class="b" style="left:560px; background:rgba(0,255,0,0.25)"></div>
+  <div id="js"></div>
+  <div id="css"></div>
+<script>
+  const m = document.getElementById('js');
+  function tick(t) { m.style.left = (40 + (t / 3 % 1000)) + 'px'; requestAnimationFrame(tick); }
+  requestAnimationFrame(tick);
+</script>
+</body></html>

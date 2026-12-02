@@ -1,0 +1,41 @@
+//! Where Overlay Studio keeps its settings, logos and logs.
+
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug)]
+pub struct Paths {
+    /// ~/Library/Application Support/Overlay Studio
+    pub data: PathBuf,
+    /// Overlay Relay's folder, for importing its settings once.
+    pub old_data: PathBuf,
+}
+
+impl Paths {
+    /// The usual places; OVERLAY_STUDIO_HOME moves the data folder (tests).
+    pub fn standard() -> Paths {
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+        let support = if cfg!(target_os = "macos") { home.join("Library/Application Support") } else { home.join(".local/share") };
+        let data = std::env::var_os("OVERLAY_STUDIO_HOME").map(PathBuf::from).unwrap_or_else(|| support.join("Overlay Studio"));
+        Paths { data, old_data: support.join("Overlay Relay") }
+    }
+
+    pub fn at(data: &Path) -> Paths {
+        Paths { data: data.to_path_buf(), old_data: data.join("no-old-data") }
+    }
+
+    pub fn settings(&self) -> PathBuf {
+        self.data.join("settings.json")
+    }
+
+    pub fn logos(&self) -> PathBuf {
+        self.data.join("logos")
+    }
+
+    pub fn log_file(&self) -> PathBuf {
+        self.data.join("overlay-studio.log")
+    }
+
+    pub fn updates(&self) -> PathBuf {
+        self.data.join("updates")
+    }
+}

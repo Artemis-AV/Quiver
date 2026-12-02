@@ -1,0 +1,597 @@
+//! Everything Overlay Studio remembers, stored as `settings.json` in the app's
+//! data folder. Loaded leniently: anything missing or invalid falls back to a
+//! sensible default.
+
+use crate::fields::Field;
+use crate::lenient::{clean_text, is_hex_color, lenient, random_hex};
+use crate::scoreboard::ScoreboardConfig;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+pub const DEFAULT_REPO: &str = "Artemis-AV/overlay-studio";
+pub const FPS_CHOICES: [&str; 8] = ["23.976", "24", "25", "29.97", "30", "50", "59.94", "60"];
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LayerKind {
+    #[default]
+    Scorebug,
+    Web,
+}
+
+/// One graphic in a feed. Layers are stacked bottom to top.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Layer {
+    #[serde(deserialize_with = "lenient")]
+    pub id: String,
+    #[serde(deserialize_with = "lenient")]
+    pub kind: LayerKind,
+    #[serde(deserialize_with = "lenient")]
+    pub name: String,
+    /// For web layers: the overlay's output URL.
+    #[serde(deserialize_with = "lenient")]
+    pub url: String,
+    /// Web layers can be taken off air without unloading them.
+    #[serde(deserialize_with = "lenient")]
+    pub visible: bool,
+}
+
+impl Default for Layer {
+    fn default() -> Self {
+        Layer { id: new_id(), kind: LayerKind::Scorebug, name: String::new(), url: String::new(), visible: true }
+    }
+}
+
+/// A video feed: graphics rendered at one size and frame rate, sent to any of
+/// NDI, SRT, RTMP and a display.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Feed {
+    #[serde(deserialize_with = "lenient")]
+    pub id: String,
+    #[serde(deserialize_with = "lenient")]
+    pub name: String,
+    #[serde(deserialize_with = "lenient")]
+    pub width: u32,
+    #[serde(deserialize_with = "lenient")]
+    pub height: u32,
+    #[serde(deserialize_with = "lenient")]
+    pub fps: String,
+    #[serde(deserialize_with = "lenient")]
+    pub layers: Vec<Layer>,
+    #[serde(deserialize_with = "lenient")]
+    pub ndi: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub ndi_groups: String,
+    #[serde(deserialize_with = "lenient")]
+    pub srt: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub srt_port: u16,
+    /// Milliseconds.
+    #[serde(deserialize_with = "lenient")]
+    pub srt_latency: u32,
+    #[serde(deserialize_with = "lenient")]
+    pub srt_passphrase: String,
+    #[serde(deserialize_with = "lenient")]
+    pub rtmp: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub rtmp_key: String,
+    /// Full screen on a display (HDMI into a switcher).
+    #[serde(deserialize_with = "lenient")]
+    pub display: bool,
+    /// Which display; empty means the first one that isn't the main screen.
+    #[serde(deserialize_with = "lenient")]
+    pub display_screen: String,
+    /// A second display showing the key (alpha as black and white) for a
+    /// switcher's fill + key input. Empty turns it off.
+    #[serde(deserialize_with = "lenient")]
+    pub key_screen: String,
+    /// What's behind see-through areas where there's no transparency:
+    /// RTMP, SRT and the display (and NDI with `ndi_background`).
+    #[serde(deserialize_with = "lenient")]
+    pub background: String,
+    #[serde(deserialize_with = "lenient")]
+    pub ndi_background: bool,
+    /// kbps for SRT and RTMP; 0 picks one from the size and frame rate.
+    #[serde(deserialize_with = "lenient")]
+    pub bitrate: u32,
+}
+
+impl Default for Feed {
+    fn default() -> Self {
+        Feed {
+            id: new_id(),
+            name: "Scorebug".into(),
+            width: 1920,
+            height: 1080,
+            fps: "29.97".into(),
+            layers: vec![Layer::default()],
+            ndi: true,
+            ndi_groups: String::new(),
+            srt: false,
+            srt_port: 9000,
+            srt_latency: 120,
+            srt_passphrase: String::new(),
+            rtmp: false,
+            rtmp_key: String::new(),
+            display: false,
+            display_screen: String::new(),
+            key_screen: String::new(),
+            background: "#000000".into(),
+            ndi_background: false,
+            bitrate: 0,
+        }
+    }
+}
+
+impl Feed {
+    /// Frames per second as a fraction (30000/1001 for 29.97).
+    pub fn frame_rate(&self) -> (u32, u32) {
+        match self.fps.as_str() {
+            "23.976" => (24000, 1001),
+            "29.97" => (30000, 1001),
+            "59.94" => (60000, 1001),
+            other => (other.parse().unwrap_or(30), 1),
+        }
+    }
+
+    /// The bitrate to encode at, in kbps.
+    pub fn bitrate_kbps(&self) -> u32 {
+        if self.bitrate > 0 {
+            return self.bitrate;
+        }
+        // About 0.1 bits per pixel: roughly 6 Mbps for 1080p30.
+        let (n, d) = self.frame_rate();
+        let bps = self.width as f64 * self.height as f64 * (n as f64 / d as f64) * 0.1;
+        ((bps / 1000.0).round() as u32).clamp(1000, 50_000)
+    }
+
+    pub fn has_destination(&self) -> bool {
+        self.ndi || self.srt || self.rtmp || self.display
+    }
+
+    pub fn normalize(&mut self) {
+        let d = Feed::default();
+        if self.id.is_empty() || !self.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            self.id = new_id();
+        }
+        self.name = clean_text(&self.name, 64);
+        let even = |v: u32, lo: u32, hi: u32| v.clamp(lo, hi) & !1;
+        self.width = if self.width == 0 { d.width } else { even(self.width, 16, 7680) };
+        self.height = if self.height == 0 { d.height } else { even(self.height, 16, 4320) };
+        if !FPS_CHOICES.contains(&self.fps.as_str()) {
+            self.fps = d.fps;
+        }
+        for l in &mut self.layers {
+            if l.id.is_empty() {
+                l.id = new_id();
+            }
+            l.name = clean_text(&l.name, 64);
+            l.url = l.url.trim().to_string();
+        }
+        self.ndi_groups = clean_text(&self.ndi_groups, 200);
+        if self.srt_port == 0 {
+            self.srt_port = d.srt_port;
+        }
+        self.srt_latency = if self.srt_latency == 0 { d.srt_latency } else { self.srt_latency.clamp(20, 8000) };
+        self.srt_passphrase = self.srt_passphrase.chars().take(79).collect();
+        self.rtmp_key = slugify(if self.rtmp_key.is_empty() { &self.name } else { &self.rtmp_key });
+        self.background = if is_hex_color(&self.background) { self.background.to_lowercase() } else { d.background };
+        self.bitrate = self.bitrate.min(100_000);
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReaderSourceKind {
+    #[default]
+    None,
+    /// A camera or capture card.
+    Camera,
+    Ndi,
+    /// A video file, played on a loop (for practice and testing).
+    File,
+    /// A ScoreSight-style XML or JSON feed over HTTP.
+    Feed,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DigitStyle {
+    /// Seven-segment digits (LED or bulb scoreboards).
+    #[default]
+    Segments,
+    /// Ordinary printed or LED-matrix text, read with Apple's text recognition.
+    Text,
+}
+
+/// A box drawn around one field on the scoreboard, in fractions of the frame.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ReadBox {
+    pub field: Option<Field>,
+    #[serde(deserialize_with = "lenient")]
+    pub x: f32,
+    #[serde(deserialize_with = "lenient")]
+    pub y: f32,
+    #[serde(deserialize_with = "lenient")]
+    pub w: f32,
+    #[serde(deserialize_with = "lenient")]
+    pub h: f32,
+    #[serde(deserialize_with = "lenient")]
+    pub style: DigitStyle,
+    /// How many digit positions the box holds; 0 works it out.
+    #[serde(deserialize_with = "lenient")]
+    pub digits: u8,
+    /// Seven-segment digits leaning to the right, in degrees.
+    #[serde(deserialize_with = "lenient")]
+    pub slant: f32,
+}
+
+impl Default for ReadBox {
+    fn default() -> Self {
+        ReadBox { field: None, x: 0.4, y: 0.4, w: 0.2, h: 0.15, style: DigitStyle::Segments, digits: 0, slant: 0.0 }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ReaderSettings {
+    #[serde(deserialize_with = "lenient")]
+    pub enabled: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub kind: ReaderSourceKind,
+    /// Camera unique ID, or NDI source name.
+    #[serde(deserialize_with = "lenient")]
+    pub device: String,
+    /// Video file path.
+    #[serde(deserialize_with = "lenient")]
+    pub path: String,
+    /// Feed URL (ScoreSight serves http://127.0.0.1:18099/xml).
+    #[serde(deserialize_with = "lenient")]
+    pub url: String,
+    /// Feed field names for each scorebug field.
+    #[serde(deserialize_with = "lenient")]
+    pub feed_map: BTreeMap<Field, String>,
+    #[serde(deserialize_with = "lenient")]
+    pub boxes: Vec<ReadBox>,
+    /// How often to read, in readings per second.
+    #[serde(deserialize_with = "lenient")]
+    pub rate: u32,
+}
+
+impl Default for ReaderSettings {
+    fn default() -> Self {
+        ReaderSettings {
+            enabled: false,
+            kind: ReaderSourceKind::None,
+            device: String::new(),
+            path: String::new(),
+            url: "http://127.0.0.1:18099/xml".into(),
+            feed_map: Field::ALL.iter().map(|f| (*f, f.scoresight_name().to_string())).collect(),
+            boxes: Vec::new(),
+            rate: 10,
+        }
+    }
+}
+
+impl ReaderSettings {
+    pub fn normalize(&mut self) {
+        self.rate = self.rate.clamp(1, 30);
+        self.url = self.url.trim().to_string();
+        for f in Field::ALL {
+            self.feed_map.entry(f).or_insert_with(|| f.scoresight_name().to_string());
+        }
+        // One box per field; boxes without a field are dropped.
+        let mut seen = Vec::new();
+        self.boxes.retain(|b| match b.field {
+            Some(f) if !seen.contains(&f) => {
+                seen.push(f);
+                true
+            }
+            _ => false,
+        });
+        for b in &mut self.boxes {
+            b.w = b.w.clamp(0.005, 1.0);
+            b.h = b.h.clamp(0.005, 1.0);
+            b.x = b.x.clamp(0.0, 1.0 - b.w);
+            b.y = b.y.clamp(0.0, 1.0 - b.h);
+            b.digits = b.digits.min(6);
+            b.slant = b.slant.clamp(-20.0, 20.0);
+        }
+    }
+
+    pub fn box_for(&self, f: Field) -> Option<&ReadBox> {
+        self.boxes.iter().find(|b| b.field == Some(f))
+    }
+
+    /// Home and away swapped: each box now reads the other team's field.
+    pub fn swap_sides(&mut self) {
+        for b in &mut self.boxes {
+            b.field = b.field.map(Field::swapped);
+        }
+        let map = self.feed_map.clone();
+        for (f, name) in map {
+            self.feed_map.insert(f.swapped(), name);
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PhoneSettings {
+    /// Phones and tablets on the network can open the controls.
+    #[serde(deserialize_with = "lenient")]
+    pub enabled: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub port: u16,
+    /// In the control link, so only people given the link can change the score.
+    #[serde(deserialize_with = "lenient")]
+    pub key: String,
+}
+
+impl Default for PhoneSettings {
+    fn default() -> Self {
+        PhoneSettings { enabled: true, port: 18120, key: random_hex(12) }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct UpdateSettings {
+    #[serde(deserialize_with = "lenient")]
+    pub auto: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub repo: String,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        UpdateSettings { auto: true, repo: DEFAULT_REPO.into() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    #[serde(deserialize_with = "lenient")]
+    pub version: u32,
+    #[serde(deserialize_with = "lenient")]
+    pub scoreboard: ScoreboardConfig,
+    #[serde(deserialize_with = "lenient")]
+    pub feeds: Vec<Feed>,
+    #[serde(deserialize_with = "lenient")]
+    pub reader: ReaderSettings,
+    #[serde(deserialize_with = "lenient")]
+    pub phone: PhoneSettings,
+    /// The RTMP server's port; each feed with RTMP on is a stream key on it.
+    #[serde(deserialize_with = "lenient")]
+    pub rtmp_port: u16,
+    /// Where to find the NDI runtime, if not in a standard place.
+    #[serde(deserialize_with = "lenient")]
+    pub ndi_lib_path: String,
+    #[serde(deserialize_with = "lenient")]
+    pub open_at_login: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub updates: UpdateSettings,
+    /// "Overlay Relay" when these settings came from it.
+    #[serde(deserialize_with = "lenient")]
+    pub imported_from: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        let mut feed = Feed::default();
+        feed.normalize();
+        Settings {
+            version: 2,
+            scoreboard: ScoreboardConfig::default(),
+            feeds: vec![feed],
+            reader: ReaderSettings::default(),
+            phone: PhoneSettings::default(),
+            rtmp_port: 1935,
+            ndi_lib_path: String::new(),
+            open_at_login: false,
+            updates: UpdateSettings::default(),
+            imported_from: String::new(),
+        }
+    }
+}
+
+pub fn new_id() -> String {
+    random_hex(6)
+}
+
+pub fn slugify(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c);
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out: String = out.trim_matches('-').chars().take(48).collect();
+    if out.is_empty() {
+        "feed".into()
+    } else {
+        out
+    }
+}
+
+/// Problems that keep a feed from being saved, by setting name.
+pub type FeedErrors = BTreeMap<&'static str, String>;
+
+impl Settings {
+    pub fn normalize(&mut self) {
+        self.version = 2;
+        self.scoreboard.normalize();
+        for f in &mut self.feeds {
+            f.normalize();
+        }
+        self.reader.normalize();
+        if self.phone.port < 1024 {
+            self.phone.port = 18120;
+        }
+        if !(16..=64).contains(&self.phone.key.len()) || !self.phone.key.chars().all(|c| c.is_ascii_hexdigit()) {
+            self.phone.key = random_hex(12);
+        }
+        if self.rtmp_port == 0 {
+            self.rtmp_port = 1935;
+        }
+        if self.updates.repo.trim().is_empty() || self.updates.repo.eq_ignore_ascii_case("Artemis-AV/overlay-relay") {
+            self.updates.repo = DEFAULT_REPO.into();
+        }
+    }
+
+    pub fn load(path: &Path) -> Option<Settings> {
+        let text = std::fs::read_to_string(path).ok()?;
+        let mut s: Settings = serde_json::from_str(&text).ok()?;
+        s.normalize();
+        Some(s)
+    }
+
+    /// Write atomically (a temporary file, then rename).
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, serde_json::to_vec_pretty(self).expect("settings serialize"))?;
+        std::fs::rename(tmp, path)
+    }
+
+    /// Check a feed against the others before saving it.
+    pub fn validate_feed(&self, f: &Feed) -> FeedErrors {
+        let mut e = FeedErrors::new();
+        let others = || self.feeds.iter().filter(|x| x.id != f.id);
+        if f.name.is_empty() {
+            e.insert("name", "Give the feed a name.".into());
+        } else if others().any(|x| x.name.eq_ignore_ascii_case(&f.name)) {
+            e.insert("name", "Another feed already uses this name.".into());
+        }
+        for l in &f.layers {
+            if l.kind == LayerKind::Web && !(l.url.starts_with("https://") || l.url.starts_with("http://") || l.url.starts_with("file://")) {
+                e.insert("layers", "Enter each web overlay's full URL, starting with https://.".into());
+            }
+        }
+        if f.layers.is_empty() {
+            e.insert("layers", "Add the scorebug or a web overlay.".into());
+        }
+        if f.srt {
+            if let Some(o) = others().find(|x| x.srt && x.srt_port == f.srt_port) {
+                e.insert("srtPort", format!("{} already uses port {}.", o.name, f.srt_port));
+            } else if f.srt_port == self.rtmp_port || f.srt_port == self.phone.port {
+                e.insert("srtPort", format!("Port {} is in use by the app. Try another.", f.srt_port));
+            }
+            let n = f.srt_passphrase.chars().count();
+            if n > 0 && !(10..=79).contains(&n) {
+                e.insert("srtPassphrase", "Use 10 to 79 characters, or leave it empty.".into());
+            }
+        }
+        if f.rtmp && others().any(|x| x.rtmp && x.rtmp_key == f.rtmp_key) {
+            e.insert("rtmpKey", "Another feed already uses this stream key.".into());
+        }
+        if f.display && !f.key_screen.is_empty() && f.key_screen == f.display_screen {
+            e.insert("keyScreen", "Pick a different display for the key.".into());
+        }
+        e
+    }
+
+    /// A port for a new SRT feed.
+    pub fn next_srt_port(&self, except: &str) -> u16 {
+        let used: Vec<u16> = self.feeds.iter().filter(|x| x.id != except && x.srt).map(|x| x.srt_port).collect();
+        (9000..=65535).find(|p| !used.contains(p)).unwrap_or(9000)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn defaults_have_one_scorebug_feed_on_ndi() {
+        let s = Settings::default();
+        assert_eq!(s.feeds.len(), 1);
+        assert_eq!(s.feeds[0].layers[0].kind, LayerKind::Scorebug);
+        assert!(s.feeds[0].ndi);
+        assert_eq!(s.feeds[0].frame_rate(), (30000, 1001));
+        assert_eq!(s.phone.key.len(), 24);
+    }
+
+    #[test]
+    fn lenient_load_keeps_what_it_can() {
+        let mut s: Settings = serde_json::from_value(json!({
+            "feeds": [{ "name": " Main ", "fps": "31", "width": 1921, "srtLatency": 99999, "background": "green", "layers": [{ "kind": "web", "url": " https://x.test/o " }] }],
+            "rtmpPort": "nope",
+            "updates": { "repo": "Artemis-AV/overlay-relay" },
+            "phone": { "key": "short" },
+        }))
+        .unwrap();
+        s.normalize();
+        let f = &s.feeds[0];
+        assert_eq!(f.name, "Main");
+        assert_eq!(f.fps, "29.97");
+        assert_eq!(f.width, 1920);
+        assert_eq!(f.srt_latency, 8000);
+        assert_eq!(f.background, "#000000");
+        assert_eq!(f.layers[0].url, "https://x.test/o");
+        assert_eq!(f.rtmp_key, "main");
+        assert_eq!(s.rtmp_port, 1935);
+        assert_eq!(s.updates.repo, DEFAULT_REPO);
+        assert_eq!(s.phone.key.len(), 24);
+    }
+
+    #[test]
+    fn feed_validation() {
+        let mut s = Settings::default();
+        let mut b = Feed { name: "scorebug".into(), srt: true, srt_port: 9000, ..Feed::default() };
+        b.normalize();
+        let mut a = s.feeds[0].clone();
+        a.srt = true;
+        s.feeds[0] = a;
+        let e = s.validate_feed(&b);
+        assert!(e.contains_key("name"));
+        assert!(e.contains_key("srtPort"));
+        b.srt_passphrase = "short".into();
+        assert!(s.validate_feed(&b).contains_key("srtPassphrase"));
+        assert_eq!(s.next_srt_port(&b.id), 9001);
+        let web = Feed { name: "Lower thirds".into(), layers: vec![Layer { kind: LayerKind::Web, url: "example.com".into(), ..Layer::default() }], ..Feed::default() };
+        assert!(s.validate_feed(&web).contains_key("layers"));
+    }
+
+    #[test]
+    fn bitrate_and_reader_boxes() {
+        let f = Feed::default();
+        assert_eq!(f.bitrate_kbps(), 6215);
+        let mut r = ReaderSettings {
+            boxes: vec![
+                ReadBox { field: Some(Field::HomeScore), x: 0.95, w: 0.2, ..ReadBox::default() },
+                ReadBox { field: Some(Field::HomeScore), ..ReadBox::default() },
+                ReadBox { field: None, ..ReadBox::default() },
+            ],
+            ..ReaderSettings::default()
+        };
+        r.normalize();
+        assert_eq!(r.boxes.len(), 1);
+        assert!((r.boxes[0].x - 0.8).abs() < 1e-6);
+        r.swap_sides();
+        assert_eq!(r.boxes[0].field, Some(Field::AwayScore));
+        assert_eq!(r.feed_map[&Field::HomeScore], "Away Score");
+    }
+
+    #[test]
+    fn save_and_load_round_trip() {
+        let dir = std::env::temp_dir().join(format!("studio-settings-{}", random_hex(4)));
+        let path = dir.join("settings.json");
+        let mut s = Settings::default();
+        s.scoreboard.teams.home.name = "Hornets".into();
+        s.save(&path).unwrap();
+        let back = Settings::load(&path).unwrap();
+        assert_eq!(back, s);
+        std::fs::remove_dir_all(dir).ok();
+    }
+}

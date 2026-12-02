@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111316">
+<title>Overlay Studio</title>
+<style>
+:root { color-scheme: dark; --bg:#111316; --panel:#1b1e23; --line:#2a2e35; --text:#eef0f3; --dim:#9aa1ab; --on:#e5484d; --ok:#30a46c; --accent:#3e8ef7; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: env(safe-area-inset-top) 12px calc(16px + env(safe-area-inset-bottom)); }
+header { display:flex; align-items:center; gap:10px; padding:12px 0; }
+header h1 { font-size:17px; margin:0; flex:1; }
+.dot { width:9px; height:9px; border-radius:50%; background:#555; }
+.dot.live { background:var(--ok); }
+button { font:inherit; color:var(--text); background:#272b32; border:1px solid var(--line); border-radius:10px; padding:12px 0; min-height:46px; touch-action:manipulation; }
+button:active { background:#333944; }
+button.primary { background:var(--accent); border-color:var(--accent); }
+.air { width:100%; font-weight:700; font-size:17px; letter-spacing:.02em; padding:14px; margin-bottom:12px; }
+.air.on { background:var(--on); border-color:var(--on); }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:12px; }
+.teams { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.team { text-align:center; }
+.team .name { font-weight:700; text-transform:uppercase; letter-spacing:.04em; border-bottom:4px solid; padding-bottom:6px; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.score { font-size:56px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; margin:4px 0 10px; }
+.row { display:grid; gap:6px; margin-top:6px; }
+.r3 { grid-template-columns:repeat(3,1fr); } .r2 { grid-template-columns:repeat(2,1fr); } .r4 { grid-template-columns:repeat(4,1fr); }
+.fouls { margin-top:10px; color:var(--dim); font-size:13px; }
+.fouls b { color:var(--text); font-size:20px; margin:0 6px; font-variant-numeric:tabular-nums; }
+.bonus { color:#f5d90a; font-weight:700; font-size:12px; margin-left:4px; }
+.clock { display:flex; align-items:baseline; justify-content:space-between; }
+.clock .big { font-size:44px; font-weight:800; font-variant-numeric:tabular-nums; }
+.clock .period { font-size:22px; font-weight:700; color:var(--dim); }
+.label { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:2px 0 6px; }
+input[type=text] { width:100%; font:inherit; color:var(--text); background:#0e1013; border:1px solid var(--line); border-radius:10px; padding:12px; }
+.toggle { display:flex; align-items:center; justify-content:space-between; padding:8px 0; }
+.toggle input { width:44px; height:26px; }
+.preview { width:100%; aspect-ratio:16/9; border-radius:10px; background:#000; display:block; object-fit:contain; }
+.msg { text-align:center; color:var(--dim); padding:40px 20px; }
+.err { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); background:#3b1219; border:1px solid #e5484d; padding:10px 12px; border-radius:10px; display:none; }
+.src { font-size:11px; color:var(--dim); margin-top:4px; }
+</style>
+</head>
+<body>
+<header><div class="dot" id="dot"></div><h1>Overlay Studio</h1></header>
+<div id="app"><div class="msg">Connecting…</div></div>
+<div class="err" id="err"></div>
+<script>
+const key = new URLSearchParams(location.search).get('key') || '';
+const q = (p) => `${p}${p.includes('?') ? '&' : '?'}key=${encodeURIComponent(key)}`;
+let state = null, built = false, captionFocus = false;
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k);
+  return e;
+}
+
+function showError(msg) {
+  const e = document.getElementById('err');
+  e.textContent = msg; e.style.display = msg ? 'block' : 'none';
+  if (msg) setTimeout(() => { if (e.textContent === msg) e.style.display = 'none'; }, 4000);
+}
+
+async function act(body) {
+  try {
+    const r = await fetch(q('/api/action'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!j.ok) showError(j.error || 'That didn\'t work.');
+  } catch { showError('Lost touch with Overlay Studio.'); }
+}
+
+async function patch(body) {
+  try { await fetch(q('/api/scoreboard'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); } catch {}
+}
+
+function team(side) {
+  const b = (label, delta) => el('button', { onclick: () => act({ type: 'score', team: side, delta }) }, label);
+  return el('div', { class: 'team', id: side },
+    el('div', { class: 'name' }),
+    el('div', { class: 'score' }),
+    el('div', { class: 'row r3' }, b('+1', 1), b('+2', 2), b('+3', 3)),
+    el('div', { class: 'row r2' }, b('−1', -1), el('button', { onclick: () => { const v = prompt('Score', state.scoreboard.display[side].score); if (v !== null && /^\d+$/.test(v.trim())) act({ type: 'set-score', team: side, value: +v.trim() }); } }, 'Set…')),
+    el('div', { class: 'fouls' }, 'Fouls',
+      el('button', { style: 'width:44px;margin-left:8px', onclick: () => act({ type: 'fouls', team: side, delta: -1 }) }, '−'),
+      el('b', { class: 'n' }),
+      el('button', { style: 'width:44px', onclick: () => act({ type: 'fouls', team: side, delta: 1 }) }, '+'),
+      el('span', { class: 'bonus' })),
+    el('div', { class: 'src' }));
+}
+
+function build() {
+  const app = document.getElementById('app');
+  app.replaceChildren(
+    el('button', { class: 'air', id: 'air', onclick: () => act({ type: 'on-air', on: !state.scoreboard.display.visible }) }),
+    el('div', { class: 'panel teams' }, team('home'), team('away')),
+    el('div', { class: 'panel' },
+      el('div', { class: 'clock' }, el('div', { class: 'big', id: 'clock' }), el('div', { class: 'period', id: 'period' })),
+      el('div', { class: 'row r2' },
+        el('button', { class: 'primary', id: 'startstop', onclick: () => act({ type: 'clock', op: 'toggle' }) }),
+        el('button', { onclick: () => { const v = prompt('Clock (m:ss)', state.scoreboard.display.clock); if (v) act({ type: 'clock', op: 'set', value: v.trim() }); } }, 'Set clock…')),
+      el('div', { class: 'row r4' },
+        el('button', { onclick: () => act({ type: 'clock', op: 'adjust', seconds: -1 }) }, '−1s'),
+        el('button', { onclick: () => act({ type: 'clock', op: 'adjust', seconds: 1 }) }, '+1s'),
+        el('button', { onclick: () => act({ type: 'period', delta: -1 }) }, 'Per −'),
+        el('button', { onclick: () => act({ type: 'period', delta: 1 }) }, 'Per +')),
+      el('div', { class: 'label', style: 'margin-top:12px' }, 'Shot clock'),
+      el('div', { class: 'row r4' },
+        el('button', { onclick: () => act({ type: 'shot-clock', value: '30' }) }, '30'),
+        el('button', { onclick: () => act({ type: 'shot-clock', value: '24' }) }, '24'),
+        el('button', { onclick: () => act({ type: 'shot-clock', value: '14' }) }, '14'),
+        el('button', { onclick: () => act({ type: 'shot-clock', value: '' }) }, 'Off'))),
+    el('div', { class: 'panel' },
+      el('div', { class: 'label' }, 'Caption'),
+      el('input', { type: 'text', id: 'caption', placeholder: 'Below the scorebug', onfocus: () => { captionFocus = true; }, onblur: (e) => { captionFocus = false; patch({ caption: e.target.value }); } }),
+      el('label', { class: 'toggle' }, 'Show caption', el('input', { type: 'checkbox', id: 'showCaption', onchange: (e) => patch({ show: { caption: e.target.checked } }) })),
+      el('label', { class: 'toggle' }, 'Show fouls', el('input', { type: 'checkbox', id: 'showFouls', onchange: (e) => patch({ show: { fouls: e.target.checked } }) }))),
+    el('div', { class: 'panel', id: 'previewPanel' }, el('div', { class: 'label' }, 'Preview'), el('img', { class: 'preview', id: 'preview', alt: '' })));
+  built = true;
+}
+
+function render() {
+  if (!state) return;
+  if (!built) build();
+  const sb = state.scoreboard, d = sb.display;
+  const air = document.getElementById('air');
+  air.textContent = d.visible ? 'ON AIR — take it off' : 'Off air — put it on';
+  air.classList.toggle('on', d.visible);
+  for (const side of ['home', 'away']) {
+    const t = d[side], root = document.getElementById(side);
+    root.querySelector('.name').textContent = t.name || side;
+    root.querySelector('.name').style.borderColor = t.color;
+    root.querySelector('.score').textContent = t.score;
+    root.querySelector('.n').textContent = t.fouls;
+    root.querySelector('.bonus').textContent = t.bonus ? 'BONUS' : '';
+    const f = (sb.fields || []).find((x) => x.field === `${side}Score`);
+    root.querySelector('.src').textContent = f && f.source === 'reader' ? 'from the scoreboard' : '';
+  }
+  document.getElementById('clock').textContent = d.clock;
+  document.getElementById('period').textContent = d.period;
+  document.getElementById('startstop').textContent = sb.clockRunning ? 'Stop clock' : 'Start clock';
+  const cap = document.getElementById('caption');
+  if (!captionFocus) cap.value = sb.config.caption || '';
+  document.getElementById('showCaption').checked = !!sb.config.show.caption;
+  document.getElementById('showFouls').checked = !!sb.config.show.fouls;
+  const img = document.getElementById('preview');
+  const feed = (state.feeds || [])[0];
+  if (feed && img.dataset.feed !== feed.id) { img.dataset.feed = feed.id; img.src = q(`/preview/${feed.id}`); }
+  document.getElementById('previewPanel').style.display = feed ? '' : 'none';
+}
+
+function connect() {
+  const es = new EventSource(q('/api/events'));
+  es.onmessage = (e) => { state = JSON.parse(e.data); document.getElementById('dot').classList.add('live'); render(); };
+  es.onerror = async () => {
+    document.getElementById('dot').classList.remove('live');
+    es.close();
+    try {
+      const r = await fetch(q('/api/state'));
+      if (r.status === 401) { document.getElementById('app').replaceChildren(el('div', { class: 'msg' }, 'This link is out of date. Scan the code in Overlay Studio again.')); built = false; return; }
+    } catch {}
+    setTimeout(connect, 1500);
+  };
+}
+connect();
+</script>
+</body>
+</html>

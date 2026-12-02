@@ -1,109 +1,94 @@
 # Overlay Studio
 
-A Mac app that renders a web page, like a [Singular.live](https://www.singular.live) output URL or its own basketball scorebug, and sends it out as a video source:
+A Mac app for live sports graphics. It draws a basketball scorebug in the style of overlays.uno's "Bold" scorebug, renders web overlays (like a [Singular.live](https://www.singular.live) or overlays.uno output link), stacks them into a picture, and sends that out:
 
-- **NDI with alpha.** Transparent parts of the page stay transparent, so the overlay keys cleanly in vMix, TriCaster, OBS, Wirecast, and other NDI receivers.
-- **RTMP from a built-in server.** Players pull `rtmp://<your-mac>:1935/live/<stream-key>`.
-- **SRT from a built-in listener.** Receivers connect as callers to `srt://<your-mac>:<port>`, optionally with a passphrase.
+- **NDI with alpha**, for vMix, OBS, TriCaster and other NDI apps. See-through parts stay see-through.
+- **HDMI into a switcher**: full screen on a display connected to an ATEM or another switcher, over chroma green or any color, with an optional second display carrying the key.
+- **SRT** from a built-in listener, and **RTMP** from a built-in server, for encoders and other computers.
 
-RTMP and SRT video have no transparency, so see-through areas are filled with a background color you choose, like chroma green for a keyer. The color can go behind NDI too.
+It reads the score itself: point a camera or capture card at the gym's scoreboard (or use an NDI source, a recording, or ScoreSight's feed), draw a box around each number, and the scorebug follows the board. Buttons in the app, or on any phone on the network, keep score when there's no board to read.
 
-It does the same job as Singular Recast, which is Windows-only. Each output is a separate offscreen Chromium renderer with its own resolution, frame rate and GPU setting. You can run as many outputs as the Mac can handle.
-
-It also has a **Scoreboard**: a basketball scorebug in the style of overlays.uno's "Bold" scorebug, fed live from [ScoreSight](https://github.com/locaal-ai/scoresight) (or any XML or JSON feed), and run from the app window or a phone.
-
-Overlay Studio was called Overlay Relay up to version 1.1.0.
+Overlay Studio 2 is a native Mac app written in Rust. Up to version 1.2 it was an Electron app, called Overlay Relay up to 1.1.
 
 ## Install
 
 1. Download `Overlay-Studio-<version>-mac-arm64.zip` from [Releases](https://github.com/Artemis-AV/overlay-studio/releases) and unzip it.
 2. Move **Overlay Studio** into **Applications**.
-3. Open it. The app isn't notarized by Apple, so the first launch is blocked. Go to **System Settings → Privacy & Security** and choose **Open Anyway**. You only need to do this once.
-4. For NDI, install [NDI Tools](https://ndi.video/tools/), which includes the NDI runtime. Overlay Studio finds it automatically. RTMP works without it.
+3. Open it. The app isn't notarized by Apple, so the first launch is blocked: go to **System Settings → Privacy & Security** and choose **Open Anyway**. You only need to do this once.
+4. For NDI, install [NDI Tools](https://ndi.video/tools/), which includes the NDI runtime. Overlay Studio finds it automatically. Everything else works without it.
 
-Requires an Apple Silicon Mac running macOS 12 or later.
+Requires an Apple Silicon Mac running macOS 13 or later.
 
-## Use
+Already using Overlay Relay or Overlay Studio 1.x? It updates itself to version 2 like any other update (see [Updates](#updates)).
 
-- **Add output**: name it (that's the NDI source name), paste the page URL, and pick a resolution and frame rate.
-- **Send over NDI**, **Serve over RTMP** and **Serve over SRT** can be on together. RTMP and SRT share one encode, with the output's background color and bitrate. Bitrate defaults to about 0.1 bits per pixel, which is roughly 6 Mbps for 1080p30.
-- **Background** is the color behind see-through areas on RTMP and SRT: black, **Chroma green** (`#00FF00`, the green OBS's chroma key looks for by default), or any color. Turn on **Use it on NDI too** to put it behind NDI as well, for receivers and keyers that need a key color instead of transparency.
-- **RTMP**: each output has its own stream key on the shared server.
-- **SRT**: each output listens on its own UDP port (9000, 9001...). In vMix, add an SRT input in *Caller* mode with the Mac's address and that port; in OBS, add a Media Source with `srt://<mac>:9000?mode=caller`. Several receivers can connect at once. Set a latency (120 ms by default; a receiver asking for more gets more) and, if you like, a passphrase of 10 to 79 characters that receivers must match. With SRT alone, nothing is encoded until a receiver connects.
-- **Start / Stop** each output. Live thumbnails show what's being sent. When a receiver puts the NDI source on program or preview, the tile's label turns red or green, like tally on a multiviewer.
-- Closing the window keeps outputs running. Quitting the app stops them. **Start when Overlay Studio opens** plus **Open at login** gives you an unattended setup.
-- If a page fails to load, the output goes transparent rather than broadcasting an error page, and the app retries with a growing delay. If an output's process stops unexpectedly, the app restarts it.
+## Game day
 
-## Scoreboard
+The **Game** tab has everything for the game itself:
 
-The **Scoreboard** tab runs a basketball scorebug: team logos and colors, scores, period, game clock, and optionally the shot clock, a caption above the bar, and team fouls with a BONUS flag below it.
+- **Teams**: names, colors and logos (click the square to choose an image; right-click it to remove the logo). Names shrink to fit.
+- **Score and fouls**: +1, +2, +3 and −1, fouls up and down (with a BONUS flag from the 5th team foul), and **Set score…** for corrections.
+- **Clock**: start and stop, ±1 second, set and reset, and the period. The **shot clock** has 30, 24, 14 and off.
+- **On the scorebug**: a caption line, whether fouls and the shot clock show, and where the scorebug sits (bottom, top or middle) and its size.
+- **Put the scorebug on air** wipes it in; click again to take it off. The output preview shows exactly what's being sent.
+- **Score from a phone**: scan the code with a phone or tablet on the same Wi-Fi for the same buttons there. Only people with the link can change the score; **Settings → Phone control → New link** cuts off old ones.
+- **New game** resets scores, fouls, the period and the clock. **Swap sides** swaps the teams (and the reader's boxes) at halftime.
 
-**With ScoreSight**
+Closing the window keeps everything running; **⌘Q** quits and stops the outputs.
 
-1. In ScoreSight, name your boxes `Home Score`, `Away Score`, `Time` and `Period` (and `Shot Clock`, `Home Fouls`, `Away Fouls` if you read them), and turn on its HTTP server.
-2. Overlay Studio reads `http://127.0.0.1:18099/xml` five times a second. **Data feed** shows the connection, every box it finds, and which box feeds which field. Pick a different box for any field there.
-3. Readings that don't look right (a clock like `5:#`, a score of `abc`, anything ScoreSight marks as failed) are skipped, so the last good value stays on air. By default a score or foul count must read the same twice in a row before it changes, which filters OCR flicker; set that to 1 reading for no delay.
+## Outputs
 
-ScoreSight's JSON feed (`/json`) works too, and so does any other XML or JSON feed, from a URL or from a file another app keeps rewriting: fields are listed by name or by path, so map whichever ones carry the values.
+Each output on the **Outputs** tab is a picture at one size and frame rate:
 
-**By hand**
+- **Graphics**: the scorebug and any web overlays, stacked (lower in the list is in front). Paste an overlay's output link as a web overlay. Each graphic has a switch to show or hide it on that output, which takes effect right away.
+- **Send to**, any together:
+  - **NDI**: shows up on the network under the output's name, with transparency.
+  - **SRT**: receivers open `srt://<this Mac>:<port>` as callers (in vMix, an SRT input in Caller mode; in OBS, a Media Source with `srt://<mac>:9000?mode=caller`). Set the latency (120 ms by default) and, if you like, a passphrase of 10 to 79 characters. Several receivers can connect at once.
+  - **RTMP**: players open `rtmp://<this Mac>:1935/live/<stream key>`.
+  - **Display**: full screen on a display, such as an HDMI output into an ATEM. Pick a second display under **Key on** for a switcher's fill + key inputs.
+- **Background**: fills the see-through parts on SRT, RTMP and the display (and on NDI too, if you turn that on). Pick **chroma green** to key it out on an ATEM.
+- **Quality**: SRT and RTMP are encoded by the Mac's hardware H.264 encoder at about 0.1 bits per pixel (roughly 6 Mbps at 1080p30) unless you set a bitrate. Nothing is encoded while no one is watching.
 
-Switch any field to **Manual** in the Data feed table, and its controls appear: +1/+2/+3 for scores, fouls up and down, period, and a game clock with start/stop (or the space bar), set, ±1 s and reset. A field the feed doesn't have falls back to its hand-kept value automatically, so you can keep fouls by hand while ScoreSight reads the scores.
+The status lights show how many receivers are watching each output, and explain anything that's wrong (a port in use, no NDI runtime, a page that won't load). Next to them is the frame rate going out, which turns amber if the Mac can't keep up.
 
-**On air**
+While any output or the reader is running, the Mac doesn't sleep and its displays stay on, so a display output into a switcher never goes dark.
 
-- **On air** wipes the scorebug in and out. **Caption**, **Fouls & bonus** and **Shot clock** slide their parts in and out.
-- Upload team logos (PNG, JPEG, GIF, WebP or SVG) and pick team colors; names shrink to fit.
-- **Position and rules**: top, center or bottom, size, nudge, which team foul brings the bonus (5th per quarter by NFHS rules), and the quarter length.
+## Scoreboard reader
 
-**Getting it out**
+The **Scoreboard reader** tab reads the score off the gym's scoreboard:
 
-- **Add scorebug output…** opens a new output for `http://127.0.0.1:18120/scorebug`. Send it over NDI for transparency, or SRT/RTMP over a background color.
-- The same URL works as a browser source in OBS or vMix, from this Mac or (with network access on) another computer.
-- **Control from a phone or tablet**: the control panel's phone link opens the same panel on any device on the network. Anyone with the link can change the scoreboard; the graphic itself can be viewed without it.
-- Settings → **Scoreboard** sets the port (18120 by default) and whether other devices may connect.
+1. Pick where the video comes from: a **camera or capture card**, an **NDI** source, or a **video file** (handy for setting up before the game). Then turn the reader on.
+2. Click a number in the list (home score, away score, game clock, period, shot clock, fouls), then drag a box around it on the video. Move or resize boxes any time.
+3. Seven-segment boards (LED or bulb, red, amber or white) are read segment by segment. For printed numbers, LED matrices or video boards, set a box's digits to **Printed or matrix**, which uses Apple's text recognition. Slanted digits are straightened automatically; **Detect** measures the lean again.
 
-### Command line
+Each number shows what the reader sees and what goes on air. A changed score, foul count or period must read the same twice before it goes on air, which filters out misreads. On the **Game** tab, **Where the numbers come from** switches any number between **Auto** (the scoreboard when it has a reading, your buttons otherwise) and **Buttons** only.
 
-The renderer can run without the window, using the same flags as Recast's `cef-ndi`:
+**ScoreSight or another data feed**: pick **ScoreSight or data feed** as the source to read `http://127.0.0.1:18099/xml` (ScoreSight's HTTP feed) or any XML or JSON feed, and map its field names to the scorebug's numbers. Readings ScoreSight marks as failed are skipped.
 
-```sh
-"/Applications/Overlay Studio.app/Contents/MacOS/Overlay Studio" --engine \
-  --name "Scorebug" --url "https://app.singular.live/output/.../Output" \
-  --width 1920 --height 1080 --fps 29.97 [--group Public] [--disable-gpu] \
-  [--rtmp-port 1935 --rtmp-key scorebug] [--srt-port 9000 --srt-latency 120] \
-  [--bg "#000000"] [--solid-bg "#00ff00"] [--no-ndi]
-```
+## Web overlays
 
-`--bg` is the color behind see-through areas on RTMP and SRT. `--solid-bg` paints a color behind the page itself, so every feed, NDI included, is opaque.
-
-For an SRT passphrase, set `OR_SRT_PASSPHRASE` in the environment (or pass `--srt-passphrase`, which other users on the Mac can see in `ps`).
-
-Run with `--engine --help` for every option.
+Web overlays are rendered by the Mac's own web engine, in a hidden window behind the desktop, and captured with transparency at the output's frame rate. Animations driven by script (like Singular's) are captured as they play; CSS animations and transitions are stepped from script, so they show too. A page that isn't changing costs almost nothing. Page audio isn't sent.
 
 ## Updates
 
-The app checks this repository's GitHub Releases when it launches and every six hours after that. You can also check from **Settings → Updates**. To install an update, it downloads the release zip, verifies the `.sha256` checksum, bundle ID, version and code signature, swaps the app bundle, and relaunches. Outputs that were live start again automatically.
+The app checks this repository's releases when it opens and every six hours, and offers the update at the top of the window; you can also check from **Settings → Updates**. Installing downloads the release, checks its checksum, bundle ID, version and code signature, swaps the app in place and reopens it.
 
-If macOS blocks the swap, the app explains what happened and shows you the downloaded copy so you can install it by hand. To let future updates through, turn on Overlay Studio under **System Settings → Privacy & Security → App Management**.
+**From Overlay Relay or Overlay Studio 1.x**: version 2 arrives as a normal update. On its first launch it renames itself to Overlay Studio in Applications (if it was still called Overlay Relay) and brings over your outputs, scoreboard, teams, logos and phone link. Outputs that showed the old scorebug page now use the built-in scorebug. If ScoreSight was feeding the old scoreboard, the reader keeps reading its feed. The bundle ID stays `com.artemis-av.overlay-relay`, so macOS permissions carry over.
 
-For a private repository, add a read-only token under **Settings → Updates**.
-
-**From Overlay Relay**: Overlay Relay updates to Overlay Studio like any other update. On its first launch, the new version renames itself to Overlay Studio in Applications and moves its settings to `~/Library/Application Support/Overlay Studio`, so your outputs, scoreboard and logos come with it. If macOS doesn't allow the rename, it keeps working under the old file name, and you can rename it in Finder. The bundle ID stays `com.artemis-av.overlay-relay`, so macOS permissions and updates carry over.
+If macOS blocks the swap, turn on Overlay Studio under **System Settings → Privacy & Security → App Management** and update again.
 
 ## Changes and releases
 
-Changes arrive as pull requests. Every pull request and every merge into `main` is built and tested on a Mac: RTMP and SRT pixel checks (SRT with and without a passphrase, received by the SRT project's own tools), an NDI straight-alpha check with a real receiver, the scoreboard from a fake ScoreSight feed to pixels on an output, and UI screenshots. Merging never publishes anything.
+Changes arrive as pull requests. Every pull request and every merge into `main` is built and tested on a Mac: the engine and streaming tests, then the built app end to end (a real NDI receiver checks straight alpha, ffmpeg and SRT's own tools pull SRT and RTMP, a screenshot checks the display output, the reader reads a recorded scoreboard, and Overlay Relay 1.2.0's updater checks are run against the new build before it renames itself and imports the old settings). Merging never publishes anything.
 
 ### Publishing a release
 
-1. Merge the pull requests that should go out. A pull request that changes the app raises `version` in `package.json`.
-2. Double-click **Publish Release.command** (in `~/Developer/Overlay Studio`, or at the top of this repository). It shows the version on `main` and the latest release, and asks you to type `y`.
-3. GitHub builds that version on a Mac, runs every test, and publishes the release only if they all pass. The window follows along (about 6 minutes) and ends with the release link. You can close it early; the release still goes out.
+1. Merge the pull requests that should go out.
+2. Double-click **Publish Release.command** (in `~/Developer/Overlay Studio`, or at the top of this repository). It shows what's on `main` and the latest release, and asks which version this is: the next fix, the next feature release, or a big change (press Return for the first choice). Then type `y`.
+3. GitHub builds that version on a Mac, runs every test, and publishes the release only if they all pass. The window follows along (about 15 minutes) and ends with the release link. You can close it early; the release still goes out.
 
-Installed copies offer the update within six hours, or right away from **Settings → Updates → Check now**. A version is published once: to publish again, merge a pull request that raises the version.
+Installed copies offer the update within six hours, or right away from **Settings → Updates → Check now**.
 
-The command needs Overlay Studio in your Applications folder, because it runs on the app's built-in Node. The first time, it asks for a GitHub token and keeps it in your Keychain as "Overlay Studio releases" (a token saved as "Overlay Relay releases" moves over and keeps working). To make one, go to github.com/settings/personal-access-tokens/new:
+The command uses only what comes with macOS. The first time, it asks for a GitHub token and keeps it in your Keychain as "Overlay Studio releases". To make one, go to github.com/settings/personal-access-tokens/new:
 
 - **Name**: Overlay Studio releases
 - **Repository access**: Only select repositories, then **overlay-studio**
@@ -113,28 +98,26 @@ If GitHub stops accepting the token (for example, once it expires), the command 
 
 ## Build from source
 
+Needs [Rust](https://rustup.rs) and, for the app, Node (for the Tauri command line) on an Apple Silicon Mac.
+
 ```sh
-npm ci
-npm start            # run the app
-npm test             # RTMP, SRT, scoreboard and Publish Release tests (needs ffmpeg on PATH, and an
-                     #   SRT receiver: ffmpeg built with libsrt, or `brew install srt`)
-SMOKE_DEV=1 node scripts/smoke-test.js   # end-to-end checks without packaging
-npm run dist:mac     # dist/Overlay-Studio-<version>-mac-arm64.zip
+cargo test --release                              # engine, streaming, reader and scorebug tests
+cd app && npx @tauri-apps/cli@2 build --bundles app   # target/release/bundle/macos/Overlay Studio.app
+python3 scripts/smoke_test.py "target/release/bundle/macos/Overlay Studio.app"   # end to end
 ```
 
-`dist:mac` also works on Linux. There it signs with [`rcodesign`](https://github.com/indygreg/apple-platform-rs) instead of `codesign`.
+The streaming tests need `ffmpeg` and `srt-live-transmit` (`brew install ffmpeg srt`); they skip what isn't installed. Everything but the app itself also builds and tests on Linux.
 
 ## How it works
 
-- **Rendering**: Electron's offscreen rendering, with a transparent window (or one filled with the solid background color) and a device scale factor of 1, so pixels match the output size exactly. Each output runs in its own process (`--engine`). Every load and reload gets a fresh offscreen window, because navigating one in place can lose its transparency.
-- **NDI**: the NDI runtime is called directly through [koffi](https://koffi.dev), with nothing compiled. Frames move between threads through lock-free triple-buffered shared memory. Chromium's premultiplied alpha is converted to the straight alpha NDI expects. The NDI clock paces sending at the exact frame rate, and nothing is encoded while no receiver is connected.
-- **RTMP and SRT**: a bundled static FFmpeg composites the page over the background color and encodes H.264 with VideoToolbox (falling back to x264) plus silent AAC, once; with both on, its tee muxer writes FLV for RTMP and MPEG-TS for SRT. A small play-only RTMP server feeds any number of players, with a GOP cache for instant start. It supports the handshake digest that ffmpeg, OBS and librtmp verify.
-- **SRT**: the bundled FFmpeg has no SRT support, so the listener is written in JavaScript and runs in the encoder thread: the HSv5 caller-listener handshake with SYN cookies, timestamp-based delivery with negotiated latency, retransmission on loss reports, ACKACKs for the receiver's round-trip measurement, keepalives, and AES-CTR encryption with the passphrase-derived key (PBKDF2 and RFC 3394 key unwrap, as libsrt does it). It's tested against libsrt receivers, including with 5% packet loss.
-- **Scoreboard**: a small web server in the control app serves the scorebug page, the control panel and live updates (server-sent events). Outputs render the scorebug like any other page. Changes need the control key from the control panel's URL.
+- **Engine** (`crates/studio-engine`): each output runs on its own thread at its frame rate. A frame is drawn only when something changed; outputs keep getting the last one.
+- **Scorebug** (`crates/studio-render`): drawn natively with tiny-skia and Roboto, with the overlays.uno-style wipe, slides and score flashes. Web overlay frames are stacked in, and each output gets the format it needs: straight alpha for NDI, the background color for encoders and displays, black-and-white for a key.
+- **SRT and RTMP** (`crates/studio-stream`): an MPEG-TS muxer and an SRT listener (the HSv5 handshake with SYN cookies, timestamp-based delivery, retransmission, keepalives and passphrase encryption, as libsrt does them; tested against libsrt receivers, including with 5% packet loss), and a play-only RTMP server with a GOP cache and the handshake digest ffmpeg and OBS check. Both carry H.264 from VideoToolbox and a silent AAC track.
+- **Reader** (`crates/studio-reader`): finds the digits in each box, splits them into cells (and colons and decimal points), and reads each cell from which of its seven segments are lit, judging lit against the board's brightest numbers so unlit segments that still glow faintly don't count.
+- **Mac** (`crates/studio-mac`): VideoToolbox, NDI through whichever runtime is installed (nothing NDI is bundled), display outputs, web overlays through WebKit, cameras and video files through AVFoundation, and Vision for printed digits.
+- **App** (`app/`): a Tauri window around the engine; phones use the same engine through its small web server.
 
 ## Notes
 
-- Page audio isn't sent; the page is muted.
 - NDI® is a registered trademark of Vizrt NDI AB. The NDI runtime isn't bundled.
-- RTMP and SRT encoding uses FFmpeg, licensed under the GPL; see `THIRD_PARTY_NOTICES.txt` inside the app.
-- The scorebug is drawn in HTML and CSS with the Roboto typeface (SIL Open Font License).
+- The scorebug uses the Roboto typeface (SIL Open Font License).

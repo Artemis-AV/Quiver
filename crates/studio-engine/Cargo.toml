@@ -1,0 +1,23 @@
+[package]
+name = "studio-engine"
+version = "0.1.0"
+description = "Overlay Studio's engine: feeds, outputs, the reader, phone control and updates"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+studio-core = { path = "../studio-core" }
+studio-render = { path = "../studio-render" }
+studio-stream = { path = "../studio-stream" }
+studio-reader = { path = "../studio-reader" }
+studio-mac = { path = "../studio-mac" }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "macros"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier", "json"] }
+sha2 = "0.10"
+semver = "1"

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overlay Studio</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar" data-tauri-drag-region>
+  <nav class="tabs" data-tauri-drag-region>
+    <button class="tab active" data-tab="game">Game</button>
+    <button class="tab" data-tab="outputs">Outputs</button>
+    <button class="tab" data-tab="reader">Scoreboard reader</button>
+    <button class="tab" data-tab="settings">Settings</button>
+  </nav>
+  <div class="topstatus" id="topstatus" data-tauri-drag-region></div>
+</header>
+<div id="banner" class="banner" hidden></div>
+<main>
+  <section id="tab-game" class="page active"></section>
+  <section id="tab-outputs" class="page"></section>
+  <section id="tab-reader" class="page"></section>
+  <section id="tab-settings" class="page"></section>
+</main>
+<div id="toasts" class="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>
