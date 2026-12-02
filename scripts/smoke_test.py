@@ -340,12 +340,12 @@ def outputs_test():
     st = app.state()["feeds"][0]["status"]
     check("Status: outputs report in", st.get("srt", {}).get("ok") and st.get("rtmp", {}).get("ok"), json.dumps(st)[:400])
 
-    # Off air: the bar goes. (RTMP players start from the last keyframe, up to
-    # two seconds back, so wait that out.)
+    # Off air: the bar goes. RTMP players start from the last keyframe, up to
+    # 60 frames back (several seconds on a slow runner), so look past those.
     app.act({"type": "on-air", "on": False})
     time.sleep(3.5)
     try:
-        f = grab(f"rtmp://127.0.0.1:{rtmp_port}/live/smoke", 1280, 720)
+        f = grab(f"rtmp://127.0.0.1:{rtmp_port}/live/smoke", 1280, 720, after=75)
         check("Off air: the scorebug is gone", near(px(f, 1280, 600, 645), [0, 255, 0], 30), px(f, 1280, 600, 645))
     except Exception as e:  # noqa: BLE001
         check("Off air: pull a frame", False, str(e)[:300])
