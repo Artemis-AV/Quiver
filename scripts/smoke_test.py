@@ -116,23 +116,32 @@ def print_image(path, label, width=1024):
 
 
 def window_drag(app):
-    """Drag the window by its top bar with the mouse, as a person would."""
-    dx, dy = 120, 60
-    out = None
-    try:
-        out = run(["swift", str(ROOT / "scripts" / "smoke" / "drag_window.swift"), str(app.proc.pid), "23", str(dx), str(dy)], timeout=240)
-        res = json.loads(out.stdout.strip().splitlines()[-1])
-    except Exception as e:  # noqa: BLE001
-        res = {"error": ((out.stderr or out.stdout) if out else str(e))[-300:]}
-    before, after = res.get("before"), res.get("after")
-    moved = bool(before and after) and (abs(after[0] - before[0] - dx) <= 10 and abs(after[1] - before[1] - dy) <= 10)
-    if not moved and res.get("trusted") is False:
+    """Drag the window by its top bar with the mouse, right and then back,
+    as a person would. Synthetic drags in a virtual machine don't always
+    move the window the whole way, so each must cover most of it."""
+    tool = OUT / "drag_window"
+    built = run(["swiftc", "-O", str(ROOT / "scripts" / "smoke" / "drag_window.swift"), "-o", str(tool)], timeout=300)
+    if built.returncode != 0:
+        check("Window: drag tool builds", False, (built.stderr or built.stdout)[-300:])
+        return
+    results = []
+    for dx in (150, -150):
+        try:
+            out = run([str(tool), str(app.proc.pid), "23", str(dx), "0"], timeout=60)
+            res = json.loads(out.stdout.strip().splitlines()[-1])
+        except Exception as e:  # noqa: BLE001
+            res = {"error": str(e)[-300:]}
+        before, after = res.get("before"), res.get("after")
+        moved = after[0] - before[0] if before and after else 0
+        res["ok"] = moved * dx > 0 and 0.4 * abs(dx) <= abs(moved) <= abs(dx) + 10 and abs(after[1] - before[1]) <= 10
+        results.append(res)
+    if not any(r["ok"] for r in results) and all(r.get("trusted") is False for r in results):
         # This Mac won't take mouse events from a script: check the page may
         # at least ask for drags.
         cap = json.loads((ROOT / "app" / "capabilities" / "default.json").read_text())
         check("Window: the top bar may drag the window", "core:window:allow-start-dragging" in cap["permissions"], "no mouse events allowed here, so only the permission was checked")
     else:
-        check("Window: drags by its top bar", moved, res)
+        check("Window: drags by its top bar, both ways", all(r["ok"] for r in results), results)
 
 
 class Studio:

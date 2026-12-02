@@ -3,14 +3,15 @@
 // test: posting mouse events needs Accessibility permission, which the
 // output reports as "trusted".
 //
-// usage: swift drag_window.swift <pid> <y in the window> <dx> <dy>
+// usage: drag_window <pid> <y in the window> <dx> <dy>
+// (build it with swiftc, or run it with swift drag_window.swift ...)
 
 import AppKit
 import ApplicationServices
 
 let args = CommandLine.arguments
 guard args.count == 5, let pid = Int32(args[1]), let y = Double(args[2]), let dx = Double(args[3]), let dy = Double(args[4]) else {
-    print("usage: drag_window.swift <pid> <y in the window> <dx> <dy>")
+    print("usage: drag_window <pid> <y in the window> <dx> <dy>")
     exit(2)
 }
 
@@ -46,16 +47,16 @@ if let before = frame() {
     usleep(300_000)
     post(.leftMouseDown, start)
     // The page asks the app to start the drag; give that a moment.
-    usleep(300_000)
+    usleep(600_000)
     let steps = 30
     for i in 1...steps {
         let t = Double(i) / Double(steps)
         post(.leftMouseDragged, CGPoint(x: start.x + dx * t, y: start.y + dy * t))
         usleep(16_000)
     }
-    usleep(200_000)
+    usleep(300_000)
     post(.leftMouseUp, CGPoint(x: start.x + dx, y: start.y + dy))
-    usleep(700_000)
+    usleep(800_000)
     if let after = frame() {
         out["after"] = box(after)
     }
