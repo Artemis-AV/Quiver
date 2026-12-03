@@ -362,6 +362,12 @@ def outputs_test():
         # At 1280x720: stage (900, 790) is the white name panel, (157, 830) the stripe in the home color.
         check("Graphics: a lower third goes on air", near(px(f, 1280, 600, 527), [249, 249, 249], 30), px(f, 1280, 600, 527))
         check("Graphics: its stripe is the home team's color", near(px(f, 1280, 104, 553), [0x90, 0x38, 0xa6], 45), px(f, 1280, 104, 553))
+        # The Show tab with the scorebug and the lower third on air.
+        run(["osascript", "-e", f'tell application id "{BUNDLE_ID}" to activate'])
+        time.sleep(2)
+        shot = screenshot("show")
+        check("Window: Show tab screenshot saved", shot.exists() and shot.stat().st_size > 10000)
+        print_image(shot, "show")
         app.show({"type": "clear", "layer": "lower-third"})
         time.sleep(1.5)
         f = grab(srt, 1280, 720)

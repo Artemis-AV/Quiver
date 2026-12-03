@@ -190,13 +190,13 @@ function renderStrip() {
   }));
 }
 
-// Space takes the next graphic (when not typing).
+// Space takes the next graphic, whatever button has focus (but not while typing).
 document.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || tab !== 'show' || editor || e.repeat) return;
+  if (e.code !== 'Space' || tab !== 'show' || editor) return;
   const t = e.target;
-  if (t && (t.closest('input, textarea, select, [contenteditable]') || t.tagName === 'BUTTON')) return;
+  if (t && t.closest && t.closest('input, textarea, select, [contenteditable]')) return;
   e.preventDefault();
-  if (showState().cue) showAct({ type: 'take' });
+  if (!e.repeat && showState().cue) showAct({ type: 'take' });
 });
 
 // ---- the graphic editor -------------------------------------------------------------------
@@ -220,12 +220,18 @@ function openEditor(item, list) {
   document.body.append(overlay);
   const previewBox = h('div', { class: 'monitor' });
   const preview = new OGFX.Stage(previewBox, { media: mediaUrl, context: gfxContext });
-  editor = { g, list, isNew, overlay, box, preview, previewBox, picking: isNew };
+  editor = { g, list, isNew, overlay, box, preview, previewBox, picking: isNew, thumbs: [] };
   renderEditor();
+}
+
+function dropThumbs() {
+  for (const t of editor.thumbs) t.destroy();
+  editor.thumbs = [];
 }
 
 function closeEditor() {
   if (!editor) return;
+  dropThumbs();
   editor.preview.destroy();
   editor.overlay.remove();
   editor = null;
@@ -242,6 +248,7 @@ function renderEditorPreview() {
 function renderEditor() {
   const ed = editor;
   const { g } = ed;
+  dropThumbs();
   if (ed.picking) return renderPicker();
   const t = TPL[g.template];
   const save = async (andTake) => {
@@ -320,10 +327,7 @@ function renderPicker() {
     h('div', { class: 'modal-head' }, h('h2', { style: { margin: 0 } }, 'Pick a template'), h('span', { class: 'grow' }), h('button', { class: 'btn', onclick: closeEditor }, 'Cancel')),
     h('div', { class: 'picker' }, groups));
   // Each card shows its template as it looks once on, with its sample text.
-  for (const [thumb, t] of cards) {
-    const stage = OGFX.still(thumb, t, { fields: defaultsFor(t) }, gfxContext, { media: mediaUrl });
-    stage.el.dataset.thumb = '1';
-  }
+  for (const [thumb, t] of cards) ed.thumbs.push(OGFX.still(thumb, t, { fields: defaultsFor(t) }, gfxContext, { media: mediaUrl }));
 }
 
 /** A form control for one of a template's fields. */
