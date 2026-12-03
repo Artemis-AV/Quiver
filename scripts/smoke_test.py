@@ -359,7 +359,7 @@ def outputs_test():
         time.sleep(1.5)
         f = grab(srt, 1280, 720)
         save_rgb(f, 1280, 720, "lower-third")
-        # At 1280x720: stage (900, 790) is the white name panel, (157, 830) the stripe in the home color.
+        # At 1280x720: stage (900, 790) is the white name panel, (157, 830) the stripe in the home color (the lower third spans y 738 to 860).
         check("Graphics: a lower third goes on air", near(px(f, 1280, 600, 527), [249, 249, 249], 30), px(f, 1280, 600, 527))
         check("Graphics: its stripe is the home team's color", near(px(f, 1280, 104, 553), [0x90, 0x38, 0xa6], 45), px(f, 1280, 104, 553))
         # The Show tab with the scorebug and the lower third on air.
