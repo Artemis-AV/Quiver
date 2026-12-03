@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overlay Studio</title>
+<link rel="stylesheet" href="gfx/ogfx.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header class="topbar" data-tauri-drag-region="deep">
   <nav class="tabs">
-    <button class="tab active" data-tab="game">Game</button>
+    <button class="tab active" data-tab="show">Show</button>
+    <button class="tab" data-tab="game">Game</button>
     <button class="tab" data-tab="outputs">Outputs</button>
     <button class="tab" data-tab="reader">Scoreboard reader</button>
     <button class="tab" data-tab="settings">Settings</button>
@@ -18,12 +20,15 @@
 </header>
 <div id="banner" class="banner" hidden></div>
 <main>
-  <section id="tab-game" class="page active"></section>
+  <section id="tab-show" class="page active"></section>
+  <section id="tab-game" class="page"></section>
   <section id="tab-outputs" class="page"></section>
   <section id="tab-reader" class="page"></section>
   <section id="tab-settings" class="page"></section>
 </main>
 <div id="toasts" class="toasts"></div>
+<script src="gfx/ogfx.js"></script>
 <script src="app.js"></script>
+<script src="show.js"></script>
 </body>
 </html>

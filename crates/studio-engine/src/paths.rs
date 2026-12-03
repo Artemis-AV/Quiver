@@ -1,4 +1,4 @@
-//! Where Overlay Studio keeps its settings, logos and logs.
+//! Where Overlay Studio keeps its settings, logos, pictures, templates and logs.
 
 use std::path::{Path, PathBuf};
 
@@ -29,6 +29,16 @@ impl Paths {
 
     pub fn logos(&self) -> PathBuf {
         self.data.join("logos")
+    }
+
+    /// Pictures graphics use (sponsor logos, player photos).
+    pub fn media(&self) -> PathBuf {
+        self.data.join("media")
+    }
+
+    /// Templates made or changed in the app.
+    pub fn templates(&self) -> PathBuf {
+        self.data.join("templates")
     }
 
     pub fn log_file(&self) -> PathBuf {

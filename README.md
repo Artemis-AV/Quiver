@@ -1,6 +1,6 @@
 # Overlay Studio
 
-A Mac app for live sports graphics. It draws a basketball scorebug in the style of overlays.uno's "Bold" scorebug, renders web overlays (like a [Singular.live](https://www.singular.live) or overlays.uno output link), stacks them into a picture, and sends that out:
+A Mac app for live sports graphics, in the spirit of Ross XPression and NewBlue Captivate: graphics made from templates (a basketball scorebug in the style of overlays.uno's "Bold" scorebug, lower thirds, score cards, a ticker, sponsor and corner bugs), run from a rundown and buttons with preview and program monitors. It also renders web overlays (like a [Singular.live](https://www.singular.live) or overlays.uno output link), stacks everything into a picture, and sends that out:
 
 - **NDI with alpha**, for vMix, OBS, TriCaster and other NDI apps. See-through parts stay see-through.
 - **HDMI into a switcher**: full screen on a display connected to an ATEM or another switcher, over chroma green or any color, with an optional second display carrying the key.
@@ -21,6 +21,26 @@ Requires an Apple Silicon Mac running macOS 13 or later.
 
 Already using Overlay Relay or Overlay Studio 1.x? It updates itself to version 2 like any other update (see [Updates](#updates)).
 
+## The show
+
+The **Show** tab runs the graphics:
+
+- **Preview and Program**: Preview shows the graphic Take puts on air next; Program shows what the outputs are showing.
+- **Take** (or the Space bar) puts the next rundown graphic on air and moves down the list. **Clear all** takes everything off. The row of layers shows what's on air on each one; click a layer's × to clear it.
+- **Rundown**: the graphics you'll take during the game, in order. Click one to make it next, double-click to take it now, and use its buttons to take, clear, move or edit it.
+- **Buttons**: graphics you turn on and off with a click, like the scorebug, a sponsor bug or a LIVE bug.
+- **+ Add** picks a template, then fills in its fields (names, titles, ticker items, sponsor logos) with a live preview. A graphic can clear itself after some seconds, and can be moved or resized.
+
+Graphics sit on six layers, bottom to top: scorebug, corner bug, second bug, ticker, lower third and full screen. Each layer shows one graphic at a time, so taking a lower third replaces the one that was on. Graphics on air stay on air when the app restarts.
+
+Templates fill in from the game: team names, colors and logos, the score and the clock (a lower third's stripe follows the home team's color unless you pick one). The first templates are:
+
+- **Basketball scorebug**: the scorebug from the Game tab.
+- **Name and title** and **Player** lower thirds.
+- **Score card** (halftime, end of a period, final) and **Matchup** (before the game).
+- **Ticker**: a crawl along the bottom with a label.
+- **Sponsor bug** (logos in a corner, one after another) and **Text bug** (LIVE, REPLAY).
+
 ## Game day
 
 The **Game** tab has everything for the game itself:
@@ -29,8 +49,9 @@ The **Game** tab has everything for the game itself:
 - **Score and fouls**: +1, +2, +3 and −1, fouls up and down (with a BONUS flag from the 5th team foul), and **Set score…** for corrections.
 - **Clock**: start and stop, ±1 second, set and reset, and the period. The **shot clock** has 30, 24, 14 and off.
 - **On the scorebug**: a caption line, whether fouls and the shot clock show, and where the scorebug sits (bottom, top or middle) and its size.
-- **Put the scorebug on air** wipes it in; click again to take it off. The output preview shows exactly what's being sent.
+- **Put the scorebug on air** wipes it in; click again to take it off (the same as the scorebug's button on the Show tab). The output preview shows exactly what's being sent.
 - **Score from a phone**: scan the code with a phone or tablet on the same Wi-Fi for the same buttons there. Only people with the link can change the score; **Settings → Phone control → New link** cuts off old ones.
+- **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck.
 - **New game** resets scores, fouls, the period and the clock. **Swap sides** swaps the teams (and the reader's boxes) at halftime.
 
 Closing the window keeps everything running; **⌘Q** quits and stops the outputs.
@@ -39,7 +60,7 @@ Closing the window keeps everything running; **⌘Q** quits and stops the output
 
 Each output on the **Outputs** tab is a picture at one size and frame rate:
 
-- **Graphics**: the scorebug and any web overlays, stacked (lower in the list is in front). Paste an overlay's output link as a web overlay. Each graphic has a switch to show or hide it on that output, which takes effect right away.
+- **Graphics**: the show's graphics and any web overlays, stacked (lower in the list is in front). The show's graphics can be limited to some layers, for an output that should only carry the scorebug, say. Paste an overlay's output link as a web overlay. Each has a switch to show or hide it on that output, which takes effect right away.
 - **Send to**, any together:
   - **NDI**: shows up on the network under the output's name, with transparency.
   - **SRT**: receivers open `srt://<this Mac>:<port>` as callers (in vMix, an SRT input in Caller mode; in OBS, a Media Source with `srt://<mac>:9000?mode=caller`). Set the latency (120 ms by default) and, if you like, a passphrase of 10 to 79 characters. Several receivers can connect at once.
@@ -110,8 +131,10 @@ The streaming tests need `ffmpeg` and `srt-live-transmit` (`brew install ffmpeg 
 
 ## How it works
 
-- **Engine** (`crates/studio-engine`): each output runs on its own thread at its frame rate. A frame is drawn only when something changed; outputs keep getting the last one.
-- **Scorebug** (`crates/studio-render`): drawn natively with tiny-skia and Roboto, with the overlays.uno-style wipe, slides and score flashes. Web overlay frames are stacked in, and each output gets the format it needs: straight alpha for NDI, the background color for encoders and displays, black-and-white for a key.
+- **Engine** (`crates/studio-engine`): each output runs on its own thread at its frame rate. A frame is put together only when something changed; outputs keep getting the last one.
+- **Show** (`crates/studio-core/src/playout.rs`): the rundown, buttons and layers, and what's on air on each.
+- **Graphics** (`app/ui/gfx`): templates are JSON (positioned text, shapes, pictures, tickers and rotators, with bindings like `{game.home.score}` and in, out and change animations), drawn as animated HTML by a small runtime (`ogfx.js`). The same runtime draws the app's monitors and the page each output captures through WebKit; that page follows the show over events from the engine's graphics server, which only this Mac can reach (`crates/studio-engine/src/gfx.rs`).
+- **Frames** (`crates/studio-render`): the captured pages are stacked, and each output gets the format it needs: straight alpha for NDI, the background color for encoders and displays, black-and-white for a key.
 - **SRT and RTMP** (`crates/studio-stream`): an MPEG-TS muxer and an SRT listener (the HSv5 handshake with SYN cookies, timestamp-based delivery, retransmission, keepalives and passphrase encryption, as libsrt does them; tested against libsrt receivers, including with 5% packet loss), and a play-only RTMP server with a GOP cache and the handshake digest ffmpeg and OBS check. Both carry H.264 from VideoToolbox and a silent AAC track.
 - **Reader** (`crates/studio-reader`): finds the digits in each box, splits them into cells (and colons and decimal points), and reads each cell from which of its seven segments are lit, judging lit against the board's brightest numbers so unlit segments that still glow faintly don't count.
 - **Mac** (`crates/studio-mac`): VideoToolbox, NDI through whichever runtime is installed (nothing NDI is bundled), display outputs, web overlays through WebKit, cameras and video files through AVFoundation, and Vision for printed digits.

@@ -20,6 +20,7 @@ mod mac {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex, OnceLock};
+    use studio_core::playout::PlayoutAction;
     use studio_core::settings::{Feed, ReaderSettings, Settings};
     use studio_core::{Action, Side};
     use studio_engine::{Paths, Studio};
@@ -170,6 +171,35 @@ mod mac {
         Ok(true)
     }
 
+    /// Run the show: take, clear, change the rundown and buttons.
+    #[tauri::command]
+    async fn show(studio: S<'_>, action: PlayoutAction) -> Result<(), String> {
+        studio.show(&action)
+    }
+
+    /// Every template, for the editor and the monitors.
+    #[tauri::command]
+    async fn graphics(studio: S<'_>) -> Result<Value, String> {
+        Ok(Value::Object(studio.templates()))
+    }
+
+    /// Pictures for a graphic: copied into the app's media folder.
+    #[tauri::command]
+    async fn pick_media(app: tauri::AppHandle, studio: S<'_>, multiple: bool) -> Result<Vec<String>, String> {
+        let dialog = app.dialog().file().set_title(if multiple { "Choose pictures" } else { "Choose a picture" }).add_filter("Images", &["png", "jpg", "jpeg", "gif", "webp", "svg"]);
+        let paths: Vec<std::path::PathBuf> = if multiple {
+            dialog.blocking_pick_files().unwrap_or_default().into_iter().filter_map(|p| p.into_path().ok()).collect()
+        } else {
+            dialog.blocking_pick_file().and_then(|p| p.into_path().ok()).into_iter().collect()
+        };
+        let mut names = Vec::new();
+        for path in paths {
+            let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+            names.push(studio.add_media(&bytes, &path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())?);
+        }
+        Ok(names)
+    }
+
     #[tauri::command]
     async fn clear_logo(studio: S<'_>, team: String) -> Result<(), String> {
         studio.clear_logo(side(&team));
@@ -301,6 +331,9 @@ mod mac {
                 update_scoreboard,
                 pick_logo,
                 clear_logo,
+                show,
+                graphics,
+                pick_media,
                 save_reader,
                 pick_video_file,
                 detect_slant,

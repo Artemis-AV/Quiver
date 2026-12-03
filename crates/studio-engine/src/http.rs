@@ -1,5 +1,6 @@
 //! The phone server: score controls for phones and tablets on the network,
-//! and live previews of each feed (the app shows these too).
+//! the show (take and clear graphics, for phones and Stream Deck), and live
+//! previews of each feed (the app shows these too).
 
 use crate::studio::Studio;
 use axum::body::Body;
@@ -15,6 +16,7 @@ use serde_json::{json, Value};
 use std::convert::Infallible;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
+use studio_core::playout::PlayoutAction;
 use studio_core::{Action, Side};
 use tokio::sync::oneshot;
 
@@ -73,6 +75,7 @@ impl HttpHandle {
             .route("/api/state", get(state))
             .route("/api/events", get(events))
             .route("/api/action", post(action))
+            .route("/api/show", post(show))
             .route("/api/scoreboard", post(scoreboard))
             .route("/preview/{id}", get(preview))
             .route("/logo/{side}", get(logo))
@@ -98,6 +101,13 @@ async fn state(State(st): State<AppState>, Query(k): Query<Key>) -> Reply {
 async fn action(State(st): State<AppState>, Query(k): Query<Key>, Json(a): Json<Action>) -> Reply {
     let s = studio(&st, &k.key)?;
     s.act(&a).map_err(|e| fail(StatusCode::BAD_REQUEST, &e))?;
+    Ok(Json(json!({ "ok": true })).into_response())
+}
+
+/// Take, clear and change the show's graphics.
+async fn show(State(st): State<AppState>, Query(k): Query<Key>, Json(a): Json<PlayoutAction>) -> Reply {
+    let s = studio(&st, &k.key)?;
+    s.show(&a).map_err(|e| fail(StatusCode::BAD_REQUEST, &e))?;
     Ok(Json(json!({ "ok": true })).into_response())
 }
 

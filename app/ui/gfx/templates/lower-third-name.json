@@ -1,0 +1,189 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "lower-third-name",
+ "name": "Name and title",
+ "category": "lower-third",
+ "layer": "lower-third",
+ "description": "A name with a title under it, with a stripe in a team color.",
+ "origin": [
+  590,
+  830
+ ],
+ "fields": [
+  {
+   "id": "name",
+   "label": "Name",
+   "type": "text",
+   "default": "Jordan Smith"
+  },
+  {
+   "id": "title",
+   "label": "Title",
+   "type": "text",
+   "default": "Head Coach"
+  },
+  {
+   "id": "color",
+   "label": "Stripe color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "elements": [
+  {
+   "id": "name-panel",
+   "type": "rect",
+   "x": 164,
+   "y": 770,
+   "w": 860,
+   "h": 76,
+   "fill": {
+    "angle": 180,
+    "stops": [
+     [
+      0,
+      "#ffffff"
+     ],
+     [
+      0.55,
+      "#f3f3f3"
+     ],
+     [
+      1,
+      "#dcdcdc"
+     ]
+    ]
+   },
+   "shadow": {
+    "y": 8,
+    "blur": 24,
+    "color": "rgba(0,0,0,.35)"
+   },
+   "in": {
+    "preset": "wipe-right",
+    "duration": 500,
+    "delay": 120
+   },
+   "out": {
+    "preset": "wipe-right",
+    "duration": 350,
+    "delay": 80
+   }
+  },
+  {
+   "id": "name",
+   "type": "text",
+   "x": 164,
+   "y": 770,
+   "w": 860,
+   "h": 76,
+   "text": "{name}",
+   "align": "left",
+   "padding": 28,
+   "weight": 900,
+   "size": 52,
+   "spacing": 0.01,
+   "case": "upper",
+   "color": "#111",
+   "in": {
+    "preset": "slide-right",
+    "distance": 30,
+    "duration": 450,
+    "delay": 300
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  },
+  {
+   "id": "title-panel",
+   "type": "rect",
+   "x": 164,
+   "y": 846,
+   "w": 620,
+   "h": 46,
+   "fill": {
+    "angle": 180,
+    "stops": [
+     [
+      0,
+      "#2a2a2a"
+     ],
+     [
+      0.04,
+      "#2d2f2c"
+     ],
+     [
+      0.94,
+      "#2d2f2c"
+     ],
+     [
+      1,
+      "#313330"
+     ]
+    ]
+   },
+   "show": "{title}",
+   "in": {
+    "preset": "wipe-right",
+    "duration": 450,
+    "delay": 280
+   },
+   "out": {
+    "preset": "wipe-right",
+    "duration": 300
+   }
+  },
+  {
+   "id": "title",
+   "type": "text",
+   "x": 164,
+   "y": 846,
+   "w": 620,
+   "h": 46,
+   "text": "{title}",
+   "show": "{title}",
+   "align": "left",
+   "padding": 28,
+   "weight": 700,
+   "size": 28,
+   "spacing": 0.06,
+   "case": "upper",
+   "color": "#fff",
+   "in": {
+    "preset": "fade",
+    "duration": 350,
+    "delay": 450
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 150
+   }
+  },
+  {
+   "id": "stripe",
+   "type": "rect",
+   "x": 150,
+   "y": 770,
+   "w": 14,
+   "h": 122,
+   "fill": "{color}",
+   "in": {
+    "preset": "grow-y",
+    "duration": 350,
+    "origin": "50% 100%"
+   },
+   "out": {
+    "preset": "grow-y",
+    "duration": 300,
+    "delay": 250,
+    "origin": "50% 100%"
+   }
+  }
+ ]
+}

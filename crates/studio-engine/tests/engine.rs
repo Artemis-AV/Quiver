@@ -1,18 +1,93 @@
 //! The engine end to end on any machine with ffmpeg and srt-live-transmit:
-//! a feed with the scorebug out over SRT and RTMP, phone control, previews,
-//! and importing Overlay Relay's settings.
+//! a feed with the show's graphics out over SRT and RTMP, phone control,
+//! previews, and importing Overlay Relay's settings.
+//!
+//! There's no web view here, so a stand-in page follows the graphics the way
+//! the real one does (over the graphics server's events) and draws a bar
+//! where the scorebug goes while it's on air.
 
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::Arc;
+use std::io::BufRead;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use studio_core::playout::{Graphic, PlayoutAction};
 use studio_core::settings::Feed;
 use studio_core::{Action, Side};
+use studio_engine::platform::{EncodedSink, Encoder, Platform, WebLayer};
 use studio_engine::soft::SoftPlatform;
 use studio_engine::{Paths, Studio};
+use studio_render::WebFrame;
+
+/// The software encoder, and stand-in pages for the graphics.
+struct TestPlatform;
+
+impl Platform for TestPlatform {
+    fn encoder(&self, width: u32, height: u32, fps: f64, kbps: u32, sink: EncodedSink) -> Result<Box<dyn Encoder>, String> {
+        SoftPlatform.encoder(width, height, fps, kbps, sink)
+    }
+
+    fn web_layer(&self, url: &str, width: u32, height: u32, _fps: f64) -> Result<Arc<dyn WebLayer>, String> {
+        StandIn::open(url, width, height)
+    }
+}
+
+/// Follows the program over the graphics server's events, like the real page.
+struct StandIn {
+    latest: Mutex<Option<(u64, Arc<WebFrame>)>>,
+}
+
+impl StandIn {
+    fn open(url: &str, w: u32, h: u32) -> Result<Arc<dyn WebLayer>, String> {
+        let rest = url.strip_prefix("http://127.0.0.1:").ok_or("not the graphics page")?;
+        let (port, path) = rest.split_once('/').ok_or("no path")?;
+        let port: u16 = port.parse().map_err(|_| "bad port")?;
+        assert!(path.starts_with("gfx/program.html?t="), "the graphics page: {path}");
+        let token = path.split("t=").nth(1).unwrap().split('&').next().unwrap().to_string();
+        let page = Arc::new(StandIn { latest: Mutex::new(None) });
+        let me = page.clone();
+        std::thread::spawn(move || {
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(s, "GET /gfx/events?t={token} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+            let mut serial = 0;
+            let mut on = false;
+            for line in std::io::BufReader::new(s).lines() {
+                let Ok(line) = line else { return };
+                let Some(data) = line.strip_prefix("data:") else { continue };
+                let msg: Value = serde_json::from_str(data.trim()).unwrap();
+                if let Some(p) = msg.get("program") {
+                    on = p["live"].get("scorebug").is_some();
+                }
+                // The scorebug's bar, scaled from the 1920x1080 stage.
+                let mut rgba = vec![0u8; (w * h * 4) as usize];
+                if on {
+                    let (x0, x1, y0, y1) = (272 * w / 1920, 1648 * w / 1920, 920 * h / 1080, 1016 * h / 1080);
+                    for y in y0..y1 {
+                        for x in x0..x1 {
+                            let i = ((y * w + x) * 4) as usize;
+                            rgba[i..i + 4].copy_from_slice(&[255, 0, 255, 255]);
+                        }
+                    }
+                }
+                serial += 1;
+                *me.latest.lock().unwrap() = Some((serial, Arc::new(WebFrame { width: w, height: h, rgba })));
+            }
+        });
+        Ok(page)
+    }
+}
+
+impl WebLayer for StandIn {
+    fn latest(&self) -> Option<(u64, Arc<WebFrame>)> {
+        self.latest.lock().unwrap().clone()
+    }
+    fn status(&self) -> String {
+        "Showing".into()
+    }
+}
 
 fn have(cmd: &str, arg: &str) -> bool {
     Command::new(cmd).arg(arg).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok()
@@ -118,7 +193,7 @@ fn scorebug_over_srt_and_rtmp_with_phone_control() {
     feed.normalize();
     let settings = json!({ "feeds": [feed], "rtmpPort": rtmp_port, "phone": { "enabled": true, "port": phone_port, "key": "00112233445566778899aabb" } });
     std::fs::write(dir.join("settings.json"), settings.to_string()).unwrap();
-    let studio = Studio::start(Arc::new(SoftPlatform), Paths::at(&dir), "2.0.0");
+    let studio = Studio::start(Arc::new(TestPlatform), Paths::at(&dir), "2.0.0");
     let feed_id = studio.settings().feeds[0].id.clone();
     let key = "00112233445566778899aabb";
 
@@ -130,12 +205,27 @@ fn scorebug_over_srt_and_rtmp_with_phone_control() {
     assert_eq!(code, 200);
     assert_eq!(studio.state()["scoreboard"]["display"]["home"]["score"], "3");
     studio.act(&Action::OnAir { on: true }).unwrap();
+    assert_eq!(studio.state()["show"]["live"]["scorebug"]["template"], "basketball-bold");
+    assert_eq!(studio.state()["scoreboard"]["config"]["show"]["bug"], true);
     let (code, page) = http(phone_port, "GET", "/", None);
     assert!(code == 200 && page.contains("Overlay Studio"));
 
+    // The graphics server: the page and runtime for anyone on this Mac, the
+    // program and pictures only with its token.
+    let link = studio.state()["graphics"].clone();
+    let gfx_port: u16 = link["base"].as_str().unwrap().rsplit(':').next().unwrap().parse().unwrap();
+    let token = link["token"].as_str().unwrap().to_string();
+    let (code, page) = http(gfx_port, "GET", "/gfx/program.html", None);
+    assert!(code == 200 && page.contains("OGFX.connect"), "{page}");
+    let (code, js) = http(gfx_port, "GET", "/gfx/ogfx.js", None);
+    assert!(code == 200 && js.contains("class Stage"));
+    assert_eq!(http(gfx_port, "GET", "/gfx/events?t=nope", None).0, 401);
+    assert_eq!(http(gfx_port, "GET", "/media/x.png?t=nope", None).0, 401);
+    assert_eq!(http(gfx_port, "GET", &format!("/media/..%2Fsettings.json?t={token}"), None).0, 404);
+
     // SRT: the scorebug over the green background.
     let srt = format!("srt://127.0.0.1:{srt_port}?mode=caller&latency=120");
-    std::thread::sleep(Duration::from_millis(800)); // let the wipe-on finish
+    std::thread::sleep(Duration::from_millis(800));
     let frame = grab(&srt, 1920, 1080).expect("an SRT frame");
     let above = px(&frame, 1920, 300, 600);
     assert!(above[1] > 200 && above[0] < 60 && above[2] < 60, "above the scorebug is the green background: {above:?}");
@@ -161,6 +251,14 @@ fn scorebug_over_srt_and_rtmp_with_phone_control() {
         }
     }
     assert!(got.windows(3).any(|w| w == [0xff, 0xd8, 0xff]), "a JPEG arrives on the preview stream");
+
+    // The show: a lower third into the rundown, on air, and off.
+    let lt = Graphic { name: "Coach".into(), template: "lower-third-name".into(), layer: "lower-third".into(), ..Graphic::default() };
+    studio.show(&PlayoutAction::Save { item: lt, list: String::new() }).unwrap();
+    studio.show(&PlayoutAction::Take { item: String::new() }).unwrap();
+    assert_eq!(studio.state()["show"]["live"]["lower-third"]["template"], "lower-third-name");
+    studio.show(&PlayoutAction::Clear { layer: "lower-third".into() }).unwrap();
+    assert!(studio.state()["show"]["live"].get("lower-third").is_none());
 
     // Off air: the bar goes away.
     studio.act(&Action::OnAir { on: false }).unwrap();

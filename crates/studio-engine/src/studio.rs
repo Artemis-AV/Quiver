@@ -1,8 +1,9 @@
-//! The running app: settings, the scoreboard, feeds, the reader, the RTMP
-//! and phone servers, and saving.
+//! The running app: settings, the scoreboard, the show's graphics, feeds, the
+//! reader, the RTMP, graphics and phone servers, and saving.
 
 use crate::clock;
 use crate::feed::{needs_restart, FeedEnv, FeedHandle, FeedStatus};
+use crate::gfx::{game_context, load_templates, GfxServer, Hub};
 use crate::http::HttpHandle;
 use crate::paths::Paths;
 use crate::platform::Platform;
@@ -16,7 +17,8 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 use studio_core::migrate::from_overlay_relay;
-use studio_core::scoreboard::is_logo_name;
+use studio_core::playout::{Playout, PlayoutAction, SCOREBUG};
+use studio_core::scoreboard::{is_logo_name, Position};
 use studio_core::settings::{Feed, FeedErrors, Settings};
 use studio_core::{Action, Scoreboard, Side};
 use studio_stream::rtmp::RtmpServer;
@@ -27,6 +29,11 @@ pub struct Studio {
     pub version: String,
     settings: RwLock<Settings>,
     pub scoreboard: Arc<Mutex<Scoreboard>>,
+    /// The show: rundown, buttons, what's on air (saved with the settings).
+    playout: Mutex<Playout>,
+    pub hub: Arc<Hub>,
+    gfx: Mutex<Option<GfxServer>>,
+    templates: RwLock<serde_json::Map<String, Value>>,
     pub previews: Arc<PreviewHub>,
     pub updater: Arc<Updater>,
     feeds: Mutex<Vec<FeedHandle>>,
@@ -70,10 +77,24 @@ impl Studio {
         let (settings, note) = load_settings(&paths);
         let _ = settings.save(&paths.settings());
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("tokio");
+        let hub = Arc::new(Hub::default());
+        let templates = load_templates(&paths.templates());
+        hub.set_templates(Value::Object(templates.clone()));
+        let gfx = match GfxServer::start(&runtime, hub.clone(), vec![paths.media(), paths.logos()]) {
+            Ok(g) => Some(g),
+            Err(e) => {
+                log::error!("{e}");
+                None
+            }
+        };
         let studio = Arc::new(Studio {
             platform,
             version: version.to_string(),
             scoreboard: Arc::new(Mutex::new(Scoreboard::new(settings.scoreboard.clone()))),
+            playout: Mutex::new(settings.playout.clone()),
+            hub,
+            gfx: Mutex::new(gfx),
+            templates: RwLock::new(templates),
             previews: Arc::new(PreviewHub::default()),
             updater: Arc::new(Updater::new(version, &paths)),
             paths,
@@ -91,6 +112,7 @@ impl Studio {
             me: std::sync::OnceLock::new(),
         });
         let _ = studio.me.set(Arc::downgrade(&studio));
+        studio.publish();
         // Start everything by applying the settings over empty ones.
         let empty = Settings { feeds: Vec::new(), ..settings.clone() };
         *studio.settings.write().unwrap() = settings.clone();
@@ -103,6 +125,7 @@ impl Studio {
     pub fn settings(&self) -> Settings {
         let mut s = self.settings.read().unwrap().clone();
         s.scoreboard = self.scoreboard.lock().unwrap().cfg.clone();
+        s.playout = self.playout.lock().unwrap().clone();
         s
     }
 
@@ -118,8 +141,10 @@ impl Studio {
         let mut new = old.clone();
         change(&mut new);
         new.normalize();
-        // The scoreboard's own settings go through the scoreboard.
+        // The scoreboard's own settings go through the scoreboard, and the
+        // show through the show.
         new.scoreboard = old.scoreboard.clone();
+        new.playout = old.playout.clone();
         for f in &new.feeds {
             if let Some((_, msg)) = new.validate_feed(f).into_iter().next() {
                 return Err(format!("{}: {msg}", f.name));
@@ -163,14 +188,68 @@ impl Studio {
     }
 
     fn feed_env(&self, s: &Settings) -> FeedEnv {
+        let program = self.gfx.lock().unwrap().as_ref().map(|g| (g.base(), g.token.clone()));
         FeedEnv {
             platform: self.platform.clone(),
-            scoreboard: self.scoreboard.clone(),
             previews: self.previews.clone(),
             rtmp: self.rtmp.lock().unwrap().clone(),
-            logos: self.paths.logos(),
+            graphics: Arc::new(move |only: &[String]| {
+                program.as_ref().map(|(base, token)| {
+                    let layers = if only.is_empty() { String::new() } else { format!("&layers={}", only.join(",")) };
+                    format!("{base}/gfx/program.html?t={token}{layers}")
+                })
+            }),
             ndi_lib: s.ndi_lib_path.clone(),
         }
+    }
+
+    // ---- the show ---------------------------------------------------------------------------
+
+    /// Run the show: take, clear, change the rundown and buttons.
+    pub fn show(&self, action: &PlayoutAction) -> Result<(), String> {
+        let mut p = self.playout.lock().unwrap();
+        p.act(action, clock::now_ms())?;
+        let on = p.is_live(SCOREBUG);
+        drop(p);
+        // The score controls' "on air" follows the scorebug.
+        let mut sb = self.scoreboard.lock().unwrap();
+        if sb.cfg.show.bug != on {
+            let _ = sb.update(&json!({ "show": { "bug": on } }), clock::now_ms());
+        }
+        drop(sb);
+        self.publish();
+        self.save();
+        Ok(())
+    }
+
+    /// Where the score controls put the scorebug: (x, y, scale percent).
+    fn scorebug_place(&self) -> (i32, i32, u32) {
+        let l = self.scoreboard.lock().unwrap().cfg.layout.clone();
+        let top = match l.position {
+            Position::Bottom => 0,
+            Position::Top => 112 - 920,
+            Position::Center => 492 - 920,
+        };
+        (l.offset_x, top + l.offset_y, l.scale)
+    }
+
+    /// Send what's on air and the game's numbers to the graphics.
+    pub fn publish(&self) {
+        let place = self.scorebug_place();
+        let program = self.playout.lock().unwrap().program(place);
+        self.hub.set_program(program);
+        let d = self.scoreboard.lock().unwrap().display(clock::now_ms());
+        self.hub.set_context(game_context(&d));
+    }
+
+    /// Every template, by id (for the app's editor and monitors).
+    pub fn templates(&self) -> serde_json::Map<String, Value> {
+        self.templates.read().unwrap().clone()
+    }
+
+    /// Where the app's monitors follow the graphics from.
+    pub fn graphics_link(&self) -> Option<(String, String)> {
+        self.gfx.lock().unwrap().as_ref().map(|g| (g.base(), g.token.clone()))
     }
 
     fn apply(&self, old: &Settings, new: &Settings, first: bool) {
@@ -252,6 +331,16 @@ impl Studio {
     }
 
     pub fn act(&self, action: &Action) -> Result<(), String> {
+        if let Action::OnAir { on } = action {
+            // The scorebug is one of the show's graphics.
+            let p = self.playout.lock().unwrap();
+            let live = p.is_live(SCOREBUG);
+            drop(p);
+            if *on != live {
+                return self.show(&PlayoutAction::Toggle { item: SCOREBUG.into() });
+            }
+            return Ok(());
+        }
         let mut sb = self.scoreboard.lock().unwrap();
         let swap = matches!(action, Action::SwapTeams);
         sb.act(action, clock::now_ms())?;
@@ -287,7 +376,7 @@ impl Studio {
         std::fs::create_dir_all(self.paths.logos()).map_err(|e| e.to_string())?;
         let path = self.paths.logos().join(&name);
         std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
-        if studio_render::scorebug::load_logo(&path).is_none() {
+        if !studio_render::is_picture(&path) {
             let _ = std::fs::remove_file(&path);
             return Err("That image couldn't be opened.".into());
         }
@@ -296,15 +385,42 @@ impl Studio {
         Ok(())
     }
 
+    /// Keep a picture for graphics (a sponsor logo, a player photo). Returns
+    /// the name graphics use for it.
+    pub fn add_media(&self, bytes: &[u8], original: &str) -> Result<String, String> {
+        let ext = match bytes {
+            [0x89, b'P', b'N', b'G', ..] => "png",
+            [0xff, 0xd8, ..] => "jpg",
+            [b'G', b'I', b'F', ..] => "gif",
+            [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "webp",
+            _ if original.to_ascii_lowercase().ends_with(".svg") && std::str::from_utf8(bytes).is_ok_and(|t| t.contains("<svg")) => "svg",
+            _ => return Err("Use a PNG, JPEG, GIF, WebP or SVG image.".into()),
+        };
+        if bytes.len() > 20 * 1024 * 1024 {
+            return Err("That image is over 20 MB.".into());
+        }
+        use sha2::Digest;
+        let hash = sha2::Sha256::digest(bytes);
+        let hex: String = hash.iter().take(6).map(|b| format!("{b:02x}")).collect();
+        let stem = std::path::Path::new(original).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let stem = studio_core::settings::slugify(&stem);
+        let name = format!("{stem}-{hex}.{ext}");
+        std::fs::create_dir_all(self.paths.media()).map_err(|e| e.to_string())?;
+        let path = self.paths.media().join(&name);
+        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+        if ext != "svg" && !studio_render::is_picture(&path) {
+            let _ = std::fs::remove_file(&path);
+            return Err("That image couldn't be opened.".into());
+        }
+        Ok(name)
+    }
+
     pub fn clear_logo(&self, side: Side) {
         self.scoreboard.lock().unwrap().set_logo(side, "");
         self.after_logo_change();
     }
 
     fn after_logo_change(&self) {
-        for f in self.feeds.lock().unwrap().iter() {
-            f.reload_logos();
-        }
         // Remove logo files no team uses.
         let used: Vec<String> = {
             let sb = self.scoreboard.lock().unwrap();
@@ -374,9 +490,24 @@ impl Studio {
         });
         drop(sb);
         let feeds: Vec<Value> = self.feed_statuses().into_iter().map(|(id, st)| json!({ "id": id, "status": st })).collect();
+        let p = self.playout.lock().unwrap();
+        let live: serde_json::Map<String, Value> =
+            p.live.iter().map(|(layer, l)| (layer.clone(), json!({ "id": l.graphic.id, "serial": l.serial, "template": l.graphic.template }))).collect();
+        let show = json!({
+            "rundown": p.rundown,
+            "buttons": p.buttons,
+            "scorebug": p.scorebug,
+            "cue": p.cue,
+            "live": live,
+            "layers": studio_core::playout::LAYERS.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
+        });
+        drop(p);
+        let graphics = self.graphics_link().map(|(base, token)| json!({ "base": base, "token": token }));
         json!({
             "version": self.version,
             "scoreboard": scoreboard,
+            "show": show,
+            "graphics": graphics,
             "feeds": feeds,
             "reader": self.reader_status(),
             "rtmpError": *self.rtmp_error.lock().unwrap(),
@@ -397,6 +528,7 @@ impl Studio {
         self.feeds.lock().unwrap().clear();
         *self.rtmp.lock().unwrap() = None;
         *self.http.lock().unwrap() = None;
+        *self.gfx.lock().unwrap() = None;
         self.platform.keep_running(false);
     }
 
@@ -424,6 +556,17 @@ fn chores(studio: std::sync::Weak<Studio>) {
                 dirty_at = Some(now);
             }
         }
+        let expired = s.playout.lock().unwrap().tick(now);
+        if expired {
+            let on = s.playout.lock().unwrap().is_live(SCOREBUG);
+            let mut sb = s.scoreboard.lock().unwrap();
+            if sb.cfg.show.bug != on {
+                let _ = sb.update(&json!({ "show": { "bug": on } }), now);
+            }
+            drop(sb);
+            dirty_at = Some(now);
+        }
+        s.publish();
         if dirty_at.is_some_and(|t| now - t > 1000) {
             dirty_at = None;
             s.save();

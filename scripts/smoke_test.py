@@ -3,11 +3,12 @@
 a Mac before anything is published.
 
   1. Outputs: one feed with a web overlay (a local test page with transparency
-     and both script- and CSS-driven animation) under the scorebug, sent to
-     NDI, SRT and RTMP. A real NDI receiver, ffmpeg and an SRT receiver check
-     sizes, colors, straight alpha on NDI, the background elsewhere, and that
-     both animations move.
-  2. Phone control: the API needs the key and changes the score.
+     and both script- and CSS-driven animation) under the show's graphics
+     (the scorebug, then a lower third taken and cleared), sent to NDI, SRT
+     and RTMP. A real NDI receiver, ffmpeg and an SRT receiver check sizes,
+     colors, straight alpha on NDI, the background elsewhere, and that both
+     animations move.
+  2. Phone control: the API needs the key, changes the score and runs the show.
   3. Display output: the feed full screen on the (only) display, checked with
      a screenshot.
   4. The scoreboard reader: a video of a scoreboard, read in-app.
@@ -173,6 +174,9 @@ class Studio:
     def act(self, action):
         return self.api("/api/action", action)
 
+    def show(self, action):
+        return self.api("/api/show", action)
+
     def ready(self, timeout=60):
         return wait_for(lambda: self.state(), timeout)
 
@@ -246,7 +250,7 @@ def outputs_test():
         "layers": [
             {"kind": "web", "url": f"http://127.0.0.1:{page_port}/missing.html"},
             {"kind": "web", "url": f"http://127.0.0.1:{page_port}/testpage.html"},
-            {"kind": "scorebug"},
+            {"kind": "graphics"},
         ],
         "ndi": True, "srt": True, "srtPort": srt_port, "rtmp": True, "rtmpKey": "smoke", "background": "#00ff00",
     }
@@ -265,8 +269,14 @@ def outputs_test():
     app.act({"type": "score", "team": "home", "delta": 3})
     app.act({"type": "on-air", "on": True})
     check("Phone control: buttons change the score", app.state()["scoreboard"]["display"]["home"]["score"] == "3")
-    web = wait_for(lambda: next((l for f in app.state()["feeds"] for l in f["status"]["layers"] if l["status"] == "Showing"), None), 30)
+    # The output's layers, in order: the missing page, the test page, the graphics.
+    layer = lambda i: (app.state()["feeds"][0]["status"]["layers"] + [{}, {}, {}])[i].get("status", "")
+    web = wait_for(lambda: layer(1) == "Showing", 30)
     check("Web overlay: the page loads", bool(web), json.dumps(app.state()["feeds"][0]["status"]["layers"]))
+    gfx = wait_for(lambda: layer(2) == "Showing", 30)
+    check("Graphics: the page loads", bool(gfx), json.dumps(app.state()["feeds"][0]["status"]["layers"]))
+    check("Graphics: the scorebug is on air", (app.state().get("show") or {}).get("live", {}).get("scorebug", {}).get("template") == "basketball-bold",
+          json.dumps((app.state().get("show") or {}).get("live")))
     missing = wait_for(lambda: next((l for f in app.state()["feeds"] for l in f["status"]["layers"] if "404" in l["status"]), None), 30)
     check("Web overlay: an error page stays off air and is tried again", bool(missing), json.dumps(app.state()["feeds"][0]["status"]["layers"]))
     time.sleep(2)
@@ -339,6 +349,25 @@ def outputs_test():
             check(f"{label}: pull a frame", False, str(e)[:300])
     st = app.state()["feeds"][0]["status"]
     check("Status: outputs report in", st.get("srt", {}).get("ok") and st.get("rtmp", {}).get("ok"), json.dumps(st)[:400])
+
+    # The show: a lower third into the rundown, taken, then cleared.
+    srt = f"srt://127.0.0.1:{srt_port}?mode=caller&latency=120000"
+    item = {"id": "smoke-lt", "template": "lower-third-name", "layer": "lower-third", "fields": {"name": "Smoke Test", "title": "Graphics check"}}
+    try:
+        app.show({"type": "save", "item": item, "list": "rundown"})
+        app.show({"type": "take"})
+        time.sleep(1.5)
+        f = grab(srt, 1280, 720)
+        save_rgb(f, 1280, 720, "lower-third")
+        # At 1280x720: stage (900, 790) is the white name panel, (157, 830) the stripe in the home color.
+        check("Graphics: a lower third goes on air", near(px(f, 1280, 600, 527), [249, 249, 249], 30), px(f, 1280, 600, 527))
+        check("Graphics: its stripe is the home team's color", near(px(f, 1280, 104, 553), [0x90, 0x38, 0xa6], 45), px(f, 1280, 104, 553))
+        app.show({"type": "clear", "layer": "lower-third"})
+        time.sleep(1.5)
+        f = grab(srt, 1280, 720)
+        check("Graphics: cleared", near(px(f, 1280, 600, 527), [0, 255, 0], 30), px(f, 1280, 600, 527))
+    except Exception as e:  # noqa: BLE001
+        check("Graphics: take and clear a lower third", False, str(e)[:300])
 
     # Off air: the bar goes. RTMP players start from the last keyframe, up to
     # 60 frames back (several seconds on a slow runner), so look past those.

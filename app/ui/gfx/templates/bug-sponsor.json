@@ -1,0 +1,110 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "bug-sponsor",
+ "name": "Sponsor bug",
+ "category": "bug",
+ "layer": "bug",
+ "description": "Sponsor logos in a corner, one after another.",
+ "origin": [
+  1680,
+  136
+ ],
+ "fields": [
+  {
+   "id": "label",
+   "label": "Label",
+   "type": "text",
+   "default": "Presented by"
+  },
+  {
+   "id": "logos",
+   "label": "Logos",
+   "type": "images",
+   "default": "/gfx/samples/sponsor-1.png\n/gfx/samples/sponsor-2.png"
+  },
+  {
+   "id": "seconds",
+   "label": "Seconds per logo",
+   "type": "number",
+   "default": "8"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 300
+ },
+ "elements": [
+  {
+   "type": "rect",
+   "x": 1500,
+   "y": 88,
+   "w": 360,
+   "h": 130,
+   "fill": "#ffffff",
+   "shadow": {
+    "y": 8,
+    "blur": 24,
+    "color": "rgba(0,0,0,.35)"
+   },
+   "in": {
+    "preset": "wipe-down",
+    "duration": 450,
+    "delay": 150
+   }
+  },
+  {
+   "type": "rotator",
+   "x": 1516,
+   "y": 96,
+   "w": 328,
+   "h": 114,
+   "items": "{logos}",
+   "seconds": "{seconds}",
+   "kind": "image",
+   "transition": "fade",
+   "in": {
+    "preset": "fade",
+    "duration": 300,
+    "delay": 450
+   }
+  },
+  {
+   "type": "group",
+   "x": 1500,
+   "y": 54,
+   "w": 360,
+   "h": 34,
+   "in": {
+    "preset": "wipe-left",
+    "duration": 400
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 34,
+     "fill": "#0a0a0a"
+    },
+    {
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "w": 360,
+     "h": 34,
+     "text": "{label}",
+     "weight": 800,
+     "size": 19,
+     "spacing": 0.16,
+     "case": "upper",
+     "color": "#fff"
+    }
+   ]
+  }
+ ]
+}

@@ -1,10 +1,12 @@
-//! Overlay Studio's core: the scoreboard, settings, and the move from Overlay Relay.
+//! Overlay Studio's core: the scoreboard, the show's graphics, settings, and the
+//! move from Overlay Relay.
 
 pub mod clock;
 pub mod feed;
 pub mod fields;
 pub mod lenient;
 pub mod migrate;
+pub mod playout;
 pub mod scoreboard;
 pub mod settings;
 
