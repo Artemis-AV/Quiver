@@ -442,11 +442,16 @@ function renderEditor() {
     }
   };
   ed.save = save;
-  const changed = () => renderEditorPreview();
+  // Left empty, the name is the graphic's own text, as it's typed.
+  const autoName = () => itemLabel(Object.assign({}, g, { name: '' }));
+  const nameBox = h('input', { type: 'text', value: g.name, placeholder: autoName(), oninput: (e) => { g.name = e.target.value; } });
+  const changed = () => {
+    renderEditorPreview();
+    nameBox.placeholder = autoName();
+  };
   const form = h('div', { class: 'form' },
     // Not just “Name”: a template can have a Name field of its own.
-    h('div', { class: 'field' }, h('label', {}, ed.list === 'buttons' ? 'Name on the button' : 'Name in the rundown'),
-      h('input', { type: 'text', value: g.name, placeholder: itemLabel(Object.assign({}, g, { name: '' })), oninput: (e) => { g.name = e.target.value; } })),
+    h('div', { class: 'field' }, h('label', {}, ed.list === 'buttons' ? 'Name on the button' : 'Name in the rundown'), nameBox),
     h('div', { class: 'field' }, h('label', {}, 'Take ID'),
       h('span', { class: 'row' },
         h('input', { type: 'number', min: 1, max: 99999, value: g.take || '', placeholder: 'Auto', title: 'Leave it empty for the next free number', onchange: (e) => { g.take = Math.max(0, Math.min(99999, Math.round(Number(e.target.value) || 0))); } }),

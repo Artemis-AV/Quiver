@@ -708,15 +708,19 @@ const sizable = (el) => ['x', 'y'].every((k) => el[k] === undefined || typeof el
 
 // ---- picking and dragging on the canvas ------------------------------------------------------
 
-/** The front-most object at a stage point: groups only with Alt (or when they have a fill). */
-function pick(pt, groups) {
+/**
+ * The front-most object at a stage point. Groups are picked through what's in
+ * them (unless they have a fill of their own); with Alt, the group around it.
+ */
+function pick(pt, group) {
   let found = null;
   walk((el, path) => {
     if (el.locked || el.hidden) return;
-    if (isGroup(el) && !groups && el.fill === undefined) return;
+    if (isGroup(el) && el.fill === undefined) return;
     const b = D.boxes.get(pkey(path));
     if (b && pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) found = pkey(path);
   });
+  if (found && group && unkey(found).length > 1) return pkey(unkey(found).slice(0, -1));
   return found;
 }
 
@@ -788,13 +792,9 @@ function canvasDown(e) {
 function startMove(pt, copy) {
   const paths = topSelected().filter((p) => sizable(at(p)));
   if (!paths.length) return;
-  if (copy) {
-    // Alt-drag leaves a copy behind.
-    pushUndo();
-    duplicateSelection(false);
-  }
   D.drag = {
-    kind: 'move', start: pt, moved: false,
+    // Alt-drag leaves a copy behind, once it moves (an Alt-click alone copies nothing).
+    kind: 'move', start: pt, moved: false, copy,
     items: topSelected().map((p) => ({ path: p, x: num(at(p).x), y: num(at(p).y) })),
     box: union(topSelected().map((p) => D.boxes.get(pkey(p))).filter(Boolean)),
   };
@@ -868,6 +868,10 @@ function canvasDrag(e) {
   if (!d.moved) {
     pushUndo();
     d.moved = true;
+    if (d.copy) {
+      duplicateSelection(false);
+      d.items = topSelected().map((p) => ({ path: p, x: num(at(p).x), y: num(at(p).y) }));
+    }
   }
   const skip = d.kind === 'move' ? d.items.map((i) => pkey(i.path)) : [pkey(d.path)];
   const lines = e.metaKey ? { xs: [], ys: [] } : snapLines(skip);
@@ -1631,7 +1635,7 @@ function imageSection(el) {
       }
     } }, 'Choose…')),
     publishRow(el, 'src', 'image', el.id || 'Picture'),
-    row('Fit', pickBox(el, 'fit', [['', 'Whole picture'], ['cover', 'Fill the box'], ['fill', 'Stretch']])));
+    row('Fit', pickBox(el, 'fit', [['', 'Whole picture'], ['cover', 'Fill the box'], ['fill', 'Stretch']], { same: { contain: '' } })));
 }
 
 function shapeSection(el) {
@@ -1693,8 +1697,10 @@ function animSection(el, isScene) {
   const animRow = (key, label) => {
     const a = el[key];
     const spec = typeof a === 'string' ? { preset: a } : a || {};
+    // From what it is now: a box changed a moment ago (the time, then the wait) has already changed it.
     const set = (patch) => {
-      const next = Object.assign({}, spec, patch);
+      const now = el[key];
+      const next = Object.assign({}, typeof now === 'string' ? { preset: now } : now || {}, patch);
       if (!next.preset && !next.keyframes && !next.from) return setProp(el, key, undefined, `anim:${key}`);
       for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === '') delete next[k];
       setProp(el, key, next, `anim:${key}`);

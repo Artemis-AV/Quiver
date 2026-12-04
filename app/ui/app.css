@@ -71,6 +71,8 @@ input.invalid { border-color: var(--on); }
 label.check { display: inline-flex; gap: 7px; align-items: center; }
 .field { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: center; margin: 7px 0; }
 .field > label { color: var(--dim); }
+.field.stack { grid-template-columns: 1fr; gap: 6px; }
+.field.stack .seg { justify-self: start; }
 .help { color: var(--faint); font-size: 12px; margin-top: 3px; }
 
 /* Switch */
@@ -159,6 +161,8 @@ label.check { display: inline-flex; gap: 7px; align-items: center; }
 
 /* Reader */
 .reader { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; max-width: 1500px; margin: 0 auto; }
+.reader .field { grid-template-columns: 110px minmax(0, 1fr); }
+.reader .field.stack { grid-template-columns: 1fr; }
 .video { position: relative; background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; cursor: crosshair; }
 .video img { width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; }
 .video .box { position: absolute; border: 2px solid var(--c, #3e8ef7); background: color-mix(in srgb, var(--c, #3e8ef7) 12%, transparent); cursor: move; }

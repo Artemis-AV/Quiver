@@ -10,6 +10,7 @@ let previewFeed = null;
 const FPS = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60'];
 const SIZES = [[1920, 1080], [1280, 720], [3840, 2160], [1080, 1920]];
 const CHROMA = '#00b140';
+const GUIDE = 'https://github.com/Artemis-AV/overlay-studio/blob/main/docs/README.md';
 
 // The Windows test build is the interface only, so far.
 const IS_WINDOWS = /Windows/.test(navigator.userAgent);
@@ -814,7 +815,7 @@ function buildReader() {
   const boxTools = video && h('div', { class: 'card' },
     h('h2', {}, (FIELDS.find((x) => x[0] === R.selected) || ['', ''])[1]),
     !sel ? h('div', { class: 'dim' }, 'Drag on the video to draw a box around these digits.') : h('div', {},
-      h('div', { class: 'field' }, h('label', {}, 'Digits'), seg([['segments', 'Seven-segment'], ['text', 'Printed or matrix']], sel.style, (v) => { sel.style = v; saveReader(); buildReader(); })),
+      h('div', { class: 'field stack' }, h('label', {}, 'Digits'), seg([['segments', 'Seven-segment'], ['text', 'Printed or matrix']], sel.style, (v) => { sel.style = v; saveReader(); buildReader(); })),
       sel.style === 'segments' && h('div', { class: 'field' }, h('label', {}, 'Lean'), h('div', { class: 'row' },
         h('input', { type: 'number', value: sel.slant, step: 1, min: -20, max: 20, onchange: (e) => { sel.slant = Number(e.target.value); saveReader(); } }), h('span', { class: 'dim' }, '°'),
         h('button', { class: 'btn', onclick: async () => { try { sel.slant = await invoke('detect_slant', { x: sel.x, y: sel.y, w: sel.w, h: sel.h }); saveReader(); buildReader(); } catch (e) { toast(errText(e), true); } } }, 'Detect'))),
@@ -993,7 +994,11 @@ function buildSettings() {
       h('h2', {}, 'This Mac'),
       h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.openAtLogin, (on) => general({ openAtLogin: on })), 'Open Overlay Studio when you log in')),
       h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: () => invoke('show_data_folder') }, 'Show settings folder'),
-        SRC && h('span', { class: 'faint small' }, SRC.dataDir)))));
+        SRC && h('span', { class: 'faint small' }, SRC.dataDir))),
+    h('div', { class: 'card' },
+      h('h2', {}, 'Help'),
+      h('div', { class: 'dim' }, 'The guide explains everything step by step, from the first scorebug on air to designing your own graphics.'),
+      h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: () => invoke('open_external', { url: GUIDE }).catch((e) => toast(errText(e), true)) }, 'Open the guide')))));
   updateSettings();
 }
 
