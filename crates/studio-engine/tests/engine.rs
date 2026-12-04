@@ -255,7 +255,7 @@ fn scorebug_over_srt_and_rtmp_with_phone_control() {
     // The show: a lower third into the rundown, on air, and off.
     let lt = Graphic { name: "Coach".into(), template: "lower-third-name".into(), layer: "lower-third".into(), ..Graphic::default() };
     studio.show(&PlayoutAction::Save { item: lt, list: String::new() }).unwrap();
-    studio.show(&PlayoutAction::Take { item: String::new() }).unwrap();
+    studio.show(&PlayoutAction::Next).unwrap();
     assert_eq!(studio.state()["show"]["live"]["lower-third"]["template"], "lower-third-name");
     studio.show(&PlayoutAction::Clear { layer: "lower-third".into() }).unwrap();
     assert!(studio.state()["show"]["live"].get("lower-third").is_none());
