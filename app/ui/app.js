@@ -23,7 +23,10 @@ const CHROMA = '#00b140';
 // The Windows test build is the interface only, so far.
 const IS_WINDOWS = /Windows/.test(navigator.userAgent);
 if (IS_WINDOWS) document.documentElement.classList.add('win');
-const winNote = (what) => IS_WINDOWS && h('div', { class: 'win-note' }, `${what} aren’t in the Windows test build yet: it’s the interface (Show, Design and Game) so far. On the Mac, everything works.`);
+// Always a node (an empty one on the Mac): replaceChildren() would print a bare `false`.
+const winNote = (what) => (IS_WINDOWS
+  ? h('div', { class: 'win-note' }, `${what} aren’t in the Windows test build yet: it’s the interface (Show, Design and Game) so far. On the Mac, everything works.`)
+  : document.createTextNode(''));
 
 // ---- helpers -------------------------------------------------------------------------
 

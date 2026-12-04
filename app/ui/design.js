@@ -244,11 +244,14 @@ function buildDesign() {
   const viewport = h('div', { class: 'd-viewport' }, h('div', { class: 'd-canvas' }, host, overlay));
   const status = h('span', { class: 'faint small d-status' });
   const title = h('span', { class: 'd-title' });
-  const addMenu = h('select', { class: 'd-add', title: 'Add an object', onchange: (e) => { addObject(e.target.value); e.target.value = ''; } },
+  // The menu lets go of the keys once it has added something, so arrows and
+  // Delete work on the new object straight away.
+  const addMenu = h('select', { class: 'd-add', title: 'Add an object', onchange: (e) => { e.target.blur(); addObject(e.target.value); e.target.value = ''; } },
     h('option', { value: '' }, '+ Add'),
     ['text', 'rect', 'shape', 'image', 'group', 'ticker', 'rotator'].map((t) => h('option', { value: t }, OBJECTS[t].label)));
   const zoomSel = h('select', { title: 'Zoom (⌘0 fits)', onchange: (e) => setZoom(e.target.value === 'fit' ? 'fit' : Number(e.target.value)) },
     [['fit', 'Fit'], ['0.25', '25%'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%'], ['1.5', '150%'], ['2', '200%']].map(([v, l]) => h('option', { value: v }, l)));
+  const revertBtn = h('button', { class: 'btn', title: 'Put back what was last saved', disabled: true, onclick: () => revertScene() }, 'Revert');
   const backSel = h('select', { title: 'Background', onchange: (e) => { D.backdrop = e.target.value; viewport.dataset.backdrop = D.backdrop; } },
     [['checker', 'Checkerboard'], ['black', 'Black'], ['green', 'Green'], ['white', 'White']].map(([v, l]) => h('option', { value: v }, l)));
   const tools = h('div', { class: 'd-tools' },
@@ -262,7 +265,7 @@ function buildDesign() {
     h('button', { class: 'btn', title: 'Bring in a scene someone shared', onclick: () => importScene() }, 'Import…'),
     h('button', { class: 'btn', title: 'Save this scene and its pictures to a file to share', onclick: () => exportScene() }, 'Export…'),
     h('button', { class: 'btn icon', title: 'Keyboard shortcuts', onclick: () => { D.keysOpen = !D.keysOpen; renderDesignKeys(); } }, '?'),
-    h('button', { class: 'btn', title: 'Put back what was last saved', onclick: () => revertScene() }, 'Revert'),
+    revertBtn,
     h('button', { class: 'btn primary', title: 'Save (⌘S). Graphics on air change straight away.', onclick: () => saveScene() }, 'Save'));
   const dirBody = h('div', { class: 'd-dir-body' });
   const dirTime = h('span', { class: 'faint small d-dir-time' });
@@ -294,7 +297,7 @@ function buildDesign() {
     director));
   const stage = new OGFX.Stage(host, { media: mediaUrl, context: gfxContext });
   D = {
-    page, scenes, tree, insp, host, overlay, viewport, status, title, zoomSel,
+    page, scenes, tree, insp, host, overlay, viewport, status, title, zoomSel, revertBtn,
     stage, graphic: null, serial: 0,
     tplId: null, tpl: null, saved: '', isNew: false,
     sel: [], boxes: new Map(), hover: null,
@@ -527,6 +530,7 @@ function renderStatus() {
   if (!D.tpl) return;
   D.title.textContent = D.tpl.name || 'Untitled';
   D.status.textContent = D.isNew ? 'Not saved yet' : dirty() ? 'Changed, not saved' : '';
+  D.revertBtn.disabled = D.isNew || !dirty();
 }
 
 /** Sample values for the fields: each field's default. */
@@ -708,9 +712,30 @@ function canvasDouble(e) {
   }
 }
 
+/**
+ * Let go of the box being typed in. Clicks on the canvas and the director
+ * don't move the focus by themselves, so without this the keys keep going to
+ * the last box (Delete would edit it instead of deleting the object), and
+ * what was typed there wouldn't land until later.
+ */
+function dropFocus() {
+  const a = document.activeElement;
+  if (a && a !== document.body && D && D.page.contains(a) && a.blur) a.blur();
+}
+
+/** Back to the still scene after playing or scrubbing; true if it was moving. */
+function settle() {
+  if (!D.scrub && !D.playing && !D.playhead) return false;
+  drawCanvas();
+  renderDirector();
+  return true;
+}
+
 function canvasDown(e) {
   if (!D.tpl || e.button !== 0) return;
   e.preventDefault();
+  dropFocus();
+  settle();
   const pt = toStage(e);
   const hd = e.target.dataset && e.target.dataset.handle;
   if (hd && D.sel.length === 1) return startResize(hd, pt);
@@ -1208,14 +1233,17 @@ async function renameObject(path) {
 document.addEventListener('keydown', (e) => {
   if (tab !== 'design' || !D || !D.tpl) return;
   const t = e.target;
-  const typing = t && t.closest && t.closest('input, textarea, select, [contenteditable]');
+  // Boxes that take typing keep their keys. A menu or a tick box only needs
+  // the plain keys, so the ⌘ shortcuts still work while one has the focus.
+  const typing = t && t.closest && t.closest('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, [contenteditable]');
+  const picking = t && t.closest && t.closest('select, input');
   const cmd = e.metaKey || e.ctrlKey;
   const k = e.key.toLowerCase();
   if (cmd && k === 's') {
     e.preventDefault();
     return saveScene();
   }
-  if (typing) return;
+  if (typing || (picking && !cmd)) return;
   let handled = true;
   if (cmd && k === 'z') undoRedo(e.shiftKey ? D.redo : D.undo, e.shiftKey ? D.undo : D.redo);
   else if (cmd && k === 'y') undoRedo(D.redo, D.undo);
@@ -1237,7 +1265,8 @@ document.addEventListener('keydown', (e) => {
     const step = e.shiftKey ? 10 : 1;
     nudge(e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0);
   } else if (e.key === 'Escape') {
-    // Up to the group, then nothing.
+    // Out of a scrub first, then up to the group, then nothing.
+    if (settle()) return e.preventDefault();
     if (D.sel.length === 1 && unkey(D.sel[0]).length > 1) select([pkey(unkey(D.sel[0]).slice(0, -1))]);
     else select([]);
   } else if (e.key === 'Tab') {
@@ -1256,6 +1285,10 @@ document.addEventListener('keydown', (e) => {
 function row(label, ...controls) {
   return h('div', { class: 'd-row' }, h('label', {}, label), h('div', { class: 'd-ctl' }, ...controls));
 }
+
+/** A box and the words that go with it, kept on one line when a row wraps. */
+const pair = (...kids) => h('span', { class: 'd-pair' }, ...kids);
+const unit = (text) => h('span', { class: 'faint small' }, text);
 
 function section(title, ...rows) {
   return h('div', { class: 'd-sec' }, h('h3', {}, title), ...rows);
@@ -1430,7 +1463,7 @@ function shadowRow(el, key, label) {
   const on = !!s && typeof s === 'object';
   const ctl = [h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { setProp(el, key, e.target.checked ? { x: 0, y: 6, blur: 18, color: 'rgba(0,0,0,.45)' } : undefined); renderInspector(); } }), on ? '' : 'Off')];
   if (on) {
-    ctl.push(h('span', { class: 'faint small' }, 'down'), numBox(s, 'y'), h('span', { class: 'faint small' }, 'blur'), numBox(s, 'blur', { min: 0 }),
+    ctl.push(pair(unit('down'), numBox(s, 'y')), pair(unit('blur'), numBox(s, 'blur', { min: 0 })),
       colorCtl(s.color || 'rgba(0,0,0,.45)', (v) => { pushUndo(`${key}c`); s.color = v; drawCanvas(); renderStatus(); }));
   }
   return row(label, ...ctl);
@@ -1528,11 +1561,11 @@ function textSection(el) {
     row('Text', h('div', { class: 'd-col' }, box, h('div', { class: 'row' }, insertMenu(box), h('span', { class: 'faint small' }, 'Data in { } fills in on air')))),
     publishRow(el, 'text', el.lines ? 'textarea' : 'text', el.id || 'Text'),
     row('Font', fontBox(el), pickBox(el, 'weight', [[400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']], { dflt: '700', number: true })),
-    row('Size', numBox(el, 'size', { min: 4, placeholder: '16' }), h('span', { class: 'faint small' }, 'px'), h('span', { class: 'faint small' }, 'spacing'), numBox(el, 'spacing', { step: 0.01, placeholder: '0' })),
+    row('Size', pair(numBox(el, 'size', { min: 4, placeholder: '16' }), unit('px')), pair(unit('spacing'), numBox(el, 'spacing', { step: 0.01, placeholder: '0' }))),
     row('Color', colorCtl(el.color ?? '#ffffff', (v) => setProp(el, 'color', v, 'color'))),
     row('Align', pickBox(el, 'align', [['left', 'Left'], ['', 'Center'], ['right', 'Right']], { same: { center: '' } }), pickBox(el, 'valign', [['top', 'Top'], ['', 'Middle'], ['bottom', 'Bottom']], { same: { middle: '', center: '' } })),
     row('Letters', pickBox(el, 'case', [['', 'As typed'], ['upper', 'UPPERCASE'], ['lower', 'lowercase']]), checkBox(el, 'italic', 'Italic'), checkBox(el, 'tabular', 'Even digits')),
-    row('Too long?', pickBox(el, 'fit', [['', 'Squeeze'], ['shrink', 'Shrink'], ['none', 'Let it run over']]), h('span', { class: 'faint small' }, 'pad'), numBox(el, 'padding', { min: 0, placeholder: '0' })),
+    row('Too long?', pickBox(el, 'fit', [['', 'Squeeze'], ['shrink', 'Shrink'], ['none', 'Let it run over']]), pair(unit('pad'), numBox(el, 'padding', { min: 0, placeholder: '0' }))),
     row('Lines', checkBox(el, 'lines', 'Several lines', { rerender: true }), el.lines && numBox(el, 'leading', { step: 0.05, placeholder: '1' })),
     shadowRow(el, 'textShadow', 'Text shadow'),
     row('On change', pickBox(el, 'change', [['', 'Nothing'], ['pop', 'Pop'], ['flip', 'Flip'], ['fade', 'Fade']], { rerender: true }),
@@ -1609,10 +1642,13 @@ function animSection(el, isScene) {
     return row(label,
       custom ? h('span', { class: 'faint small' }, 'Custom') : h('select', { onchange: (e) => { set({ preset: e.target.value || undefined }); renderInspector(); } },
         (key === 'out' ? [['', isScene ? 'The in, backwards' : 'With the scene']].concat(PRESETS.slice(1)) : PRESETS).map(([v, l]) => h('option', { value: v, selected: v === (spec.preset || '') }, l))),
-      (spec.preset || custom) && h('input', { type: 'number', class: 'd-num tiny', min: 0, step: 50, value: spec.duration ?? '', placeholder: key === 'out' ? '400' : '550', title: 'How long (ms)', oninput: (e) => set({ duration: e.target.value === '' ? undefined : Number(e.target.value) }) }),
-      (spec.preset || custom) && h('span', { class: 'faint small' }, 'ms, after'),
-      (spec.preset || custom) && h('input', { type: 'number', class: 'd-num tiny', min: 0, step: 50, value: spec.delay ?? '', placeholder: '0', title: 'Wait before it starts (ms)', oninput: (e) => set({ delay: e.target.value === '' ? undefined : Number(e.target.value) }) }),
-      (spec.preset || custom) && h('span', { class: 'faint small' }, 'ms'));
+      (spec.preset || custom) && pair(
+        h('input', { type: 'number', class: 'd-num tiny', min: 0, step: 50, value: spec.duration ?? '', placeholder: key === 'out' ? '400' : '550', title: 'How long (ms)', oninput: (e) => set({ duration: e.target.value === '' ? undefined : Number(e.target.value) }) }),
+        unit('ms,')),
+      (spec.preset || custom) && pair(
+        unit('after'),
+        h('input', { type: 'number', class: 'd-num tiny', min: 0, step: 50, value: spec.delay ?? '', placeholder: '0', title: 'Wait before it starts (ms)', oninput: (e) => set({ delay: e.target.value === '' ? undefined : Number(e.target.value) }) }),
+        unit('ms')));
   };
   const rows = [animRow('in', 'On'), animRow('out', 'Off')];
   if (!isScene) {
@@ -1889,6 +1925,7 @@ function laneTime(phase, clientX) {
 const snapMs = (t, fine) => Math.max(0, Math.round(t / (fine ? 10 : 50)) * (fine ? 10 : 50));
 
 function laneAdd(e, r, phase) {
+  dropFocus();
   const t = snapMs(laneTime(phase, e.clientX), e.altKey);
   edit(() => {
     r.obj[phase] = phase === 'in' ? { preset: 'fade', duration: 400, delay: t } : { preset: 'fade', duration: 300, delay: t };
@@ -1909,6 +1946,7 @@ function barDown(e, r, phase) {
   if (e.button !== 0) return;
   e.preventDefault();
   e.stopPropagation();
+  dropFocus();
   if (!r.scene && !D.sel.includes(r.key)) select([r.key]);
   const grip = e.target.classList.contains('d-grip') ? (e.target.classList.contains('l') ? 'start' : 'end') : 'move';
   const s = phaseSpec(r.obj, phase, r.scene);
@@ -1981,6 +2019,7 @@ function endScrub() {
 function rulerDown(e, phase) {
   if (e.button !== 0) return;
   e.preventDefault();
+  dropFocus();
   const go = (ev) => scrubTo(phase, laneTime(phase, ev.clientX));
   go(e);
   const up = () => {
