@@ -465,10 +465,16 @@ impl Playout {
                 if item == SCOREBUG {
                     return Err("The scorebug can't be removed.".into());
                 }
+                let was_at = self.rundown.iter().position(|g| g.id == item);
                 self.rundown.retain(|g| g.id != item);
                 self.buttons.retain(|g| g.id != item);
                 if self.cue == item {
-                    self.cue = self.rundown.first().map(|g| g.id.clone()).unwrap_or_default();
+                    // The cue goes to the one that took its place, not back to the top.
+                    let next = match was_at {
+                        Some(i) => self.rundown.get(i).or(self.rundown.last()),
+                        None => self.rundown.first(),
+                    };
+                    self.cue = next.map(|g| g.id.clone()).unwrap_or_default();
                 }
             }
             PlayoutAction::Move { item, to } => {
@@ -601,6 +607,16 @@ mod tests {
         p.act(&PlayoutAction::Remove { item: "c".into() }, 0).unwrap();
         assert_eq!(p.rundown.len(), 2);
         assert!(p.act(&PlayoutAction::Remove { item: SCOREBUG.into() }, 0).is_err());
+        // Removing the cued one cues the one that took its place, or the new last one.
+        let ids = |p: &Playout| p.rundown.iter().map(|g| g.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&p), ["a", "b"]);
+        p.act(&PlayoutAction::Cue { item: "a".into() }, 0).unwrap();
+        p.act(&PlayoutAction::Remove { item: "a".into() }, 0).unwrap();
+        assert_eq!(p.cue, "b");
+        p.act(&PlayoutAction::Save { item: g("d", "lower-third"), list: String::new() }, 0).unwrap();
+        p.act(&PlayoutAction::Cue { item: "d".into() }, 0).unwrap();
+        p.act(&PlayoutAction::Remove { item: "d".into() }, 0).unwrap();
+        assert_eq!(p.cue, "b", "the last one gone: the cue goes up to the new last");
         let empty = Graphic { template: String::new(), ..g("", "bug") };
         assert!(p.act(&PlayoutAction::Save { item: empty, list: String::new() }, 0).is_err());
     }

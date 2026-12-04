@@ -120,11 +120,12 @@ function buildShow() {
       h('div', { class: 'monitors' },
         h('div', { class: 'mon' }, h('div', { class: 'mon-head' }, h('span', { class: 'mon-tag pvw' }, 'Preview'), pvwLabel), pvwBox),
         h('div', { class: 'mon' }, h('div', { class: 'mon-head' }, h('span', { class: 'mon-tag pgm' }, 'Program'), h('span', { class: 'faint small' }, 'What the outputs show')), pgmBox)),
+      // The keys float over the lists, so the rundown stays where it is.
       h('div', { class: 'show-bar' }, take,
         h('button', { class: 'btn', title: 'Take every graphic off air (Shift −)', onclick: () => showAct({ type: 'clear-all' }) }, 'Clear all'),
         recallBox, keysBtn,
-        strip),
-      keysPanel,
+        strip,
+        keysPanel),
       h('div', { class: 'show-lists' },
         h('div', { class: 'card' },
           h('div', { class: 'row', style: { marginBottom: '8px' } }, h('h2', { style: { margin: 0 } }, 'Rundown'), h('span', { class: 'faint small' }, 'Take puts the highlighted one on air, then moves down.'), h('span', { class: 'grow' }),
@@ -420,10 +421,13 @@ function renderEditor() {
   dropThumbs();
   if (ed.picking) return renderPicker();
   const t = TPL[g.template];
+  const live = !ed.isNew && liveOn(g.id);
+  // Saving a graphic that's on air changes it there in place (no new take,
+  // and the cue stays put), so it only needs the one button.
   const save = async (andTake) => {
     try {
       await invoke('show', { action: { type: 'save', item: g, list: ed.list } });
-      if (andTake) await invoke('show', { action: { type: 'take', item: g.id } });
+      if (andTake && !live) await invoke('show', { action: { type: 'take', item: g.id } });
       closeEditor();
       refresh();
     } catch (e) {
@@ -433,11 +437,12 @@ function renderEditor() {
   ed.save = save;
   const changed = () => renderEditorPreview();
   const form = h('div', { class: 'form' },
-    h('div', { class: 'field' }, h('label', {}, 'Name'),
+    // Not just “Name”: a template can have a Name field of its own.
+    h('div', { class: 'field' }, h('label', {}, ed.list === 'buttons' ? 'Name on the button' : 'Name in the rundown'),
       h('input', { type: 'text', value: g.name, placeholder: itemLabel(Object.assign({}, g, { name: '' })), oninput: (e) => { g.name = e.target.value; } })),
     h('div', { class: 'field' }, h('label', {}, 'Take ID'),
       h('span', { class: 'row' },
-        h('input', { type: 'number', min: 1, max: 99999, value: g.take || '', placeholder: 'Next free', onchange: (e) => { g.take = Math.max(0, Math.min(99999, Math.round(Number(e.target.value) || 0))); } }),
+        h('input', { type: 'number', min: 1, max: 99999, value: g.take || '', placeholder: 'Auto', title: 'Leave it empty for the next free number', onchange: (e) => { g.take = Math.max(0, Math.min(99999, Math.round(Number(e.target.value) || 0))); } }),
         h('span', { class: 'faint small' }, 'Type it on the Show tab and press Enter to cue it'))),
     ...(t.fields || []).map((f) => fieldInput(f, g, changed)),
     h('h3', {}, 'On air'),
@@ -445,11 +450,15 @@ function renderEditor() {
       h('select', { onchange: (e) => { g.layer = e.target.value; changed(); } }, showState().layers.map((l) => h('option', { value: l.id, selected: l.id === g.layer }, l.name)))),
     h('div', { class: 'field' }, h('label', {}, 'Clears itself after'),
       h('span', { class: 'row' }, h('input', { type: 'number', min: 0, max: 3600, value: g.hold || 0, onchange: (e) => { g.hold = Math.max(0, Number(e.target.value) || 0); } }), h('span', { class: 'faint small' }, 'seconds (0 stays on until you clear it)'))),
-    h('div', { class: 'field' }, h('label', {}, 'Position'),
+    h('div', { class: 'field' }, h('label', {}, 'Moved'),
       h('span', { class: 'row' },
-        'Across', h('input', { type: 'number', value: g.x || 0, step: 10, onchange: (e) => { g.x = Number(e.target.value) || 0; changed(); } }),
-        'Down', h('input', { type: 'number', value: g.y || 0, step: 10, onchange: (e) => { g.y = Number(e.target.value) || 0; changed(); } }),
-        'Size', h('input', { type: 'number', value: g.scale || 100, min: 10, max: 400, step: 5, onchange: (e) => { g.scale = Number(e.target.value) || 100; changed(); } }), '%')));
+        h('span', { class: 'faint small' }, 'across'), h('input', { type: 'number', value: g.x || 0, step: 10, onchange: (e) => { g.x = Number(e.target.value) || 0; changed(); } }),
+        h('span', { class: 'faint small' }, 'down'), h('input', { type: 'number', value: g.y || 0, step: 10, onchange: (e) => { g.y = Number(e.target.value) || 0; changed(); } }),
+        h('span', { class: 'faint small' }, 'px'))),
+    h('div', { class: 'field' }, h('label', {}, 'Size'),
+      h('span', { class: 'row' },
+        h('input', { type: 'number', value: g.scale || 100, min: 10, max: 400, step: 5, onchange: (e) => { g.scale = Number(e.target.value) || 100; changed(); } }),
+        h('span', { class: 'faint small' }, '%'))));
   ed.box.replaceChildren(
     h('div', { class: 'modal-head' },
       h('h2', { style: { margin: 0 } }, ed.isNew ? `New ${ed.list === 'buttons' ? 'button' : 'graphic'}: ${t.name}` : `Edit: ${itemLabel(g)}`),
@@ -471,8 +480,8 @@ function renderEditor() {
       } }, 'Remove'),
       h('span', { class: 'grow' }),
       h('button', { class: 'btn', onclick: closeEditor }, 'Cancel'),
-      h('button', { class: 'btn', onclick: () => save(true) }, liveOn(g.id) ? 'Save (updates on air)' : 'Save and take'),
-      h('button', { class: 'btn primary', onclick: () => save(false) }, ed.isNew ? 'Add' : 'Save')));
+      !live && h('button', { class: 'btn', onclick: () => save(true) }, ed.isNew ? 'Add and take' : 'Save and take'),
+      h('button', { class: 'btn primary', title: live ? 'It changes on air straight away' : undefined, onclick: () => save(false) }, ed.isNew ? 'Add' : live ? 'Save (changes it on air)' : 'Save')));
   renderEditorPreview();
 }
 
@@ -489,9 +498,18 @@ function renderPicker() {
         cards.push([thumb, t]);
         return h('button', { class: 'tpl-card', onclick: () => {
           const keep = ed.g.template === t.id;
+          const before = TPL[ed.g.template];
           ed.g.template = t.id;
           ed.g.layer = t.layer || 'lower-third';
-          if (!keep) ed.g.fields = defaultsFor(t);
+          if (!keep) {
+            // What was typed carries over into the fields the new template shares.
+            const typed = ed.g.fields || {};
+            ed.g.fields = defaultsFor(t);
+            for (const f of t.fields || []) {
+              const was = before && (before.fields || []).find((x) => x.id === f.id);
+              if (was && (was.type || 'text') === (f.type || 'text') && typed[f.id] !== undefined) ed.g.fields[f.id] = typed[f.id];
+            }
+          }
           ed.picking = false;
           renderEditor();
         } }, thumb, h('div', { class: 'tpl-name' }, t.name), h('div', { class: 'faint small' }, t.description || ''));
