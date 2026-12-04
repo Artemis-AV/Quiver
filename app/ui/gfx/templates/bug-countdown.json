@@ -1,0 +1,154 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "bug-countdown",
+ "name": "Clock and countdown",
+ "category": "bug",
+ "layer": "bug2",
+ "description": "A corner clock: count down minutes or to a time (until tip-off), count up, or the time of day.",
+ "origin": [
+  240,
+  112
+ ],
+ "fields": [
+  {
+   "id": "label",
+   "label": "Label",
+   "type": "text",
+   "default": "Tip-off in"
+  },
+  {
+   "id": "mode",
+   "label": "Shows",
+   "type": "select",
+   "default": "down",
+   "options": [
+    [
+     "down",
+     "Count down minutes"
+    ],
+    [
+     "until",
+     "Count down to a time"
+    ],
+    [
+     "up",
+     "Count up"
+    ],
+    [
+     "clock",
+     "Time of day"
+    ]
+   ]
+  },
+  {
+   "id": "minutes",
+   "label": "Minutes",
+   "type": "number",
+   "default": "10"
+  },
+  {
+   "id": "until",
+   "label": "Until (like 7:00 PM)",
+   "type": "text",
+   "default": "7:00 PM"
+  },
+  {
+   "id": "done",
+   "label": "When it reaches zero",
+   "type": "text",
+   "default": "Soon"
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 300
+ },
+ "elements": [
+  {
+   "id": "box",
+   "type": "rect",
+   "x": 60,
+   "y": 90,
+   "w": 360,
+   "h": 96,
+   "fill": "rgba(12,14,18,.92)",
+   "shadow": {
+    "y": 8,
+    "blur": 24,
+    "color": "rgba(0,0,0,.35)"
+   },
+   "in": {
+    "preset": "wipe-down",
+    "duration": 450,
+    "delay": 150
+   }
+  },
+  {
+   "id": "accent",
+   "type": "rect",
+   "x": 60,
+   "y": 182,
+   "w": 360,
+   "h": 4,
+   "fill": "{color}",
+   "in": {
+    "preset": "wipe-right",
+    "duration": 500,
+    "delay": 350
+   }
+  },
+  {
+   "id": "time",
+   "type": "timer",
+   "x": 60,
+   "y": 90,
+   "w": 360,
+   "h": 92,
+   "mode": "{mode}",
+   "minutes": "{minutes}",
+   "to": "{until}",
+   "done": "{done}",
+   "format": "h:mm a",
+   "weight": 800,
+   "size": 64,
+   "tabular": true,
+   "color": "#fff",
+   "padding": 14,
+   "in": {
+    "preset": "fade",
+    "duration": 350,
+    "delay": 450
+   }
+  },
+  {
+   "id": "label",
+   "type": "text",
+   "x": 60,
+   "y": 54,
+   "w": 360,
+   "h": 36,
+   "text": "{label}",
+   "show": "{label}",
+   "fill": "{color}",
+   "weight": 800,
+   "size": 20,
+   "spacing": 0.14,
+   "case": "upper",
+   "color": "{color|ink}",
+   "in": {
+    "preset": "wipe-right",
+    "duration": 400
+   }
+  }
+ ]
+}

@@ -7,15 +7,6 @@ let SRC = null; // displays, cameras, NDI sources
 let tab = 'show';
 let previewFeed = null;
 
-const FIELDS = [
-  ['homeScore', 'Home score', '#3e8ef7'],
-  ['awayScore', 'Away score', '#e5484d'],
-  ['clock', 'Game clock', '#f5a524'],
-  ['period', 'Period', '#a78bfa'],
-  ['shotClock', 'Shot clock', '#30a46c'],
-  ['homeFouls', 'Home fouls', '#7dd3fc'],
-  ['awayFouls', 'Away fouls', '#fda4af'],
-];
 const FPS = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60'];
 const SIZES = [[1920, 1080], [1280, 720], [3840, 2160], [1080, 1920]];
 const CHROMA = '#00b140';
@@ -236,40 +227,151 @@ function renderTop() {
 
 let G = null;
 
-function teamBlock(side) {
+const SPORTS = [['basketball', 'Basketball'], ['football', 'Football'], ['baseball', 'Baseball'], ['softball', 'Softball']];
+const isBaseball = (sport) => sport === 'baseball' || sport === 'softball';
+const FIELD_COLORS = {
+  homeScore: '#3e8ef7', awayScore: '#e5484d', clock: '#f5a524', period: '#a78bfa', shotClock: '#30a46c', homeFouls: '#7dd3fc', awayFouls: '#fda4af',
+  down: '#f472b6', toGo: '#fb923c', ballOn: '#facc15', homeTimeouts: '#67e8f9', awayTimeouts: '#fca5a5', inning: '#a78bfa', balls: '#4ade80',
+  strikes: '#f87171', outs: '#fbbf24',
+};
+
+/** The scoreboard's numbers for the sport being scored: [id, label, color]. */
+function sportFields() {
+  return ((S && S.scoreboard && S.scoreboard.fields) || []).map((f) => [f.field, f.label, FIELD_COLORS[f.field] || '#3e8ef7']);
+}
+
+/** The scorebug templates, the sport's own first (softball uses baseball's). */
+function scorebugLooks(sport) {
+  const want = isBaseball(sport) ? 'baseball' : sport;
+  return Object.values(TPL || {}).filter((t) => t.category === 'scorebug' && t.id !== '__design')
+    .sort((a, b) => ((b.sport || want) === want) - ((a.sport || want) === want) || String(a.name).localeCompare(String(b.name)));
+}
+
+/** A new sport: its numbers, and its scorebug look if the one in use is another sport's. */
+async function setSport(sport) {
+  if (sport === S.scoreboard.config.sport) return;
+  await scoreboard({ sport });
+  const bug = S.show && S.show.scorebug;
+  const want = isBaseball(sport) ? 'baseball' : sport;
+  const cur = bug && TPL && TPL[bug.template];
+  if (bug && (!cur || (cur.sport && cur.sport !== want))) {
+    const look = scorebugLooks(sport).find((t) => t.sport === want);
+    if (look) await call('show', { action: { type: 'save', item: Object.assign({}, bug, { template: look.id }), list: '' } }).catch(() => {});
+  }
+}
+
+/** Little lights for a count: balls, strikes, outs. Clicking one sets the count. */
+function dots(n, onpick) {
+  const el = h('span', { class: 'dots' });
+  el.set = (v, color) => {
+    el.replaceChildren(...Array.from({ length: n }, (_, i) => h('button', { class: `dot-btn${i < v ? ' on' : ''}`, style: i < v ? { background: color } : {},
+      title: `Set to ${i + 1 === v ? i : i + 1}`, onclick: () => onpick(i + 1 === v ? i : i + 1) })));
+  };
+  return el;
+}
+
+function teamBlock(side, sport) {
   const name = h('input', { type: 'text', class: 'name', placeholder: side === 'home' ? 'HOME' : 'AWAY', onchange: (e) => scoreboard({ teams: { [side]: { name: e.target.value } } }) });
   const color = h('input', { type: 'color', title: 'Team color', oninput: debounce((e) => scoreboard({ teams: { [side]: { color: e.target.value } } }), 250) });
   const logo = h('div', { class: 'logo', title: 'Choose a logo (right-click to remove)', onclick: () => call('pick_logo', { team: side }).catch(() => {}), oncontextmenu: (e) => { e.preventDefault(); call('clear_logo', { team: side }).catch(() => {}); } }, '+');
   const score = h('div', { class: 'score' });
   const fouls = h('b');
   const bonus = h('span', { class: 'badge', hidden: true }, 'BONUS');
+  const timeouts = h('b');
   const src = h('div', { class: 'src' });
+  // Football: a touchdown, field goal, two points (a safety or a conversion), one (the kick).
+  const adds = sport === 'football' ? [6, 3, 2, 1] : isBaseball(sport) ? [1, 2] : [1, 2, 3];
+  const ball = sport === 'football' ? h('button', { class: 'btn small ball', title: 'This team has the ball (click again: nobody)',
+    onclick: () => act({ type: 'possession', team: S.scoreboard.display[side].possession ? null : side }) }, 'Has the ball') : null;
+  const batting = isBaseball(sport) ? h('span', { class: 'badge', hidden: true }, 'AT BAT') : null;
+  const setScore = h('button', { class: 'btn small', onclick: async () => { const v = await askText(`${side === 'home' ? 'Home' : 'Away'} ${isBaseball(sport) ? 'runs' : 'score'}`, String(S.scoreboard.display[side].score), { ok: 'Set' }); if (v !== null && /^\d+$/.test(v.trim())) act({ type: 'set-score', team: side, value: Number(v.trim()) }); } }, isBaseball(sport) ? 'Set runs…' : 'Set score…');
+  const extra = sport === 'football'
+    ? h('div', { class: 'fouls' }, 'Timeouts',
+      h('button', { class: 'btn icon', title: 'A timeout used', onclick: () => act({ type: 'timeouts', team: side, delta: -1 }) }, '−'),
+      timeouts,
+      h('button', { class: 'btn icon', title: 'One back', onclick: () => act({ type: 'timeouts', team: side, delta: 1 }) }, '+'),
+      h('span', { class: 'grow' }), setScore)
+    : isBaseball(sport)
+      ? h('div', { class: 'fouls' }, batting, h('span', { class: 'grow' }), setScore)
+      : h('div', { class: 'fouls' }, 'Fouls',
+        h('button', { class: 'btn icon', onclick: () => act({ type: 'fouls', team: side, delta: -1 }) }, '−'),
+        fouls,
+        h('button', { class: 'btn icon', onclick: () => act({ type: 'fouls', team: side, delta: 1 }) }, '+'),
+        bonus,
+        h('span', { class: 'grow' }), setScore);
   const root = h('div', { class: 'team' },
     h('div', { class: 'head' }, logo, name, color),
     score,
-    h('div', { class: 'btns c4' },
-      [1, 2, 3].map((n) => h('button', { class: 'btn', onclick: () => act({ type: 'score', team: side, delta: n }) }, `+${n}`)),
+    h('div', { class: `btns c${adds.length + 1}` },
+      adds.map((n) => h('button', { class: 'btn', onclick: () => act({ type: 'score', team: side, delta: n }) }, `+${n}`)),
       h('button', { class: 'btn', onclick: () => act({ type: 'score', team: side, delta: -1 }) }, '−1')),
-    h('div', { class: 'fouls' }, 'Fouls',
-      h('button', { class: 'btn icon', onclick: () => act({ type: 'fouls', team: side, delta: -1 }) }, '−'),
-      fouls,
-      h('button', { class: 'btn icon', onclick: () => act({ type: 'fouls', team: side, delta: 1 }) }, '+'),
-      bonus,
-      h('span', { class: 'grow' }),
-      h('button', { class: 'btn small', onclick: async () => { const v = await askText(`${side === 'home' ? 'Home' : 'Away'} score`, String(S.scoreboard.display[side].score), { ok: 'Set' }); if (v !== null && /^\d+$/.test(v.trim())) act({ type: 'set-score', team: side, value: Number(v.trim()) }); } }, 'Set score…')),
+    ball && h('div', { class: 'row', style: { marginTop: '8px' } }, ball),
+    extra,
     src);
-  return { root, name, color, logo, score, fouls, bonus, src };
+  return { root, name, color, logo, score, fouls, bonus, timeouts, ball, batting, src };
+}
+
+/** Football's down, distance, ball on and flag. */
+function footballPanel() {
+  const down = h('div');
+  const toGo = h('b', { class: 'val' });
+  const ballOn = h('input', { type: 'number', min: 1, max: 50, placeholder: '–', title: 'The yard line, 1 to 50 (empty hides it)', onchange: (e) => act({ type: 'ball-on', value: e.target.value }) });
+  const step = (d) => {
+    const cur = parseInt(S.scoreboard.display.toGo, 10);
+    act({ type: 'to-go', value: String(isNaN(cur) ? 10 : Math.min(99, Math.max(1, cur + d))) });
+  };
+  const flag = h('button', { class: 'btn flag', title: 'A flag on the play', onclick: () => act({ type: 'flag', on: !S.scoreboard.display.flag }) }, 'Flag');
+  const root = h('div', { class: 'sport-panel' },
+    h('div', { class: 'grp' }, h('span', { class: 'dim' }, 'Down'), down),
+    h('div', { class: 'grp' }, h('span', { class: 'dim' }, 'To go'),
+      h('button', { class: 'btn icon', onclick: () => step(-1) }, '−'), toGo, h('button', { class: 'btn icon', onclick: () => step(1) }, '+'),
+      h('button', { class: 'btn small', onclick: () => act({ type: 'to-go', value: 'Goal' }) }, 'Goal')),
+    h('div', { class: 'grp' }, h('span', { class: 'dim' }, 'Ball on'), ballOn),
+    h('button', { class: 'btn', title: 'A new set of downs', onclick: () => act({ type: 'first-down' }) }, '1st & 10'),
+    flag);
+  return { root, down, toGo, ballOn, flag };
+}
+
+/** Baseball and softball: the inning, the count, outs and runners. */
+function baseballPanel() {
+  const inning = h('b', { class: 'val' });
+  const half = h('div');
+  const count = (balls, strikes) => act({ type: 'count', balls, strikes });
+  const balls = dots(3, (v) => count(v, Number(S.scoreboard.display.strikes) || 0));
+  const strikes = dots(2, (v) => count(Number(S.scoreboard.display.balls) || 0, v));
+  const outs = dots(3, (v) => act({ type: 'outs', delta: v - (Number(S.scoreboard.display.outs) || 0) }));
+  const base = (n, label) => h('button', { class: `base b${n}`, title: `Runner on ${label}`, onclick: () => act({ type: 'base', base: n }) }, h('span', {}));
+  const bases = { 1: base(1, 'first'), 2: base(2, 'second'), 3: base(3, 'third') };
+  const root = h('div', { class: 'sport-panel baseball' },
+    h('div', { class: 'grp' }, h('span', { class: 'dim' }, 'Inning'),
+      h('button', { class: 'btn icon', title: 'Previous inning', onclick: () => act({ type: 'inning', delta: -1 }) }, '‹'),
+      inning,
+      h('button', { class: 'btn icon', title: 'Next inning', onclick: () => act({ type: 'inning', delta: 1 }) }, '›'),
+      half,
+      h('button', { class: 'btn small', title: 'Three outs: the next half-inning', onclick: () => act({ type: 'half-inning', delta: 1 }) }, 'Next half')),
+    h('div', { class: 'grp' }, h('span', { class: 'dim' }, 'Balls'), balls, h('button', { class: 'btn', onclick: () => act({ type: 'pitch', result: 'ball' }) }, 'Ball')),
+    h('div', { class: 'grp' }, h('span', { class: 'dim' }, 'Strikes'), strikes,
+      h('button', { class: 'btn', onclick: () => act({ type: 'pitch', result: 'strike' }) }, 'Strike'),
+      h('button', { class: 'btn', title: 'A strike, but never the third', onclick: () => act({ type: 'pitch', result: 'foul' }) }, 'Foul')),
+    h('div', { class: 'grp' }, h('button', { class: 'btn small', title: 'Back to 0-0', onclick: () => count(0, 0) }, 'New batter')),
+    h('div', { class: 'grp' }, h('span', { class: 'dim' }, 'Outs'), outs,
+      h('button', { class: 'btn', title: 'An out (the third ends the half-inning)', onclick: () => act({ type: 'outs', delta: 1 }) }, 'Out')),
+    h('div', { class: 'grp' }, h('span', { class: 'dim' }, 'On base'), h('div', { class: 'diamond' }, bases[3], bases[2], bases[1]),
+      h('button', { class: 'btn small', onclick: () => act({ type: 'clear-bases' }) }, 'Clear')));
+  return { root, inning, half, balls, strikes, outs, bases };
 }
 
 function buildGame() {
   const page = document.getElementById('tab-game');
+  const sport = (S && S.scoreboard.config.sport) || 'basketball';
   const feedSel = h('select', { onchange: (e) => { previewFeed = e.target.value; G.img.dataset.src = ''; updateGame(); } });
   const img = h('img', { alt: '' });
   const empty = h('div', { class: 'empty' });
   const chips = h('span', { class: 'outputs-chips' });
   const onair = h('button', { class: 'onair', onclick: () => act({ type: 'on-air', on: !S.scoreboard.display.visible }) });
-  const home = teamBlock('home');
-  const away = teamBlock('away');
+  const sportSeg = h('div');
+  const home = teamBlock('home', sport);
+  const away = teamBlock('away', sport);
   const clock = h('div', { class: 'clock' });
   const period = h('div', { class: 'period' });
   const startStop = h('button', { class: 'btn big primary', onclick: () => act({ type: 'clock', op: 'toggle' }) });
@@ -280,21 +382,30 @@ function buildGame() {
     show[key] = h('input', { type: 'checkbox', onchange: (e) => scoreboard({ show: { [key]: e.target.checked } }) });
     return h('label', { class: 'check' }, h('span', { class: 'switch' }, show[key], h('span')), label);
   };
+  const look = h('select', { class: 'grow', title: 'Which scorebug design', onchange: (e) => {
+    const bug = S.show && S.show.scorebug;
+    if (bug) call('show', { action: { type: 'save', item: Object.assign({}, bug, { template: e.target.value }), list: '' } }).catch(() => {});
+  } });
   const position = h('div');
   const scale = h('input', { type: 'range', min: 50, max: 150, step: 5, class: 'grow', oninput: debounce((e) => scoreboard({ layout: { scale: Number(e.target.value) } }), 120) });
   const sources = h('tbody');
   const qr = h('div', { class: 'qr' });
   const link = h('code', { class: 'small' });
+  const fb = sport === 'football' ? footballPanel() : null;
+  const bb = isBaseball(sport) ? baseballPanel() : null;
+  const shotName = sport === 'football' ? 'Play clock' : 'Shot clock';
+  const shotValues = sport === 'football' ? ['40', '25'] : ['30', '24', '14'];
 
   const readerOff = h('div', {});
   page.replaceChildren(h('div', { class: 'game' },
     h('div', {},
       h('div', { class: 'card' },
+        h('div', { class: 'row sport-row' }, h('span', { class: 'dim' }, 'Sport'), sportSeg),
         h('div', { class: 'teams' }, home.root, away.root),
-        h('div', { class: 'clockrow' },
+        !bb && h('div', { class: 'clockrow' },
           h('div', {}, clock, h('div', { class: 'row' }, period,
-            h('button', { class: 'btn icon', title: 'Previous period', onclick: () => act({ type: 'period', delta: -1 }) }, '‹'),
-            h('button', { class: 'btn icon', title: 'Next period', onclick: () => act({ type: 'period', delta: 1 }) }, '›'))),
+            h('button', { class: 'btn icon', title: sport === 'football' ? 'Previous quarter' : 'Previous period', onclick: () => act({ type: 'period', delta: -1 }) }, '‹'),
+            h('button', { class: 'btn icon', title: sport === 'football' ? 'Next quarter' : 'Next period', onclick: () => act({ type: 'period', delta: 1 }) }, '›'))),
           h('div', { class: 'row wrap' },
             startStop,
             h('button', { class: 'btn', onclick: () => act({ type: 'clock', op: 'adjust', seconds: -1 }) }, '−1s'),
@@ -302,21 +413,26 @@ function buildGame() {
             h('button', { class: 'btn', onclick: async () => { const v = await askText('Game clock (m:ss)', S.scoreboard.display.clock, { ok: 'Set' }); if (v) act({ type: 'clock', op: 'set', value: v.trim() }); } }, 'Set…'),
             h('button', { class: 'btn', onclick: () => act({ type: 'clock', op: 'reset' }) }, 'Reset')),
           h('div', {},
-            h('div', { class: 'row' }, h('span', { class: 'dim' }, 'Shot clock'), shot),
-            h('div', { class: 'row' }, ['30', '24', '14'].map((v) => h('button', { class: 'btn', onclick: () => act({ type: 'shot-clock', value: v }) }, v)),
-              h('button', { class: 'btn', onclick: () => act({ type: 'shot-clock', value: '' }) }, 'Off'))))),
+            h('div', { class: 'row' }, h('span', { class: 'dim' }, shotName), shot),
+            h('div', { class: 'row' }, shotValues.map((v) => h('button', { class: 'btn', onclick: () => act({ type: 'shot-clock', value: v }) }, v)),
+              h('button', { class: 'btn', onclick: () => act({ type: 'shot-clock', value: '' }) }, 'Off')))),
+        fb && fb.root,
+        bb && bb.root),
       h('div', { class: 'card' },
         h('h2', {}, 'On the scorebug'),
-        h('div', { class: 'row' }, h('span', { class: 'dim' }, 'Caption'), caption),
-        h('div', { class: 'row wrap', style: { marginTop: '10px', gap: '18px' } }, showSwitch('caption', 'Show the caption'), showSwitch('fouls', 'Fouls'), showSwitch('shotClock', 'Shot clock'),
+        h('div', { class: 'row' }, h('span', { class: 'dim' }, 'Look'), look),
+        h('div', { class: 'row', style: { marginTop: '10px' } }, h('span', { class: 'dim' }, 'Caption'), caption),
+        h('div', { class: 'row wrap', style: { marginTop: '10px', gap: '18px' } }, showSwitch('caption', 'Show the caption'),
+          sport === 'basketball' && showSwitch('fouls', 'Fouls'), !bb && showSwitch('shotClock', shotName),
           h('span', { class: 'grow' }), position),
         h('div', { class: 'row', style: { marginTop: '10px' } }, h('span', { class: 'dim' }, 'Size'), scale)),
       h('div', { class: 'card' },
         h('h2', {}, 'Game'),
         h('div', { class: 'row wrap' },
-          h('button', { class: 'btn', onclick: async () => { if (await ask('Start a new game? Scores, fouls, the period and the clock reset.', { ok: 'New game', danger: true })) act({ type: 'new-game' }); } }, 'New game'),
+          h('button', { class: 'btn', onclick: async () => { if (await ask(`Start a new game? ${bb ? 'Runs, the inning, the count, outs and runners' : sport === 'football' ? 'Scores, timeouts, downs, the quarter and the clock' : 'Scores, fouls, the period and the clock'} reset.`, { ok: 'New game', danger: true })) act({ type: 'new-game' }); } }, 'New game'),
           h('button', { class: 'btn', onclick: () => act({ type: 'swap-teams' }) }, 'Swap sides'),
-          h('button', { class: 'btn', onclick: () => act({ type: 'reset-fouls' }) }, 'Reset fouls')))),
+          sport === 'basketball' && h('button', { class: 'btn', onclick: () => act({ type: 'reset-fouls' }) }, 'Reset fouls'),
+          sport === 'football' && h('button', { class: 'btn', title: 'Both teams back to their full timeouts (the second half)', onclick: () => act({ type: 'reset-timeouts' }) }, 'Reset timeouts')))),
     h('div', {},
       h('div', { class: 'card' },
         h('div', { class: 'row', style: { marginBottom: '10px' } }, h('h2', { style: { margin: 0 } }, 'Output'), feedSel, h('span', { class: 'grow' })),
@@ -331,7 +447,7 @@ function buildGame() {
         h('h2', {}, 'Score from a phone'),
         h('div', { class: 'row', style: { alignItems: 'flex-start', gap: '12px' } }, qr,
           h('div', { class: 'grow' }, h('div', { class: 'dim small' }, 'Scan with a phone or tablet on the same Wi-Fi.'), h('div', { class: 'spacer' }), link))))));
-  G = { feedSel, img, empty, chips, onair, home, away, clock, period, startStop, shot, caption, show, position, scale, sources, qr, link, readerOff };
+  G = { sport, feedSel, img, empty, chips, onair, sportSeg, home, away, clock, period, startStop, shot, caption, show, look, position, scale, sources, qr, link, readerOff, fb, bb };
 }
 
 function chipsFor(st, id) {
@@ -355,10 +471,11 @@ function chipsFor(st, id) {
 }
 
 function updateGame() {
-  if (!G) buildGame();
   const sb = S.scoreboard;
   const d = sb.display;
   const cfg = sb.config;
+  // Another sport has other controls.
+  if (!G || G.sport !== cfg.sport) buildGame();
   const feeds = S.settings.feeds;
   if (!feeds.find((f) => f.id === previewFeed)) previewFeed = feeds[0]?.id || null;
   if (G.feedSel.options.length !== feeds.length || [...G.feedSel.options].some((o, i) => o.value !== feeds[i].id || o.text !== feeds[i].name)) {
@@ -381,6 +498,7 @@ function updateGame() {
   G.chips.replaceChildren(...chipsFor(feedStatus(previewFeed), previewFeed));
   G.onair.textContent = d.visible ? 'ON AIR — click to take it off' : 'Put the scorebug on air';
   G.onair.classList.toggle('on', d.visible);
+  G.sportSeg.replaceChildren(seg(SPORTS, cfg.sport, (v) => setSport(v)));
 
   for (const side of ['home', 'away']) {
     const t = G[side];
@@ -392,6 +510,9 @@ function updateGame() {
     t.score.textContent = td.score;
     t.fouls.textContent = td.fouls;
     t.bonus.hidden = !td.bonus;
+    t.timeouts.textContent = td.timeouts;
+    if (t.ball) t.ball.classList.toggle('on', !!td.possession);
+    if (t.batting) t.batting.hidden = !td.possession;
     const logo = tc.logo ? `url("${local(`/logo/${side}`)}&v=${tc.logo}")` : '';
     if (t.logo.style.backgroundImage !== logo) t.logo.style.backgroundImage = logo;
     t.logo.classList.toggle('has', !!tc.logo);
@@ -403,8 +524,32 @@ function updateGame() {
   G.period.textContent = d.period;
   G.startStop.textContent = sb.clockRunning ? 'Stop clock' : 'Start clock';
   G.shot.textContent = d.shotClock || '–';
+  if (G.fb) {
+    const n = { '1st': '1', '2nd': '2', '3rd': '3', '4th': '4' }[d.down] || '0';
+    G.fb.down.replaceChildren(seg([['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th'], ['0', '—']], n, (v) => act({ type: 'down', value: Number(v) })));
+    G.fb.toGo.textContent = d.toGo || '–';
+    setFocusSafe(G.fb.ballOn, d.ballOn || '');
+    G.fb.flag.classList.toggle('on', !!d.flag);
+  }
+  if (G.bb) {
+    G.bb.inning.textContent = d.inning;
+    G.bb.half.replaceChildren(seg([['top', '▲ Top'], ['bottom', '▼ Bottom']], d.top ? 'top' : 'bottom', (v) => {
+      if ((v === 'top') !== d.top) act({ type: 'half-inning', delta: v === 'top' ? -1 : 1 });
+    }));
+    G.bb.balls.set(Number(d.balls) || 0, '#4ade80');
+    G.bb.strikes.set(Number(d.strikes) || 0, '#f87171');
+    G.bb.outs.set(Number(d.outs) || 0, '#fbbf24');
+    d.bases.forEach((on, i) => G.bb.bases[i + 1].classList.toggle('on', !!on));
+  }
   setFocusSafe(G.caption, cfg.caption || '');
-  for (const k of ['caption', 'fouls', 'shotClock']) G.show[k].checked = !!cfg.show[k];
+  for (const k of Object.keys(G.show)) G.show[k].checked = !!cfg.show[k];
+  const looks = scorebugLooks(cfg.sport);
+  const cur = S.show && S.show.scorebug && S.show.scorebug.template;
+  const sig = JSON.stringify([looks.map((t) => [t.id, t.name]), cur]);
+  if (G.look.dataset.sig !== sig) {
+    G.look.dataset.sig = sig;
+    G.look.replaceChildren(...looks.map((t) => h('option', { value: t.id, selected: t.id === cur }, t.name)));
+  }
   G.position.replaceChildren(seg([['bottom', 'Bottom'], ['top', 'Top'], ['center', 'Middle']], cfg.layout.position, (v) => scoreboard({ layout: { position: v } })));
   if (document.activeElement !== G.scale) G.scale.value = cfg.layout.scale;
 
@@ -415,7 +560,7 @@ function updateGame() {
       h('button', { class: 'btn', style: { marginTop: '8px' }, onclick: () => showTab('reader') }, 'Read the gym’s scoreboard instead…'));
   }
   G.sources.hidden = !reading;
-  G.sources.replaceChildren(...(!reading ? [] : FIELDS.map(([id, label]) => {
+  G.sources.replaceChildren(...(!reading ? [] : sportFields().map(([id, label]) => {
     const f = field(id) || {};
     const mode = (cfg.mode && cfg.mode[id]) || 'auto';
     const fromReader = f.source === 'reader';
@@ -652,9 +797,11 @@ function buildReader() {
     sourceBody = h('div', {},
       h('div', { class: 'field' }, h('label', {}, 'Address'), h('input', { type: 'url', value: r.url, onchange: (e) => setR('url', e.target.value, false) })),
       h('div', { class: 'help' }, 'ScoreSight’s feed is http://127.0.0.1:18099/xml. Below, the name each number has in the feed.'),
-      FIELDS.map(([id, label]) => h('div', { class: 'field' }, h('label', {}, label), h('input', { type: 'text', value: r.feedMap[id] || '', onchange: (e) => { r.feedMap[id] = e.target.value; saveReader(); } }))));
+      sportFields().map(([id, label]) => h('div', { class: 'field' }, h('label', {}, label), h('input', { type: 'text', value: r.feedMap[id] || '', onchange: (e) => { r.feedMap[id] = e.target.value; saveReader(); } }))));
   }
   const video = r.kind !== 'feed' && r.kind !== 'none';
+  const FIELDS = sportFields();
+  if (!FIELDS.some((f) => f[0] === R.selected)) R.selected = (FIELDS[0] || ['homeScore'])[0];
   const list = h('div', { class: 'fieldlist' }, FIELDS.map(([id, label, color]) => {
     const b = r.boxes.find((x) => x.field === id);
     const f = field(id) || {};
@@ -665,7 +812,7 @@ function buildReader() {
   }));
   const sel = r.boxes.find((x) => x.field === R.selected);
   const boxTools = video && h('div', { class: 'card' },
-    h('h2', {}, FIELDS.find((x) => x[0] === R.selected)[1]),
+    h('h2', {}, (FIELDS.find((x) => x[0] === R.selected) || ['', ''])[1]),
     !sel ? h('div', { class: 'dim' }, 'Drag on the video to draw a box around these digits.') : h('div', {},
       h('div', { class: 'field' }, h('label', {}, 'Digits'), seg([['segments', 'Seven-segment'], ['text', 'Printed or matrix']], sel.style, (v) => { sel.style = v; saveReader(); buildReader(); })),
       sel.style === 'segments' && h('div', { class: 'field' }, h('label', {}, 'Lean'), h('div', { class: 'row' },
@@ -704,9 +851,9 @@ function attachBoxEditor(vid) {
     return [Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), Math.min(1, Math.max(0, (e.clientY - b.top) / b.height))];
   };
   for (const b of r.boxes) {
-    const color = (FIELDS.find((f) => f[0] === b.field) || [])[2] || '#3e8ef7';
+    const color = FIELD_COLORS[b.field] || '#3e8ef7';
     const el = h('div', { class: `box${b.field === R.selected ? ' sel' : ''}`, style: { left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, '--c': color } },
-      h('span', { class: 'tag' }, (FIELDS.find((f) => f[0] === b.field) || [])[1], ' ', h('span', { 'data-boxread': b.field })),
+      h('span', { class: 'tag' }, (sportFields().find((f) => f[0] === b.field) || [])[1], ' ', h('span', { 'data-boxread': b.field })),
       h('span', { class: 'grip' }));
     el.style.setProperty('--c', color);
     el.addEventListener('mousedown', (e) => {
@@ -741,7 +888,7 @@ function attachBoxEditor(vid) {
   vid.addEventListener('mousedown', (e) => {
     const [sx, sy] = pos(e);
     const ghost = h('div', { class: 'box sel' });
-    const color = (FIELDS.find((f) => f[0] === R.selected) || [])[2];
+    const color = FIELD_COLORS[R.selected];
     ghost.style.setProperty('--c', color);
     vid.append(ghost);
     let rect = null;

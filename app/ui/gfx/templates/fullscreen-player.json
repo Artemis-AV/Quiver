@@ -1,0 +1,504 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "fullscreen-player",
+ "name": "Player spotlight",
+ "category": "fullscreen",
+ "layer": "fullscreen",
+ "description": "One player, big: photo, number, name, details and up to four stats (player of the game, senior night).",
+ "origin": [
+  960,
+  530
+ ],
+ "fields": [
+  {
+   "id": "team",
+   "label": "Team",
+   "type": "team",
+   "default": "home"
+  },
+  {
+   "id": "photo",
+   "label": "Photo",
+   "type": "image",
+   "default": "/gfx/samples/player.png"
+  },
+  {
+   "id": "number",
+   "label": "Number",
+   "type": "text",
+   "default": "23"
+  },
+  {
+   "id": "name",
+   "label": "Name",
+   "type": "text",
+   "default": "Jordan Smith"
+  },
+  {
+   "id": "details",
+   "label": "Details",
+   "type": "text",
+   "default": "Senior \u00b7 Guard"
+  },
+  {
+   "id": "heading",
+   "label": "Heading",
+   "type": "text",
+   "default": "Player of the game"
+  },
+  {
+   "id": "stats",
+   "label": "Stats: number, label (one a line)",
+   "type": "textarea",
+   "default": "18, Points\n7, Rebounds\n4, Assists\n3, Steals"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 350
+ },
+ "elements": [
+  {
+   "id": "card",
+   "type": "rect",
+   "x": 330,
+   "y": 190,
+   "w": 1260,
+   "h": 680,
+   "fill": "rgba(12,14,18,.92)",
+   "shadow": {
+    "y": 14,
+    "blur": 40,
+    "color": "rgba(0,0,0,.45)"
+   },
+   "in": {
+    "preset": "fade",
+    "duration": 400
+   }
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "photo-panel",
+   "clip": true,
+   "in": {
+    "preset": "wipe-up",
+    "duration": 600,
+    "delay": 150
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 330,
+     "y": 190,
+     "w": 480,
+     "h": 680,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "{team.color|mix:#fff:0.8}"
+       ],
+       [
+        0.25,
+        "{team.color}"
+       ],
+       [
+        1,
+        "{team.color|mix:#000:0.45}"
+       ]
+      ]
+     }
+    },
+    {
+     "id": "watermark",
+     "type": "text",
+     "x": 330,
+     "y": 250,
+     "w": 480,
+     "h": 360,
+     "text": "{number}",
+     "weight": 900,
+     "size": 340,
+     "color": "{team.color|ink}",
+     "opacity": 0.14,
+     "fit": "shrink"
+    },
+    {
+     "id": "photo",
+     "type": "image",
+     "x": 330,
+     "y": 230,
+     "w": 480,
+     "h": 640,
+     "src": "{photo}",
+     "fit": "contain",
+     "align": "50% 100%"
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "heading-line",
+   "in": {
+    "preset": "wipe-right",
+    "duration": 450,
+    "delay": 350
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 810,
+     "y": 240,
+     "w": 10,
+     "h": 64,
+     "fill": "{team.color|mix:#fff:0.75}"
+    },
+    {
+     "id": "heading",
+     "type": "text",
+     "x": 860,
+     "y": 240,
+     "w": 700,
+     "h": 64,
+     "text": "{heading}",
+     "show": "{heading}",
+     "align": "left",
+     "weight": 800,
+     "size": 30,
+     "spacing": 0.14,
+     "case": "upper",
+     "color": "{team.color|mix:#fff:0.55}"
+    }
+   ]
+  },
+  {
+   "id": "name",
+   "type": "text",
+   "x": 860,
+   "y": 310,
+   "w": 720,
+   "h": 120,
+   "text": "{name}",
+   "align": "left",
+   "weight": 900,
+   "size": 96,
+   "case": "upper",
+   "color": "#fff",
+   "in": {
+    "preset": "slide-right",
+    "distance": 40,
+    "duration": 500,
+    "delay": 450
+   }
+  },
+  {
+   "id": "number-details",
+   "type": "text",
+   "x": 860,
+   "y": 440,
+   "w": 720,
+   "h": 56,
+   "text": "#{number}  \u00b7  {details}",
+   "align": "left",
+   "weight": 700,
+   "size": 36,
+   "spacing": 0.04,
+   "case": "upper",
+   "color": "#cfcfcf",
+   "in": {
+    "preset": "fade",
+    "duration": 450,
+    "delay": 600
+   }
+  },
+  {
+   "id": "team-name",
+   "type": "text",
+   "x": 860,
+   "y": 504,
+   "w": 720,
+   "h": 44,
+   "text": "{team.name}",
+   "align": "left",
+   "weight": 800,
+   "size": 26,
+   "spacing": 0.14,
+   "case": "upper",
+   "color": "rgba(255,255,255,.55)",
+   "in": {
+    "preset": "fade",
+    "duration": 450,
+    "delay": 650
+   }
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "stat-1",
+   "show": "{stats|line:0}",
+   "in": {
+    "preset": "pop",
+    "duration": 500,
+    "delay": 700
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 860,
+     "y": 600,
+     "w": 164,
+     "h": 180,
+     "fill": "rgba(255,255,255,.06)",
+     "border": {
+      "width": 1,
+      "color": "rgba(255,255,255,.12)"
+     }
+    },
+    {
+     "type": "rect",
+     "x": 860,
+     "y": 600,
+     "w": 164,
+     "h": 6,
+     "fill": "{team.color|mix:#fff:0.75}"
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 620,
+     "w": 164,
+     "h": 96,
+     "text": "{stats|line:0|part:0}",
+     "weight": 900,
+     "size": 76,
+     "tabular": true,
+     "color": "#fff",
+     "fit": "shrink",
+     "padding": 8
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 718,
+     "w": 164,
+     "h": 40,
+     "text": "{stats|line:0|part:1}",
+     "weight": 800,
+     "size": 20,
+     "spacing": 0.1,
+     "case": "upper",
+     "color": "{team.color|mix:#fff:0.55}",
+     "padding": 8
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "stat-2",
+   "show": "{stats|line:1}",
+   "in": {
+    "preset": "pop",
+    "duration": 500,
+    "delay": 820
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 1038,
+     "y": 600,
+     "w": 164,
+     "h": 180,
+     "fill": "rgba(255,255,255,.06)",
+     "border": {
+      "width": 1,
+      "color": "rgba(255,255,255,.12)"
+     }
+    },
+    {
+     "type": "rect",
+     "x": 1038,
+     "y": 600,
+     "w": 164,
+     "h": 6,
+     "fill": "{team.color|mix:#fff:0.75}"
+    },
+    {
+     "type": "text",
+     "x": 1038,
+     "y": 620,
+     "w": 164,
+     "h": 96,
+     "text": "{stats|line:1|part:0}",
+     "weight": 900,
+     "size": 76,
+     "tabular": true,
+     "color": "#fff",
+     "fit": "shrink",
+     "padding": 8
+    },
+    {
+     "type": "text",
+     "x": 1038,
+     "y": 718,
+     "w": 164,
+     "h": 40,
+     "text": "{stats|line:1|part:1}",
+     "weight": 800,
+     "size": 20,
+     "spacing": 0.1,
+     "case": "upper",
+     "color": "{team.color|mix:#fff:0.55}",
+     "padding": 8
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "stat-3",
+   "show": "{stats|line:2}",
+   "in": {
+    "preset": "pop",
+    "duration": 500,
+    "delay": 940
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 1216,
+     "y": 600,
+     "w": 164,
+     "h": 180,
+     "fill": "rgba(255,255,255,.06)",
+     "border": {
+      "width": 1,
+      "color": "rgba(255,255,255,.12)"
+     }
+    },
+    {
+     "type": "rect",
+     "x": 1216,
+     "y": 600,
+     "w": 164,
+     "h": 6,
+     "fill": "{team.color|mix:#fff:0.75}"
+    },
+    {
+     "type": "text",
+     "x": 1216,
+     "y": 620,
+     "w": 164,
+     "h": 96,
+     "text": "{stats|line:2|part:0}",
+     "weight": 900,
+     "size": 76,
+     "tabular": true,
+     "color": "#fff",
+     "fit": "shrink",
+     "padding": 8
+    },
+    {
+     "type": "text",
+     "x": 1216,
+     "y": 718,
+     "w": 164,
+     "h": 40,
+     "text": "{stats|line:2|part:1}",
+     "weight": 800,
+     "size": 20,
+     "spacing": 0.1,
+     "case": "upper",
+     "color": "{team.color|mix:#fff:0.55}",
+     "padding": 8
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "stat-4",
+   "show": "{stats|line:3}",
+   "in": {
+    "preset": "pop",
+    "duration": 500,
+    "delay": 1060
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 1394,
+     "y": 600,
+     "w": 164,
+     "h": 180,
+     "fill": "rgba(255,255,255,.06)",
+     "border": {
+      "width": 1,
+      "color": "rgba(255,255,255,.12)"
+     }
+    },
+    {
+     "type": "rect",
+     "x": 1394,
+     "y": 600,
+     "w": 164,
+     "h": 6,
+     "fill": "{team.color|mix:#fff:0.75}"
+    },
+    {
+     "type": "text",
+     "x": 1394,
+     "y": 620,
+     "w": 164,
+     "h": 96,
+     "text": "{stats|line:3|part:0}",
+     "weight": 900,
+     "size": 76,
+     "tabular": true,
+     "color": "#fff",
+     "fit": "shrink",
+     "padding": 8
+    },
+    {
+     "type": "text",
+     "x": 1394,
+     "y": 718,
+     "w": 164,
+     "h": 40,
+     "text": "{stats|line:3|part:1}",
+     "weight": 800,
+     "size": 20,
+     "spacing": 0.1,
+     "case": "upper",
+     "color": "{team.color|mix:#fff:0.55}",
+     "padding": 8
+    }
+   ]
+  }
+ ]
+}

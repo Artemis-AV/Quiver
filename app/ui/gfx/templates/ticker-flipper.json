@@ -1,0 +1,139 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "ticker-flipper",
+ "name": "Headline flipper",
+ "category": "ticker",
+ "layer": "ticker",
+ "description": "Along the bottom like the crawl, but one item at a time, flipping up: scores, announcements, sponsors.",
+ "origin": [
+  960,
+  1056
+ ],
+ "fields": [
+  {
+   "id": "label",
+   "label": "Label",
+   "type": "text",
+   "default": "Around the league"
+  },
+  {
+   "id": "items",
+   "label": "Items, one per line",
+   "type": "textarea",
+   "default": "Hornets 58, Tigers 49 \u00b7 Final\nEagles 61, Wolves 60 \u00b7 4th 1:12\nNext home game: Friday at 7:00 PM"
+  },
+  {
+   "id": "seconds",
+   "label": "Seconds each",
+   "type": "number",
+   "default": "6"
+  },
+  {
+   "id": "color",
+   "label": "Label color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "out": {
+  "preset": "slide-up",
+  "distance": 48,
+  "duration": 350
+ },
+ "elements": [
+  {
+   "type": "rect",
+   "x": 0,
+   "y": 1032,
+   "w": 1920,
+   "h": 48,
+   "fill": "rgba(10,10,10,.92)",
+   "in": {
+    "preset": "wipe-right",
+    "duration": 450
+   }
+  },
+  {
+   "id": "items",
+   "type": "rotator",
+   "kind": "text",
+   "x": 330,
+   "y": 1032,
+   "w": 1560,
+   "h": 48,
+   "items": "{items}",
+   "seconds": "{seconds}",
+   "transition": "push-up",
+   "align": "left",
+   "weight": 700,
+   "size": 27,
+   "spacing": 0.03,
+   "case": "upper",
+   "color": "#fff",
+   "in": {
+    "preset": "fade",
+    "duration": 300,
+    "delay": 400
+   }
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 1032,
+   "w": 310,
+   "h": 48,
+   "id": "label",
+   "in": {
+    "preset": "slide-right",
+    "distance": 40,
+    "duration": 450,
+    "delay": 100
+   },
+   "children": [
+    {
+     "type": "shape",
+     "shape": "slant",
+     "x": -24,
+     "y": 0,
+     "w": 334,
+     "h": 48,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "{color|mix:#fff:0.8}"
+       ],
+       [
+        0.15,
+        "{color}"
+       ],
+       [
+        1,
+        "{color|mix:#000:0.75}"
+       ]
+      ]
+     }
+    },
+    {
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "w": 290,
+     "h": 48,
+     "text": "{label}",
+     "weight": 900,
+     "size": 25,
+     "spacing": 0.1,
+     "case": "upper",
+     "color": "{color|ink}",
+     "padding": 16
+    }
+   ]
+  }
+ ]
+}

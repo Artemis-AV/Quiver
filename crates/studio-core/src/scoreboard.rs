@@ -1,4 +1,5 @@
-//! The scoreboard: team setup, what's on air, and the live values.
+//! The scoreboard: team setup, what's on air, and the live values, for
+//! basketball, football, baseball and softball.
 //!
 //! Each field is either `Auto` (read from the scoreboard reader when it has a
 //! reading) or `Manual` (set from the controls). An auto field the reader
@@ -11,7 +12,7 @@
 //! is deterministic and testable.
 
 use crate::clock::{clock_to_ms, ms_to_clock, PERIODS};
-use crate::fields::{clean, Field, Kind};
+use crate::fields::{clean, ordinal_of, Field, Kind};
 use crate::lenient::{clean_text, is_hex_color, lenient, merge};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -42,6 +43,104 @@ impl Side {
             Side::Away => Field::AwayFouls,
         }
     }
+}
+
+/// The sport being scored: which numbers there are, and their controls.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sport {
+    #[default]
+    Basketball,
+    Football,
+    Baseball,
+    Softball,
+}
+
+impl Sport {
+    /// The numbers this sport has, in the order the app lists them.
+    pub fn fields(self) -> &'static [Field] {
+        match self {
+            Sport::Basketball => &[Field::HomeScore, Field::AwayScore, Field::Clock, Field::Period, Field::ShotClock, Field::HomeFouls, Field::AwayFouls],
+            Sport::Football => &[
+                Field::HomeScore,
+                Field::AwayScore,
+                Field::Clock,
+                Field::Period,
+                Field::Down,
+                Field::ToGo,
+                Field::BallOn,
+                Field::ShotClock,
+                Field::HomeTimeouts,
+                Field::AwayTimeouts,
+            ],
+            Sport::Baseball | Sport::Softball => &[Field::HomeScore, Field::AwayScore, Field::Inning, Field::Balls, Field::Strikes, Field::Outs],
+        }
+    }
+
+    /// What a field is called in this sport.
+    pub fn label(self, f: Field) -> &'static str {
+        match (self, f) {
+            (Sport::Football, Field::Period) => "Quarter",
+            (Sport::Football, Field::ShotClock) => "Play clock",
+            (Sport::Baseball | Sport::Softball, Field::HomeScore) => "Home runs",
+            (Sport::Baseball | Sport::Softball, Field::AwayScore) => "Away runs",
+            _ => f.label(),
+        }
+    }
+
+    /// How long a period is, to start with.
+    pub fn period_length(self) -> &'static str {
+        match self {
+            Sport::Football => "12:00",
+            _ => "8:00",
+        }
+    }
+
+    pub fn is_baseball(self) -> bool {
+        matches!(self, Sport::Baseball | Sport::Softball)
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Sport::Basketball => "basketball",
+            Sport::Football => "football",
+            Sport::Baseball => "baseball",
+            Sport::Softball => "softball",
+        }
+    }
+}
+
+/// Which team has the ball (football).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Possession {
+    #[default]
+    None,
+    Home,
+    Away,
+}
+
+impl Possession {
+    fn of(side: Option<Side>) -> Possession {
+        match side {
+            Some(Side::Home) => Possession::Home,
+            Some(Side::Away) => Possession::Away,
+            None => Possession::None,
+        }
+    }
+    fn is(self, side: Side) -> bool {
+        matches!((self, side), (Possession::Home, Side::Home) | (Possession::Away, Side::Away))
+    }
+}
+
+/// What a pitch was (baseball and softball).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Pitch {
+    Ball,
+    Strike,
+    /// A strike, except it never makes the third one.
+    Foul,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -158,6 +257,44 @@ pub struct Manual {
     pub home_fouls: u32,
     #[serde(deserialize_with = "lenient")]
     pub away_fouls: u32,
+    // Football
+    /// 1st to 4th, or empty (no down: a kickoff or a try).
+    #[serde(deserialize_with = "lenient")]
+    pub down: String,
+    /// Yards to go, "Goal" or "Inches"; empty with no down.
+    #[serde(deserialize_with = "lenient")]
+    pub to_go: String,
+    /// The ball's yard line, 1 to 50; empty when it isn't shown.
+    #[serde(deserialize_with = "lenient")]
+    pub ball_on: String,
+    #[serde(deserialize_with = "lenient")]
+    pub home_timeouts: u32,
+    #[serde(deserialize_with = "lenient")]
+    pub away_timeouts: u32,
+    #[serde(deserialize_with = "lenient")]
+    pub possession: Possession,
+    /// A penalty flag is down.
+    #[serde(deserialize_with = "lenient")]
+    pub flag: bool,
+    // Baseball and softball
+    #[serde(deserialize_with = "lenient")]
+    pub inning: String,
+    /// The top of the inning (the away team bats).
+    #[serde(deserialize_with = "lenient")]
+    pub top: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub balls: u32,
+    #[serde(deserialize_with = "lenient")]
+    pub strikes: u32,
+    #[serde(deserialize_with = "lenient")]
+    pub outs: u32,
+    /// Runners on first, second and third.
+    #[serde(deserialize_with = "lenient")]
+    pub first: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub second: bool,
+    #[serde(deserialize_with = "lenient")]
+    pub third: bool,
 }
 
 impl Default for Manual {
@@ -170,6 +307,21 @@ impl Default for Manual {
             shot_clock: String::new(),
             home_fouls: 0,
             away_fouls: 0,
+            down: String::new(),
+            to_go: String::new(),
+            ball_on: String::new(),
+            home_timeouts: 3,
+            away_timeouts: 3,
+            possession: Possession::None,
+            flag: false,
+            inning: "1st".into(),
+            top: true,
+            balls: 0,
+            strikes: 0,
+            outs: 0,
+            first: false,
+            second: false,
+            third: false,
         }
     }
 }
@@ -184,6 +336,15 @@ impl Manual {
             Field::ShotClock => self.shot_clock.clone(),
             Field::HomeFouls => self.home_fouls.to_string(),
             Field::AwayFouls => self.away_fouls.to_string(),
+            Field::Down => self.down.clone(),
+            Field::ToGo => self.to_go.clone(),
+            Field::BallOn => self.ball_on.clone(),
+            Field::HomeTimeouts => self.home_timeouts.to_string(),
+            Field::AwayTimeouts => self.away_timeouts.to_string(),
+            Field::Inning => self.inning.clone(),
+            Field::Balls => self.balls.to_string(),
+            Field::Strikes => self.strikes.to_string(),
+            Field::Outs => self.outs.to_string(),
         }
     }
 
@@ -198,8 +359,50 @@ impl Manual {
             Field::ShotClock => self.shot_clock = v,
             Field::HomeFouls => self.home_fouls = v.parse().unwrap_or(0),
             Field::AwayFouls => self.away_fouls = v.parse().unwrap_or(0),
+            Field::Down => self.down = v,
+            Field::ToGo => self.to_go = v,
+            Field::BallOn => self.ball_on = v,
+            Field::HomeTimeouts => self.home_timeouts = v.parse().unwrap_or(0),
+            Field::AwayTimeouts => self.away_timeouts = v.parse().unwrap_or(0),
+            Field::Inning => self.inning = v,
+            Field::Balls => self.balls = v.parse().unwrap_or(0),
+            Field::Strikes => self.strikes = v.parse().unwrap_or(0),
+            Field::Outs => self.outs = v.parse().unwrap_or(0),
         }
         true
+    }
+
+    /// A new count for a new batter.
+    fn new_batter(&mut self) {
+        self.balls = 0;
+        self.strikes = 0;
+    }
+
+    /// Three outs: the next half-inning, with nobody on and no count.
+    fn next_half(&mut self, delta: i32) {
+        let n = self.inning_number() as i32;
+        let halves = (n - 1) * 2 + if self.top { 0 } else { 1 } + delta.signum();
+        let halves = halves.clamp(0, 2 * 30 - 1);
+        self.inning = ordinal_of((halves / 2 + 1) as u32);
+        self.top = halves % 2 == 0;
+        self.outs = 0;
+        self.new_batter();
+        self.first = false;
+        self.second = false;
+        self.third = false;
+    }
+
+    fn inning_number(&self) -> u32 {
+        self.inning.trim_end_matches(|c: char| c.is_ascii_alphabetic()).parse().unwrap_or(1).max(1)
+    }
+
+    fn set_empty(&mut self, f: Field) {
+        match f {
+            Field::Down => self.down.clear(),
+            Field::ToGo => self.to_go.clear(),
+            Field::BallOn => self.ball_on.clear(),
+            _ => {}
+        }
     }
 }
 
@@ -215,6 +418,8 @@ pub enum Mode {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ScoreboardConfig {
+    #[serde(deserialize_with = "lenient")]
+    pub sport: Sport,
     #[serde(deserialize_with = "lenient")]
     pub teams: Teams,
     #[serde(deserialize_with = "lenient")]
@@ -238,11 +443,15 @@ pub struct ScoreboardConfig {
     /// Readings that must agree before a possible misread goes on air.
     #[serde(deserialize_with = "lenient")]
     pub stable_reads: u32,
+    /// Football: each team's timeouts at the start (and the second half).
+    #[serde(deserialize_with = "lenient")]
+    pub timeouts: u32,
 }
 
 impl Default for ScoreboardConfig {
     fn default() -> Self {
         ScoreboardConfig {
+            sport: Sport::Basketball,
             teams: Teams::default(),
             show: Show::default(),
             caption: String::new(),
@@ -253,6 +462,7 @@ impl Default for ScoreboardConfig {
             manual: Manual::default(),
             mode: Field::ALL.iter().map(|f| (*f, Mode::Auto)).collect(),
             stable_reads: 2,
+            timeouts: 3,
         }
     }
 }
@@ -305,6 +515,27 @@ impl ScoreboardConfig {
         if !m.set(Field::ShotClock, &shot) {
             m.shot_clock.clear();
         }
+        // Football and baseball: what doesn't read as a valid value goes back
+        // to empty (or the start of the game).
+        for f in [Field::Down, Field::ToGo, Field::BallOn] {
+            let cur = m.get(f);
+            if !cur.is_empty() && !m.set(f, &cur) {
+                m.set_empty(f);
+            }
+        }
+        if m.ball_on.parse::<u32>().is_ok_and(|n| n > 50) {
+            m.ball_on.clear();
+        }
+        let inning = m.inning.clone();
+        if !m.set(Field::Inning, &inning) {
+            m.inning = "1st".into();
+        }
+        m.home_timeouts = m.home_timeouts.min(9);
+        m.away_timeouts = m.away_timeouts.min(9);
+        m.balls = m.balls.min(4);
+        m.strikes = m.strikes.min(3);
+        m.outs = m.outs.min(3);
+        self.timeouts = self.timeouts.min(9);
         for f in Field::ALL {
             self.mode.entry(f).or_insert(Mode::Auto);
         }
@@ -331,6 +562,10 @@ pub struct TeamDisplay {
     pub score: String,
     pub fouls: String,
     pub bonus: bool,
+    /// Football: timeouts left.
+    pub timeouts: String,
+    /// Football: this team has the ball. Baseball: this team is batting.
+    pub possession: bool,
 }
 
 /// What the scorebug shows.
@@ -348,6 +583,20 @@ pub struct Display {
     /// Empty when the shot clock is hidden or off.
     pub shot_clock: String,
     pub layout: Layout,
+    pub sport: Sport,
+    // Football
+    pub down: String,
+    pub to_go: String,
+    pub ball_on: String,
+    pub flag: bool,
+    // Baseball and softball
+    pub inning: String,
+    pub top: bool,
+    pub balls: String,
+    pub strikes: String,
+    pub outs: String,
+    /// Runners on first, second and third.
+    pub bases: [bool; 3],
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -383,6 +632,35 @@ pub enum Action {
     NewGame,
     ResetFouls,
     SwapTeams,
+    // Football
+    Timeouts { team: Side, delta: i32 },
+    /// Both teams' timeouts back to the full count (the second half).
+    ResetTimeouts,
+    /// Who has the ball; no team clears it.
+    Possession {
+        #[serde(default)]
+        team: Option<Side>,
+    },
+    /// 1 to 4; 0 clears the down (and the distance).
+    Down { value: u32 },
+    /// Yards to go: a number, "Goal" or "Inches".
+    ToGo { value: String },
+    /// The ball's yard line, 1 to 50, or empty.
+    BallOn { value: String },
+    /// A new set of downs: 1st and 10.
+    FirstDown,
+    Flag { on: bool },
+    // Baseball and softball
+    Pitch { result: Pitch },
+    /// Set the count.
+    Count { balls: u32, strikes: u32 },
+    Outs { delta: i32 },
+    /// Turn a runner on or off: 1, 2 or 3.
+    Base { base: u32 },
+    ClearBases,
+    /// The next (or previous) half-inning.
+    HalfInning { delta: i32 },
+    Inning { delta: i32 },
 }
 
 /// Does a new reading need confirming before it goes on air? Scores, fouls and
@@ -390,7 +668,7 @@ pub enum Action {
 /// a time is accepted at once, but a jump (or a misread) must read the same twice.
 pub fn needs_confirm(kind: Kind, prev: Option<&str>, next: &str) -> bool {
     match kind {
-        Kind::Score | Kind::Count | Kind::Period => true,
+        Kind::Score | Kind::Count | Kind::Period | Kind::Digit | Kind::Down | Kind::Yards | Kind::Inning => true,
         Kind::Clock => match prev {
             None => false,
             Some(p) => {
@@ -523,15 +801,22 @@ impl Scoreboard {
         let team = |side: Side| {
             let t = c.teams.get(side);
             let other_fouls: u32 = fouls(side.other()).parse().unwrap_or(0);
+            let timeouts = match side {
+                Side::Home => Field::HomeTimeouts,
+                Side::Away => Field::AwayTimeouts,
+            };
             TeamDisplay {
                 name: t.name.clone(),
                 color: t.color.clone(),
                 logo: t.logo.clone(),
                 score: self.value(side.score_field(), now),
                 fouls: fouls(side),
-                bonus: c.bonus_at > 0 && other_fouls >= c.bonus_at,
+                bonus: c.sport == Sport::Basketball && c.bonus_at > 0 && other_fouls >= c.bonus_at,
+                timeouts: self.value(timeouts, now),
+                possession: if c.sport.is_baseball() { c.manual.top == (side == Side::Away) } else { c.manual.possession.is(side) },
             }
         };
+        let m = &c.manual;
         Display {
             visible: c.show.bug,
             show_caption: c.show.caption && !c.caption.is_empty(),
@@ -541,17 +826,31 @@ impl Scoreboard {
             away: team(Side::Away),
             period: self.value(Field::Period, now),
             clock: self.value(Field::Clock, now),
-            shot_clock: if c.show.shot_clock { self.value(Field::ShotClock, now) } else { String::new() },
+            shot_clock: if c.show.shot_clock && !c.sport.is_baseball() { self.value(Field::ShotClock, now) } else { String::new() },
             layout: c.layout.clone(),
+            sport: c.sport,
+            down: self.value(Field::Down, now),
+            to_go: self.value(Field::ToGo, now),
+            ball_on: self.value(Field::BallOn, now),
+            flag: m.flag,
+            inning: self.value(Field::Inning, now),
+            top: m.top,
+            balls: self.value(Field::Balls, now),
+            strikes: self.value(Field::Strikes, now),
+            outs: self.value(Field::Outs, now),
+            bases: [m.first, m.second, m.third],
         }
     }
 
+    /// The sport's fields: their values and where they come from.
     pub fn field_status(&self, now: u64) -> Vec<FieldStatus> {
-        Field::ALL
+        let sport = self.cfg.sport;
+        sport
+            .fields()
             .iter()
             .map(|&f| FieldStatus {
                 field: Some(f),
-                label: f.label(),
+                label: sport.label(f),
                 source: Some(self.source(f)),
                 mode: self.cfg.mode.get(&f).copied().unwrap_or_default(),
                 value: self.value(f, now),
@@ -672,9 +971,22 @@ impl Scoreboard {
         }
         let clock_patched = patch.pointer("/manual/clock").is_some();
         let manual_clock = next.manual.clock.clone();
+        let new_sport = next.sport != before.sport;
+        if new_sport {
+            // Another sport: its own period length (unless it was changed),
+            // from the first period.
+            if next.period_length == before.sport.period_length() {
+                next.period_length = next.sport.period_length().into();
+            }
+            next.manual.period = "1st".into();
+            next.manual.shot_clock.clear();
+        }
         self.cfg = next;
         if clock_patched {
             self.set_clock(&manual_clock, false, now);
+        } else if new_sport {
+            let len = self.cfg.period_length.clone();
+            self.set_clock(&len, true, now);
         }
         self.changed(true);
         Ok(())
@@ -764,13 +1076,9 @@ impl Scoreboard {
             }
             Action::OnAir { on } => self.cfg.show.bug = *on,
             Action::NewGame => {
+                let timeouts = self.cfg.timeouts;
                 let m = &mut self.cfg.manual;
-                m.home_score = 0;
-                m.away_score = 0;
-                m.home_fouls = 0;
-                m.away_fouls = 0;
-                m.period = "1st".into();
-                m.shot_clock.clear();
+                *m = Manual { clock: m.clock.clone(), home_timeouts: timeouts, away_timeouts: timeouts, ..Manual::default() };
                 let len = self.cfg.period_length.clone();
                 self.set_clock(&len, true, now);
             }
@@ -784,7 +1092,17 @@ impl Scoreboard {
                 std::mem::swap(&mut c.teams.home, &mut c.teams.away);
                 std::mem::swap(&mut c.manual.home_score, &mut c.manual.away_score);
                 std::mem::swap(&mut c.manual.home_fouls, &mut c.manual.away_fouls);
-                for (h, a) in [(Field::HomeScore, Field::AwayScore), (Field::HomeFouls, Field::AwayFouls)] {
+                std::mem::swap(&mut c.manual.home_timeouts, &mut c.manual.away_timeouts);
+                c.manual.possession = match c.manual.possession {
+                    Possession::Home => Possession::Away,
+                    Possession::Away => Possession::Home,
+                    Possession::None => Possession::None,
+                };
+                if c.sport.is_baseball() {
+                    // The team that was batting still is.
+                    c.manual.top = !c.manual.top;
+                }
+                for (h, a) in [(Field::HomeScore, Field::AwayScore), (Field::HomeFouls, Field::AwayFouls), (Field::HomeTimeouts, Field::AwayTimeouts)] {
                     swap_keys(&mut c.mode, h, a);
                     swap_keys(&mut self.live, h, a);
                     swap_keys(&mut self.raw, h, a);
@@ -793,10 +1111,122 @@ impl Scoreboard {
                 }
                 self.pending.clear();
             }
+            Action::Timeouts { team, delta } => {
+                let m = &mut self.cfg.manual;
+                let t = match team {
+                    Side::Home => &mut m.home_timeouts,
+                    Side::Away => &mut m.away_timeouts,
+                };
+                *t = (*t as i64 + clamp(*delta) as i64).clamp(0, 9) as u32;
+            }
+            Action::ResetTimeouts => {
+                let n = self.cfg.timeouts;
+                self.cfg.manual.home_timeouts = n;
+                self.cfg.manual.away_timeouts = n;
+            }
+            Action::Possession { team } => self.cfg.manual.possession = Possession::of(*team),
+            Action::Down { value } => {
+                let m = &mut self.cfg.manual;
+                if *value == 0 {
+                    m.down.clear();
+                    m.to_go.clear();
+                } else {
+                    let Some(d) = clean(Kind::Down, &value.to_string()) else {
+                        return Err("A down is 1 to 4.".into());
+                    };
+                    m.down = d;
+                    if m.to_go.is_empty() {
+                        m.to_go = "10".into();
+                    }
+                }
+            }
+            Action::ToGo { value } => {
+                let v = value.trim();
+                if v.is_empty() {
+                    self.cfg.manual.to_go.clear();
+                } else if !self.cfg.manual.set(Field::ToGo, v) {
+                    return Err("Yards to go are 1 to 99, Goal or Inches.".into());
+                }
+            }
+            Action::BallOn { value } => {
+                let v = value.trim();
+                let ok = v.is_empty() || clean(Kind::Yards, v).and_then(|y| y.parse::<u32>().ok()).is_some_and(|n| n <= 50);
+                if !ok {
+                    return Err("The ball is on a yard line from 1 to 50.".into());
+                }
+                self.cfg.manual.ball_on = clean(Kind::Yards, v).unwrap_or_default();
+            }
+            Action::FirstDown => {
+                let m = &mut self.cfg.manual;
+                m.down = "1st".into();
+                m.to_go = "10".into();
+            }
+            Action::Flag { on } => self.cfg.manual.flag = *on,
+            Action::Pitch { result } => {
+                let m = &mut self.cfg.manual;
+                match result {
+                    Pitch::Ball => {
+                        m.balls += 1;
+                        if m.balls >= 4 {
+                            // A walk.
+                            m.new_batter();
+                        }
+                    }
+                    Pitch::Strike => {
+                        m.strikes += 1;
+                        if m.strikes >= 3 {
+                            // A strikeout.
+                            m.new_batter();
+                            self.add_outs(1);
+                        }
+                    }
+                    Pitch::Foul => m.strikes = (m.strikes + 1).min(2).max(m.strikes),
+                }
+            }
+            Action::Count { balls, strikes } => {
+                self.cfg.manual.balls = (*balls).min(3);
+                self.cfg.manual.strikes = (*strikes).min(2);
+            }
+            Action::Outs { delta } => self.add_outs(clamp(*delta)),
+            Action::Base { base } => {
+                let m = &mut self.cfg.manual;
+                match base {
+                    1 => m.first = !m.first,
+                    2 => m.second = !m.second,
+                    3 => m.third = !m.third,
+                    _ => return Err("Bases are 1, 2 and 3.".into()),
+                }
+            }
+            Action::ClearBases => {
+                let m = &mut self.cfg.manual;
+                m.first = false;
+                m.second = false;
+                m.third = false;
+            }
+            Action::HalfInning { delta } => self.cfg.manual.next_half(*delta),
+            Action::Inning { delta } => {
+                let m = &mut self.cfg.manual;
+                let n = (m.inning_number() as i64 + clamp(*delta) as i64).clamp(1, 30) as u32;
+                m.inning = ordinal_of(n);
+            }
         }
         self.cfg.normalize();
         self.changed(true);
         Ok(())
+    }
+
+    /// Outs, and with the third the side is retired: the next half-inning.
+    fn add_outs(&mut self, delta: i32) {
+        let m = &mut self.cfg.manual;
+        let outs = m.outs as i32 + delta;
+        if outs >= 3 {
+            m.next_half(1);
+        } else {
+            m.outs = outs.max(0) as u32;
+            if delta > 0 {
+                m.new_batter();
+            }
+        }
     }
 
     // ---- the manual game clock -----------------------------------------------------
@@ -1041,5 +1471,104 @@ mod tests {
         assert_eq!(c.mode[&Field::HomeScore], Mode::Auto);
         assert!(is_logo_name("home-0123abcd.png"));
         assert!(!is_logo_name("../evil.png"));
+    }
+
+    fn act(sb: &mut Scoreboard, a: serde_json::Value) {
+        let a: Action = serde_json::from_value(a).unwrap();
+        sb.act(&a, 0).unwrap();
+    }
+
+    #[test]
+    fn football_downs_timeouts_and_possession() {
+        let mut sb = Scoreboard::new(ScoreboardConfig::default());
+        sb.update(&json!({ "sport": "football" }), 0).unwrap();
+        assert_eq!(sb.cfg.period_length, "12:00", "a football quarter");
+        assert_eq!(sb.display(0).clock, "12:00");
+        act(&mut sb, json!({ "type": "first-down" }));
+        act(&mut sb, json!({ "type": "ball-on", "value": "35" }));
+        act(&mut sb, json!({ "type": "possession", "team": "away" }));
+        let d = sb.display(0);
+        assert_eq!((d.down.as_str(), d.to_go.as_str(), d.ball_on.as_str()), ("1st", "10", "35"));
+        assert!(d.away.possession && !d.home.possession);
+        act(&mut sb, json!({ "type": "down", "value": 3 }));
+        act(&mut sb, json!({ "type": "to-go", "value": "goal" }));
+        assert_eq!((sb.display(0).down.as_str(), sb.display(0).to_go.as_str()), ("3rd", "Goal"));
+        assert!(sb.act(&Action::BallOn { value: "60".into() }, 0).is_err());
+        assert!(sb.act(&Action::Down { value: 5 }, 0).is_err());
+        act(&mut sb, json!({ "type": "down", "value": 0 }));
+        assert_eq!((sb.display(0).down.as_str(), sb.display(0).to_go.as_str()), ("", ""), "no down: a kickoff");
+        act(&mut sb, json!({ "type": "timeouts", "team": "home", "delta": -1 }));
+        assert_eq!(sb.display(0).home.timeouts, "2");
+        act(&mut sb, json!({ "type": "reset-timeouts" }));
+        assert_eq!(sb.display(0).home.timeouts, "3");
+        act(&mut sb, json!({ "type": "flag", "on": true }));
+        assert!(sb.display(0).flag);
+        act(&mut sb, json!({ "type": "swap-teams" }));
+        assert!(sb.display(0).home.possession, "the ball stays with its team");
+        act(&mut sb, json!({ "type": "possession" }));
+        assert!(!sb.display(0).home.possession && !sb.display(0).away.possession);
+        // Fouls and the bonus are basketball's.
+        act(&mut sb, json!({ "type": "fouls", "team": "home", "delta": 9 }));
+        assert!(!sb.display(0).away.bonus);
+        let fields: Vec<&str> = sb.field_status(0).iter().map(|f| f.label).collect();
+        assert!(fields.contains(&"Play clock") && fields.contains(&"Down") && !fields.contains(&"Home fouls"));
+        act(&mut sb, json!({ "type": "new-game" }));
+        let d = sb.display(0);
+        assert_eq!((d.down.as_str(), d.home.timeouts.as_str(), d.period.as_str(), d.flag), ("", "3", "1st", false));
+    }
+
+    #[test]
+    fn baseball_count_outs_bases_and_innings() {
+        let mut sb = Scoreboard::new(ScoreboardConfig::default());
+        sb.update(&json!({ "sport": "softball" }), 0).unwrap();
+        let d = sb.display(0);
+        assert_eq!((d.inning.as_str(), d.top), ("1st", true));
+        assert!(d.away.possession, "the away team bats first");
+        assert_eq!(d.shot_clock, "", "no shot clock in baseball");
+        for _ in 0..3 {
+            act(&mut sb, json!({ "type": "pitch", "result": "ball" }));
+        }
+        act(&mut sb, json!({ "type": "pitch", "result": "strike" }));
+        act(&mut sb, json!({ "type": "pitch", "result": "foul" }));
+        act(&mut sb, json!({ "type": "pitch", "result": "foul" }));
+        assert_eq!((sb.display(0).balls.as_str(), sb.display(0).strikes.as_str()), ("3", "2"), "a foul never makes the third strike");
+        act(&mut sb, json!({ "type": "pitch", "result": "ball" }));
+        assert_eq!((sb.display(0).balls.as_str(), sb.display(0).strikes.as_str()), ("0", "0"), "ball four: a walk, a new count");
+        act(&mut sb, json!({ "type": "base", "base": 1 }));
+        act(&mut sb, json!({ "type": "base", "base": 3 }));
+        assert_eq!(sb.display(0).bases, [true, false, true]);
+        act(&mut sb, json!({ "type": "outs", "delta": 1 }));
+        for _ in 0..3 {
+            act(&mut sb, json!({ "type": "pitch", "result": "strike" }));
+        }
+        assert_eq!(sb.display(0).outs, "2", "a strikeout is an out");
+        act(&mut sb, json!({ "type": "count", "balls": 2, "strikes": 1 }));
+        act(&mut sb, json!({ "type": "outs", "delta": 1 }));
+        let d = sb.display(0);
+        assert_eq!((d.inning.as_str(), d.top, d.outs.as_str(), d.balls.as_str()), ("1st", false, "0", "0"), "three outs: the bottom of the inning");
+        assert_eq!(d.bases, [false, false, false]);
+        assert!(d.home.possession);
+        act(&mut sb, json!({ "type": "half-inning", "delta": 1 }));
+        assert_eq!((sb.display(0).inning.as_str(), sb.display(0).top), ("2nd", true));
+        act(&mut sb, json!({ "type": "half-inning", "delta": -1 }));
+        assert_eq!((sb.display(0).inning.as_str(), sb.display(0).top), ("1st", false));
+        act(&mut sb, json!({ "type": "inning", "delta": 10 }));
+        assert_eq!(sb.display(0).inning, "11th");
+        let labels: Vec<&str> = sb.field_status(0).iter().map(|f| f.label).collect();
+        assert_eq!(labels, ["Home runs", "Away runs", "Inning", "Balls", "Strikes", "Outs"]);
+        // The reader can supply the count too.
+        sb.apply_reading(Field::Balls, "2", 0);
+        assert_eq!(sb.display(0).balls, "2");
+    }
+
+    #[test]
+    fn old_settings_without_a_sport_are_basketball() {
+        let cfg: ScoreboardConfig = serde_json::from_value(json!({ "manual": { "homeScore": 12, "down": "9th", "inning": "x" } })).unwrap();
+        let sb = Scoreboard::new(cfg);
+        assert_eq!(sb.cfg.sport, Sport::Basketball);
+        assert_eq!(sb.cfg.manual.home_score, 12);
+        assert_eq!(sb.cfg.manual.down, "", "a down that isn't 1 to 4 is dropped");
+        assert_eq!(sb.cfg.manual.inning, "1st");
+        assert_eq!(sb.cfg.manual.home_timeouts, 3);
     }
 }

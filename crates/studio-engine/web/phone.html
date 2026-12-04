@@ -28,6 +28,7 @@ button.primary { background:var(--accent); border-color:var(--accent); }
 .r3 { grid-template-columns:repeat(3,1fr); } .r2 { grid-template-columns:repeat(2,1fr); } .r4 { grid-template-columns:repeat(4,1fr); }
 .fouls { margin-top:10px; color:var(--dim); font-size:13px; }
 .fouls b { color:var(--text); font-size:20px; margin:0 6px; font-variant-numeric:tabular-nums; }
+.fouls .lbl { margin-bottom:4px; }
 .bonus { color:#f5d90a; font-weight:700; font-size:12px; margin-left:4px; }
 .clock { display:flex; align-items:baseline; justify-content:space-between; }
 .clock .big { font-size:44px; font-weight:800; font-variant-numeric:tabular-nums; }
@@ -40,6 +41,7 @@ input[type=text] { width:100%; font:inherit; color:var(--text); background:#0e10
 .msg { text-align:center; color:var(--dim); padding:40px 20px; }
 .err { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); background:#3b1219; border:1px solid #e5484d; padding:10px 12px; border-radius:10px; display:none; }
 .src { font-size:11px; color:var(--dim); margin-top:4px; }
+.flagon { background:#f2c200 !important; border-color:#f2c200 !important; color:#111 !important; font-weight:800; }
 </style>
 </head>
 <body>
@@ -78,79 +80,168 @@ async function patch(body) {
   try { await fetch(q('/api/scoreboard'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); } catch {}
 }
 
-function team(side) {
+const isBaseball = (sport) => sport === 'baseball' || sport === 'softball';
+let builtSport = null;
+
+function team(side, sport) {
   const b = (label, delta) => el('button', { onclick: () => act({ type: 'score', team: side, delta }) }, label);
+  const adds = sport === 'football' ? [6, 3, 2, 1] : isBaseball(sport) ? [1, 2] : [1, 2, 3];
+  const set = el('button', { onclick: () => { const v = prompt(isBaseball(sport) ? 'Runs' : 'Score', state.scoreboard.display[side].score); if (v !== null && /^\d+$/.test(v.trim())) act({ type: 'set-score', team: side, value: +v.trim() }); } }, 'Set…');
+  const extra = sport === 'football'
+    ? el('div', {},
+      el('div', { class: 'fouls' }, el('div', { class: 'lbl' }, 'Timeouts'),
+        el('button', { style: 'width:44px', onclick: () => act({ type: 'timeouts', team: side, delta: -1 }) }, '−'),
+        el('b', { class: 'n' }),
+        el('button', { style: 'width:44px', onclick: () => act({ type: 'timeouts', team: side, delta: 1 }) }, '+')),
+      el('div', { class: 'row' }, el('button', { class: 'ballbtn', onclick: () => act({ type: 'possession', team: state.scoreboard.display[side].possession ? null : side }) }, 'Has the ball')))
+    : isBaseball(sport)
+      ? el('div', { class: 'fouls' }, el('span', { class: 'bonus atbat' }))
+      : el('div', { class: 'fouls' }, 'Fouls',
+        el('button', { style: 'width:44px;margin-left:8px', onclick: () => act({ type: 'fouls', team: side, delta: -1 }) }, '−'),
+        el('b', { class: 'n' }),
+        el('button', { style: 'width:44px', onclick: () => act({ type: 'fouls', team: side, delta: 1 }) }, '+'),
+        el('span', { class: 'bonus' }));
   return el('div', { class: 'team', id: side },
     el('div', { class: 'name' }),
     el('div', { class: 'score' }),
-    el('div', { class: 'row r3' }, b('+1', 1), b('+2', 2), b('+3', 3)),
-    el('div', { class: 'row r2' }, b('−1', -1), el('button', { onclick: () => { const v = prompt('Score', state.scoreboard.display[side].score); if (v !== null && /^\d+$/.test(v.trim())) act({ type: 'set-score', team: side, value: +v.trim() }); } }, 'Set…')),
-    el('div', { class: 'fouls' }, 'Fouls',
-      el('button', { style: 'width:44px;margin-left:8px', onclick: () => act({ type: 'fouls', team: side, delta: -1 }) }, '−'),
-      el('b', { class: 'n' }),
-      el('button', { style: 'width:44px', onclick: () => act({ type: 'fouls', team: side, delta: 1 }) }, '+'),
-      el('span', { class: 'bonus' })),
+    el('div', { class: `row r${adds.length === 4 ? 4 : adds.length === 2 ? 2 : 3}` }, ...adds.map((n) => b(`+${n}`, n))),
+    el('div', { class: 'row r2' }, b('−1', -1), set),
+    extra,
     el('div', { class: 'src' }));
 }
 
-function build() {
+function clockPanel(sport) {
+  const football = sport === 'football';
+  const shots = football ? ['40', '25'] : ['30', '24', '14'];
+  return el('div', { class: 'panel' },
+    el('div', { class: 'clock' }, el('div', { class: 'big', id: 'clock' }), el('div', { class: 'period', id: 'period' })),
+    el('div', { class: 'row r2' },
+      el('button', { class: 'primary', id: 'startstop', onclick: () => act({ type: 'clock', op: 'toggle' }) }),
+      el('button', { onclick: () => { const v = prompt('Clock (m:ss)', state.scoreboard.display.clock); if (v) act({ type: 'clock', op: 'set', value: v.trim() }); } }, 'Set clock…')),
+    el('div', { class: 'row r4' },
+      el('button', { onclick: () => act({ type: 'clock', op: 'adjust', seconds: -1 }) }, '−1s'),
+      el('button', { onclick: () => act({ type: 'clock', op: 'adjust', seconds: 1 }) }, '+1s'),
+      el('button', { onclick: () => act({ type: 'period', delta: -1 }) }, football ? 'Qtr −' : 'Per −'),
+      el('button', { onclick: () => act({ type: 'period', delta: 1 }) }, football ? 'Qtr +' : 'Per +')),
+    el('div', { class: 'label', style: 'margin-top:12px' }, football ? 'Play clock' : 'Shot clock'),
+    el('div', { class: `row r${shots.length + 1}` },
+      ...shots.map((v) => el('button', { onclick: () => act({ type: 'shot-clock', value: v }) }, v)),
+      el('button', { onclick: () => act({ type: 'shot-clock', value: '' }) }, 'Off')));
+}
+
+function footballPanel() {
+  const step = (d) => {
+    const cur = parseInt(state.scoreboard.display.toGo, 10);
+    act({ type: 'to-go', value: String(isNaN(cur) ? 10 : Math.min(99, Math.max(1, cur + d))) });
+  };
+  return el('div', { class: 'panel' },
+    el('div', { class: 'clock' }, el('div', { class: 'big', id: 'downDistance' }), el('div', { class: 'period', id: 'ballOn' })),
+    el('div', { class: 'label', style: 'margin-top:8px' }, 'Down'),
+    el('div', { class: 'row', style: 'grid-template-columns:repeat(5,1fr)' },
+      ...[1, 2, 3, 4].map((n) => el('button', { class: 'down', 'data-down': n, onclick: () => act({ type: 'down', value: n }) }, ['1st', '2nd', '3rd', '4th'][n - 1])),
+      el('button', { onclick: () => act({ type: 'down', value: 0 }) }, '—')),
+    el('div', { class: 'label', style: 'margin-top:12px' }, 'To go'),
+    el('div', { class: 'row r4' },
+      el('button', { onclick: () => step(-1) }, '−1'),
+      el('button', { onclick: () => step(1) }, '+1'),
+      el('button', { onclick: () => act({ type: 'to-go', value: 'Goal' }) }, 'Goal'),
+      el('button', { onclick: () => { const v = prompt('Yards to go', state.scoreboard.display.toGo); if (v !== null) act({ type: 'to-go', value: v.trim() }); } }, 'Set…')),
+    el('div', { class: 'row r3' },
+      el('button', { onclick: () => act({ type: 'first-down' }) }, '1st & 10'),
+      el('button', { onclick: () => { const v = prompt('Ball on the (1 to 50, empty hides it)', state.scoreboard.display.ballOn); if (v !== null) act({ type: 'ball-on', value: v.trim() }); } }, 'Ball on…'),
+      el('button', { id: 'flag', onclick: () => act({ type: 'flag', on: !state.scoreboard.display.flag }) }, 'Flag')));
+}
+
+function baseballPanel() {
+  return el('div', { class: 'panel' },
+    el('div', { class: 'clock' }, el('div', { class: 'big', id: 'inning' }), el('div', { class: 'period', id: 'countOuts' })),
+    el('div', { class: 'row r4' },
+      el('button', { onclick: () => act({ type: 'inning', delta: -1 }) }, 'Inn −'),
+      el('button', { onclick: () => act({ type: 'inning', delta: 1 }) }, 'Inn +'),
+      el('button', { onclick: () => act({ type: 'half-inning', delta: -1 }) }, '◀ Half'),
+      el('button', { onclick: () => act({ type: 'half-inning', delta: 1 }) }, 'Half ▶')),
+    el('div', { class: 'label', style: 'margin-top:12px' }, 'Pitch'),
+    el('div', { class: 'row r3' },
+      el('button', { onclick: () => act({ type: 'pitch', result: 'ball' }) }, 'Ball'),
+      el('button', { onclick: () => act({ type: 'pitch', result: 'strike' }) }, 'Strike'),
+      el('button', { onclick: () => act({ type: 'pitch', result: 'foul' }) }, 'Foul')),
+    el('div', { class: 'row r3' },
+      el('button', { onclick: () => act({ type: 'outs', delta: 1 }) }, 'Out'),
+      el('button', { onclick: () => act({ type: 'outs', delta: -1 }) }, 'Out −'),
+      el('button', { onclick: () => act({ type: 'count', balls: 0, strikes: 0 }) }, 'New batter')),
+    el('div', { class: 'label', style: 'margin-top:12px' }, 'On base'),
+    el('div', { class: 'row r4' },
+      ...[[3, '3rd'], [2, '2nd'], [1, '1st']].map(([n, label]) => el('button', { class: 'base', 'data-base': n, onclick: () => act({ type: 'base', base: n }) }, label)),
+      el('button', { onclick: () => act({ type: 'clear-bases' }) }, 'Clear')));
+}
+
+function build(sport) {
   const app = document.getElementById('app');
   app.replaceChildren(
     el('button', { class: 'air', id: 'air', onclick: () => act({ type: 'on-air', on: !state.scoreboard.display.visible }) }),
-    el('div', { class: 'panel teams' }, team('home'), team('away')),
-    el('div', { class: 'panel' },
-      el('div', { class: 'clock' }, el('div', { class: 'big', id: 'clock' }), el('div', { class: 'period', id: 'period' })),
-      el('div', { class: 'row r2' },
-        el('button', { class: 'primary', id: 'startstop', onclick: () => act({ type: 'clock', op: 'toggle' }) }),
-        el('button', { onclick: () => { const v = prompt('Clock (m:ss)', state.scoreboard.display.clock); if (v) act({ type: 'clock', op: 'set', value: v.trim() }); } }, 'Set clock…')),
-      el('div', { class: 'row r4' },
-        el('button', { onclick: () => act({ type: 'clock', op: 'adjust', seconds: -1 }) }, '−1s'),
-        el('button', { onclick: () => act({ type: 'clock', op: 'adjust', seconds: 1 }) }, '+1s'),
-        el('button', { onclick: () => act({ type: 'period', delta: -1 }) }, 'Per −'),
-        el('button', { onclick: () => act({ type: 'period', delta: 1 }) }, 'Per +')),
-      el('div', { class: 'label', style: 'margin-top:12px' }, 'Shot clock'),
-      el('div', { class: 'row r4' },
-        el('button', { onclick: () => act({ type: 'shot-clock', value: '30' }) }, '30'),
-        el('button', { onclick: () => act({ type: 'shot-clock', value: '24' }) }, '24'),
-        el('button', { onclick: () => act({ type: 'shot-clock', value: '14' }) }, '14'),
-        el('button', { onclick: () => act({ type: 'shot-clock', value: '' }) }, 'Off'))),
+    el('div', { class: 'panel teams' }, team('home', sport), team('away', sport)),
+    isBaseball(sport) ? baseballPanel() : clockPanel(sport),
+    sport === 'football' ? footballPanel() : '',
     el('div', { class: 'panel' },
       el('div', { class: 'label' }, 'Caption'),
       el('input', { type: 'text', id: 'caption', placeholder: 'Below the scorebug', onfocus: () => { captionFocus = true; }, onblur: (e) => { captionFocus = false; patch({ caption: e.target.value }); } }),
       el('label', { class: 'toggle' }, 'Show caption', el('input', { type: 'checkbox', id: 'showCaption', onchange: (e) => patch({ show: { caption: e.target.checked } }) })),
-      el('label', { class: 'toggle' }, 'Show fouls', el('input', { type: 'checkbox', id: 'showFouls', onchange: (e) => patch({ show: { fouls: e.target.checked } }) }))),
+      sport === 'basketball' ? el('label', { class: 'toggle' }, 'Show fouls', el('input', { type: 'checkbox', id: 'showFouls', onchange: (e) => patch({ show: { fouls: e.target.checked } }) })) : ''),
     el('div', { class: 'panel', id: 'previewPanel' }, el('div', { class: 'label' }, 'Preview'), el('img', { class: 'preview', id: 'preview', alt: '' })));
   built = true;
+  builtSport = sport;
 }
+
+const $ = (id) => document.getElementById(id);
 
 function render() {
   if (!state) return;
-  if (!built) build();
   const sb = state.scoreboard, d = sb.display;
-  const air = document.getElementById('air');
+  const sport = sb.config.sport || 'basketball';
+  if (!built || builtSport !== sport) build(sport);
+  const air = $('air');
   air.textContent = d.visible ? 'ON AIR — take it off' : 'Off air — put it on';
   air.classList.toggle('on', d.visible);
   for (const side of ['home', 'away']) {
-    const t = d[side], root = document.getElementById(side);
+    const t = d[side], root = $(side);
     root.querySelector('.name').textContent = t.name || side;
     root.querySelector('.name').style.borderColor = t.color;
     root.querySelector('.score').textContent = t.score;
-    root.querySelector('.n').textContent = t.fouls;
-    root.querySelector('.bonus').textContent = t.bonus ? 'BONUS' : '';
+    const n = root.querySelector('.n');
+    if (n) n.textContent = sport === 'football' ? t.timeouts : t.fouls;
+    const bonus = root.querySelector('.bonus:not(.atbat)');
+    if (bonus) bonus.textContent = t.bonus ? 'BONUS' : '';
+    const atbat = root.querySelector('.atbat');
+    if (atbat) atbat.textContent = t.possession ? 'AT BAT' : '';
+    const ball = root.querySelector('.ballbtn');
+    if (ball) ball.classList.toggle('primary', !!t.possession);
     const f = (sb.fields || []).find((x) => x.field === `${side}Score`);
     root.querySelector('.src').textContent = f && f.source === 'reader' ? 'from the scoreboard' : '';
   }
-  document.getElementById('clock').textContent = d.clock;
-  document.getElementById('period').textContent = d.period;
-  document.getElementById('startstop').textContent = sb.clockRunning ? 'Stop clock' : 'Start clock';
-  const cap = document.getElementById('caption');
+  if ($('clock')) {
+    $('clock').textContent = d.clock;
+    $('period').textContent = d.period;
+    $('startstop').textContent = sb.clockRunning ? 'Stop clock' : 'Start clock';
+  }
+  if (sport === 'football') {
+    $('downDistance').textContent = d.down ? `${d.down} & ${d.toGo || '?'}` : 'No down';
+    $('ballOn').textContent = d.ballOn ? `Ball on ${d.ballOn}` : '';
+    document.querySelectorAll('.down').forEach((b) => b.classList.toggle('primary', ['', '1st', '2nd', '3rd', '4th'][+b.dataset.down] === d.down));
+    $('flag').classList.toggle('flagon', !!d.flag);
+  }
+  if (isBaseball(sport)) {
+    $('inning').textContent = `${d.top ? 'Top' : 'Bot'} ${d.inning}`;
+    $('countOuts').textContent = `${d.balls}-${d.strikes}, ${d.outs} out${d.outs === '1' ? '' : 's'}`;
+    document.querySelectorAll('.base').forEach((b) => b.classList.toggle('primary', !!d.bases[+b.dataset.base - 1]));
+  }
+  const cap = $('caption');
   if (!captionFocus) cap.value = sb.config.caption || '';
-  document.getElementById('showCaption').checked = !!sb.config.show.caption;
-  document.getElementById('showFouls').checked = !!sb.config.show.fouls;
-  const img = document.getElementById('preview');
+  $('showCaption').checked = !!sb.config.show.caption;
+  if ($('showFouls')) $('showFouls').checked = !!sb.config.show.fouls;
+  const img = $('preview');
   const feed = (state.feeds || [])[0];
   if (feed && img.dataset.feed !== feed.id) { img.dataset.feed = feed.id; img.src = q(`/preview/${feed.id}`); }
-  document.getElementById('previewPanel').style.display = feed ? '' : 'none';
+  $('previewPanel').style.display = feed ? '' : 'none';
 }
 
 function connect() {

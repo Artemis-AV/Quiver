@@ -502,7 +502,9 @@ impl Playout {
 
     /// What's on air, for the graphics runtime. `scorebug_place` moves and
     /// scales the scorebug (its position from the score controls).
-    pub fn program(&self, scorebug_place: (i32, i32, u32)) -> Value {
+    /// `epoch_base` turns the times graphics went on air into wall-clock
+    /// times (ms since 1970), for countdowns that started when they were taken.
+    pub fn program(&self, scorebug_place: (i32, i32, u32), epoch_base: u64) -> Value {
         let layers: Vec<Value> = LAYERS.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
         let mut live = serde_json::Map::new();
         for (layer, l) in &self.live {
@@ -514,7 +516,7 @@ impl Playout {
             };
             live.insert(
                 layer.clone(),
-                json!({ "id": g.id, "serial": l.serial, "template": g.template, "fields": g.fields, "x": x, "y": y, "scale": scale }),
+                json!({ "id": g.id, "serial": l.serial, "template": g.template, "fields": g.fields, "x": x, "y": y, "scale": scale, "since": epoch_base + l.since }),
             );
         }
         json!({ "layers": layers, "live": live })
@@ -637,7 +639,7 @@ mod tests {
     fn the_scorebug_is_placed_by_the_score_controls() {
         let mut p = show();
         p.act(&PlayoutAction::Take { item: SCOREBUG.into(), stay: false }, 0).unwrap();
-        let prog = p.program((10, -808, 80));
+        let prog = p.program((10, -808, 80), 1_000_000);
         assert_eq!(prog["live"]["scorebug"]["template"], SCOREBUG_TEMPLATE);
         assert_eq!(prog["live"]["scorebug"]["y"], -808);
         assert_eq!(prog["live"]["scorebug"]["scale"], 80);

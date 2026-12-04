@@ -2,11 +2,22 @@
 //! seconds for the renderer's animations.
 
 use std::sync::OnceLock;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+/// The monotonic clock's start, and the wall clock (ms since 1970) then.
+fn origin() -> (Instant, u64) {
+    static START: OnceLock<(Instant, u64)> = OnceLock::new();
+    *START.get_or_init(|| (Instant::now(), SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)))
+}
 
 fn start() -> Instant {
-    static START: OnceLock<Instant> = OnceLock::new();
-    *START.get_or_init(Instant::now)
+    origin().0
+}
+
+/// The wall clock (ms since 1970) when `now_ms()` was 0. Adding a `now_ms()`
+/// time gives a time a web page's `Date.now()` understands.
+pub fn epoch_base() -> u64 {
+    origin().1
 }
 
 /// Milliseconds since the app started.

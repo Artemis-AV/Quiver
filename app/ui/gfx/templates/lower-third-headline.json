@@ -1,0 +1,181 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "lower-third-headline",
+ "name": "Headline",
+ "category": "lower-third",
+ "layer": "lower-third",
+ "description": "A label (Up next, Breaking, Injury update) over a headline, with a line of detail.",
+ "origin": [
+  700,
+  780
+ ],
+ "fields": [
+  {
+   "id": "label",
+   "label": "Label",
+   "type": "text",
+   "default": "Up next"
+  },
+  {
+   "id": "headline",
+   "label": "Headline",
+   "type": "text",
+   "default": "Boys varsity tips off at 7:30"
+  },
+  {
+   "id": "detail",
+   "label": "Detail",
+   "type": "text",
+   "default": "{game.home.name} vs {game.away.name}"
+  },
+  {
+   "id": "color",
+   "label": "Label color",
+   "type": "color",
+   "default": "#ffc629"
+  }
+ ],
+ "elements": [
+  {
+   "id": "headline-panel",
+   "type": "rect",
+   "x": 150,
+   "y": 744,
+   "w": 1100,
+   "h": 74,
+   "fill": {
+    "angle": 180,
+    "stops": [
+     [
+      0,
+      "#ffffff"
+     ],
+     [
+      0.55,
+      "#f3f3f3"
+     ],
+     [
+      1,
+      "#dcdcdc"
+     ]
+    ]
+   },
+   "shadow": {
+    "y": 8,
+    "blur": 24,
+    "color": "rgba(0,0,0,.35)"
+   },
+   "in": {
+    "preset": "wipe-right",
+    "duration": 550,
+    "delay": 150
+   },
+   "out": {
+    "preset": "wipe-right",
+    "duration": 350,
+    "delay": 150
+   }
+  },
+  {
+   "id": "headline",
+   "type": "text",
+   "x": 150,
+   "y": 744,
+   "w": 1100,
+   "h": 74,
+   "text": "{headline}",
+   "align": "left",
+   "padding": 28,
+   "weight": 800,
+   "size": 44,
+   "color": "#111",
+   "in": {
+    "preset": "slide-right",
+    "distance": 30,
+    "duration": 450,
+    "delay": 380
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "detail-strip",
+   "show": "{detail}",
+   "in": {
+    "preset": "wipe-down",
+    "duration": 400,
+    "delay": 480
+   },
+   "out": {
+    "preset": "wipe-up",
+    "duration": 250
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 150,
+     "y": 818,
+     "w": 1100,
+     "h": 42,
+     "fill": "rgba(12,14,18,.92)"
+    },
+    {
+     "id": "detail",
+     "type": "text",
+     "x": 150,
+     "y": 818,
+     "w": 1100,
+     "h": 42,
+     "text": "{detail}",
+     "align": "left",
+     "padding": 28,
+     "weight": 700,
+     "size": 24,
+     "spacing": 0.06,
+     "case": "upper",
+     "color": "#dddddd"
+    }
+   ]
+  },
+  {
+   "id": "label",
+   "type": "text",
+   "x": 150,
+   "y": 702,
+   "h": 42,
+   "text": "{label}",
+   "show": "{label}",
+   "padding": [
+    20,
+    20
+   ],
+   "fill": "{color}",
+   "fit": "none",
+   "weight": 900,
+   "size": 26,
+   "spacing": 0.12,
+   "case": "upper",
+   "color": "{color|ink}",
+   "in": {
+    "preset": "wipe-right",
+    "duration": 350
+   },
+   "out": {
+    "preset": "wipe-right",
+    "duration": 250,
+    "delay": 250
+   }
+  }
+ ]
+}

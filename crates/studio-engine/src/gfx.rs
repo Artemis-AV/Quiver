@@ -24,24 +24,43 @@ use tokio::sync::{oneshot, watch};
 const PROGRAM_PAGE: &str = include_str!("../../../app/ui/gfx/program.html");
 const RUNTIME: &str = include_str!("../../../app/ui/gfx/ogfx.js");
 const STYLE: &str = include_str!("../../../app/ui/gfx/ogfx.css");
-const FILES: [(&str, &str, &[u8]); 5] = [
+const FILES: [(&str, &str, &[u8]); 8] = [
     ("fonts/Roboto-700Bold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Roboto-700Bold.ttf")),
     ("fonts/Roboto-800ExtraBold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Roboto-800ExtraBold.ttf")),
     ("fonts/Roboto-900Black.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Roboto-900Black.ttf")),
     ("samples/sponsor-1.png", "image/png", include_bytes!("../../../app/ui/gfx/samples/sponsor-1.png")),
     ("samples/sponsor-2.png", "image/png", include_bytes!("../../../app/ui/gfx/samples/sponsor-2.png")),
+    ("samples/sponsor-3.png", "image/png", include_bytes!("../../../app/ui/gfx/samples/sponsor-3.png")),
+    ("samples/sponsor-4.png", "image/png", include_bytes!("../../../app/ui/gfx/samples/sponsor-4.png")),
+    ("samples/player.png", "image/png", include_bytes!("../../../app/ui/gfx/samples/player.png")),
 ];
 
 /// The templates that come with the app.
-pub const BUILT_IN: [&str; 8] = [
+pub const BUILT_IN: [&str; 24] = [
     include_str!("../../../app/ui/gfx/templates/basketball-bold.json"),
+    include_str!("../../../app/ui/gfx/templates/football-bold.json"),
+    include_str!("../../../app/ui/gfx/templates/baseball-bold.json"),
     include_str!("../../../app/ui/gfx/templates/lower-third-name.json"),
     include_str!("../../../app/ui/gfx/templates/lower-third-player.json"),
+    include_str!("../../../app/ui/gfx/templates/lower-third-clean.json"),
+    include_str!("../../../app/ui/gfx/templates/lower-third-duo.json"),
+    include_str!("../../../app/ui/gfx/templates/lower-third-headline.json"),
+    include_str!("../../../app/ui/gfx/templates/lower-third-score.json"),
+    include_str!("../../../app/ui/gfx/templates/lower-third-sponsor.json"),
     include_str!("../../../app/ui/gfx/templates/fullscreen-score.json"),
     include_str!("../../../app/ui/gfx/templates/fullscreen-matchup.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-starting.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-lineup.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-stats.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-player.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-sponsors.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-points.json"),
     include_str!("../../../app/ui/gfx/templates/ticker-crawl.json"),
+    include_str!("../../../app/ui/gfx/templates/ticker-flipper.json"),
     include_str!("../../../app/ui/gfx/templates/bug-sponsor.json"),
     include_str!("../../../app/ui/gfx/templates/bug-text.json"),
+    include_str!("../../../app/ui/gfx/templates/bug-countdown.json"),
+    include_str!("../../../app/ui/gfx/templates/bug-social.json"),
 ];
 
 /// The ids of the templates that come with the app.
@@ -226,14 +245,28 @@ pub fn load_templates(dir: &std::path::Path) -> Map<String, Value> {
 }
 
 fn team(t: &TeamDisplay) -> Value {
-    json!({ "name": t.name, "color": t.color, "logo": t.logo, "score": t.score, "fouls": t.fouls, "bonus": t.bonus })
+    json!({
+        "name": t.name, "color": t.color, "logo": t.logo, "score": t.score, "fouls": t.fouls, "bonus": t.bonus,
+        "timeouts": t.timeouts, "possession": t.possession,
+    })
+}
+
+/// Football's down and distance as a broadcast shows it: "1st & 10",
+/// "3rd & Goal"; empty with no down.
+fn down_distance(d: &Display) -> String {
+    match (d.down.as_str(), d.to_go.as_str()) {
+        ("", _) => String::new(),
+        (down, "") => down.to_string(),
+        (down, to_go) => format!("{down} & {to_go}"),
+    }
 }
 
 /// The game's numbers as templates see them (`{game.home.score}`).
 pub fn game_context(d: &Display) -> Value {
+    let n = |s: &str| s.parse::<u32>().unwrap_or(0);
     json!({
         "game": {
-            "sport": "basketball",
+            "sport": d.sport.id(),
             "home": team(&d.home),
             "away": team(&d.away),
             "period": d.period,
@@ -242,6 +275,22 @@ pub fn game_context(d: &Display) -> Value {
             "caption": d.caption,
             "showCaption": d.show_caption && !d.caption.trim().is_empty(),
             "showFouls": d.show_fouls,
+            // Football
+            "down": d.down,
+            "toGo": d.to_go,
+            "downDistance": down_distance(d),
+            "ballOn": d.ball_on,
+            "flag": d.flag,
+            "playClock": d.shot_clock,
+            // Baseball and softball
+            "inning": d.inning,
+            "top": d.top,
+            "half": if d.top { "top" } else { "bottom" },
+            "balls": n(&d.balls),
+            "strikes": n(&d.strikes),
+            "outs": n(&d.outs),
+            "count": format!("{}-{}", n(&d.balls), n(&d.strikes)),
+            "bases": { "first": d.bases[0], "second": d.bases[1], "third": d.bases[2] },
         }
     })
 }

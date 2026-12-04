@@ -1,0 +1,1521 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "fullscreen-stats",
+ "name": "Team stats",
+ "category": "fullscreen",
+ "layer": "fullscreen",
+ "description": "Both teams' numbers side by side: one stat a line, as \u201cname, home, away\u201d (up to 8).",
+ "origin": [
+  960,
+  540
+ ],
+ "fields": [
+  {
+   "id": "title",
+   "label": "Title",
+   "type": "text",
+   "default": "Team stats"
+  },
+  {
+   "id": "stats",
+   "label": "Stats: name, home, away (one a line)",
+   "type": "textarea",
+   "default": "Field goals, 24-51, 19-48\n3-pointers, 7-18, 5-20\nFree throws, 10-14, 12-15\nRebounds, 31, 27\nTurnovers, 9, 14"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 350
+ },
+ "elements": [
+  {
+   "type": "group",
+   "x": 0,
+   "y": "{stats|count|mul:-33|add:285}",
+   "w": 1920,
+   "h": 1080,
+   "id": "board",
+   "children": [
+    {
+     "id": "card",
+     "type": "rect",
+     "x": 440,
+     "y": 150,
+     "w": 1040,
+     "h": "{stats|count|mul:66|add:210}",
+     "fill": "rgba(10,12,16,.86)",
+     "shadow": {
+      "y": 14,
+      "blur": 40,
+      "color": "rgba(0,0,0,.45)"
+     },
+     "in": {
+      "preset": "fade",
+      "duration": 400
+     }
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "home-tile",
+     "in": {
+      "preset": "pop",
+      "duration": 500,
+      "delay": 150
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 460,
+       "y": 170,
+       "w": 150,
+       "h": 150,
+       "fill": "{game.home.color|mix:#000:0.68}"
+      },
+      {
+       "type": "image",
+       "x": 476,
+       "y": 186,
+       "w": 118,
+       "h": 118,
+       "src": "{game.home.logo}",
+       "show": "{game.home.logo}",
+       "dropShadow": "0 3px 3px rgba(0,0,0,.35)"
+      },
+      {
+       "type": "text",
+       "x": 460,
+       "y": 170,
+       "w": 150,
+       "h": 150,
+       "text": "{game.home.name|initial}",
+       "show": "{game.home.logo|not}",
+       "weight": 900,
+       "size": 90,
+       "color": "{game.home.color|ink}",
+       "opacity": 0.9,
+       "textShadow": {
+        "y": 2,
+        "blur": 3,
+        "color": "rgba(0,0,0,.3)"
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "away-tile",
+     "in": {
+      "preset": "pop",
+      "duration": 500,
+      "delay": 250
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 1310,
+       "y": 170,
+       "w": 150,
+       "h": 150,
+       "fill": "{game.away.color|mix:#000:0.68}"
+      },
+      {
+       "type": "image",
+       "x": 1326,
+       "y": 186,
+       "w": 118,
+       "h": 118,
+       "src": "{game.away.logo}",
+       "show": "{game.away.logo}",
+       "dropShadow": "0 3px 3px rgba(0,0,0,.35)"
+      },
+      {
+       "type": "text",
+       "x": 1310,
+       "y": 170,
+       "w": 150,
+       "h": 150,
+       "text": "{game.away.name|initial}",
+       "show": "{game.away.logo|not}",
+       "weight": 900,
+       "size": 90,
+       "color": "{game.away.color|ink}",
+       "opacity": 0.9,
+       "textShadow": {
+        "y": 2,
+        "blur": 3,
+        "color": "rgba(0,0,0,.3)"
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "heading",
+     "in": {
+      "preset": "fade",
+      "duration": 500,
+      "delay": 300
+     },
+     "children": [
+      {
+       "id": "title",
+       "type": "text",
+       "x": 610,
+       "y": 186,
+       "w": 700,
+       "h": 70,
+       "text": "{title}",
+       "weight": 900,
+       "size": 56,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#fff"
+      },
+      {
+       "id": "teams",
+       "type": "text",
+       "x": 610,
+       "y": 256,
+       "w": 700,
+       "h": 44,
+       "text": "{game.home.name}  \u00b7  {game.away.name}",
+       "weight": 700,
+       "size": 28,
+       "spacing": 0.08,
+       "case": "upper",
+       "color": "rgba(255,255,255,.7)"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "stat-1",
+     "show": "{stats|line:0}",
+     "in": {
+      "preset": "wipe-center",
+      "duration": 450,
+      "delay": 420
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 460,
+       "y": 340,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.home.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.home.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.home.color}"
+         ],
+         [
+          0.82,
+          "{game.home.color}"
+         ],
+         [
+          0.95,
+          "{game.home.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.home.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 460,
+       "y": 340,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:0|part:1}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.home.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      },
+      {
+       "type": "rect",
+       "x": 760,
+       "y": 340,
+       "w": 400,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 760,
+       "y": 340,
+       "w": 400,
+       "h": 60,
+       "text": "{stats|line:0|part:0}",
+       "weight": 800,
+       "size": 26,
+       "spacing": 0.08,
+       "case": "upper",
+       "color": "#ececec",
+       "padding": 12
+      },
+      {
+       "type": "rect",
+       "x": 1160,
+       "y": 340,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.away.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.away.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.away.color}"
+         ],
+         [
+          0.82,
+          "{game.away.color}"
+         ],
+         [
+          0.95,
+          "{game.away.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.away.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1160,
+       "y": 340,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:0|part:2}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.away.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "stat-2",
+     "show": "{stats|line:1}",
+     "in": {
+      "preset": "wipe-center",
+      "duration": 450,
+      "delay": 500
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 460,
+       "y": 406,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.home.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.home.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.home.color}"
+         ],
+         [
+          0.82,
+          "{game.home.color}"
+         ],
+         [
+          0.95,
+          "{game.home.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.home.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 460,
+       "y": 406,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:1|part:1}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.home.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      },
+      {
+       "type": "rect",
+       "x": 760,
+       "y": 406,
+       "w": 400,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 760,
+       "y": 406,
+       "w": 400,
+       "h": 60,
+       "text": "{stats|line:1|part:0}",
+       "weight": 800,
+       "size": 26,
+       "spacing": 0.08,
+       "case": "upper",
+       "color": "#ececec",
+       "padding": 12
+      },
+      {
+       "type": "rect",
+       "x": 1160,
+       "y": 406,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.away.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.away.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.away.color}"
+         ],
+         [
+          0.82,
+          "{game.away.color}"
+         ],
+         [
+          0.95,
+          "{game.away.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.away.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1160,
+       "y": 406,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:1|part:2}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.away.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "stat-3",
+     "show": "{stats|line:2}",
+     "in": {
+      "preset": "wipe-center",
+      "duration": 450,
+      "delay": 580
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 460,
+       "y": 472,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.home.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.home.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.home.color}"
+         ],
+         [
+          0.82,
+          "{game.home.color}"
+         ],
+         [
+          0.95,
+          "{game.home.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.home.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 460,
+       "y": 472,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:2|part:1}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.home.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      },
+      {
+       "type": "rect",
+       "x": 760,
+       "y": 472,
+       "w": 400,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 760,
+       "y": 472,
+       "w": 400,
+       "h": 60,
+       "text": "{stats|line:2|part:0}",
+       "weight": 800,
+       "size": 26,
+       "spacing": 0.08,
+       "case": "upper",
+       "color": "#ececec",
+       "padding": 12
+      },
+      {
+       "type": "rect",
+       "x": 1160,
+       "y": 472,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.away.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.away.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.away.color}"
+         ],
+         [
+          0.82,
+          "{game.away.color}"
+         ],
+         [
+          0.95,
+          "{game.away.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.away.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1160,
+       "y": 472,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:2|part:2}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.away.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "stat-4",
+     "show": "{stats|line:3}",
+     "in": {
+      "preset": "wipe-center",
+      "duration": 450,
+      "delay": 660
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 460,
+       "y": 538,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.home.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.home.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.home.color}"
+         ],
+         [
+          0.82,
+          "{game.home.color}"
+         ],
+         [
+          0.95,
+          "{game.home.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.home.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 460,
+       "y": 538,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:3|part:1}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.home.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      },
+      {
+       "type": "rect",
+       "x": 760,
+       "y": 538,
+       "w": 400,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 760,
+       "y": 538,
+       "w": 400,
+       "h": 60,
+       "text": "{stats|line:3|part:0}",
+       "weight": 800,
+       "size": 26,
+       "spacing": 0.08,
+       "case": "upper",
+       "color": "#ececec",
+       "padding": 12
+      },
+      {
+       "type": "rect",
+       "x": 1160,
+       "y": 538,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.away.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.away.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.away.color}"
+         ],
+         [
+          0.82,
+          "{game.away.color}"
+         ],
+         [
+          0.95,
+          "{game.away.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.away.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1160,
+       "y": 538,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:3|part:2}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.away.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "stat-5",
+     "show": "{stats|line:4}",
+     "in": {
+      "preset": "wipe-center",
+      "duration": 450,
+      "delay": 740
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 460,
+       "y": 604,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.home.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.home.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.home.color}"
+         ],
+         [
+          0.82,
+          "{game.home.color}"
+         ],
+         [
+          0.95,
+          "{game.home.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.home.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 460,
+       "y": 604,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:4|part:1}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.home.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      },
+      {
+       "type": "rect",
+       "x": 760,
+       "y": 604,
+       "w": 400,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 760,
+       "y": 604,
+       "w": 400,
+       "h": 60,
+       "text": "{stats|line:4|part:0}",
+       "weight": 800,
+       "size": 26,
+       "spacing": 0.08,
+       "case": "upper",
+       "color": "#ececec",
+       "padding": 12
+      },
+      {
+       "type": "rect",
+       "x": 1160,
+       "y": 604,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.away.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.away.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.away.color}"
+         ],
+         [
+          0.82,
+          "{game.away.color}"
+         ],
+         [
+          0.95,
+          "{game.away.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.away.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1160,
+       "y": 604,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:4|part:2}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.away.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "stat-6",
+     "show": "{stats|line:5}",
+     "in": {
+      "preset": "wipe-center",
+      "duration": 450,
+      "delay": 820
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 460,
+       "y": 670,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.home.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.home.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.home.color}"
+         ],
+         [
+          0.82,
+          "{game.home.color}"
+         ],
+         [
+          0.95,
+          "{game.home.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.home.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 460,
+       "y": 670,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:5|part:1}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.home.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      },
+      {
+       "type": "rect",
+       "x": 760,
+       "y": 670,
+       "w": 400,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 760,
+       "y": 670,
+       "w": 400,
+       "h": 60,
+       "text": "{stats|line:5|part:0}",
+       "weight": 800,
+       "size": 26,
+       "spacing": 0.08,
+       "case": "upper",
+       "color": "#ececec",
+       "padding": 12
+      },
+      {
+       "type": "rect",
+       "x": 1160,
+       "y": 670,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.away.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.away.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.away.color}"
+         ],
+         [
+          0.82,
+          "{game.away.color}"
+         ],
+         [
+          0.95,
+          "{game.away.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.away.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1160,
+       "y": 670,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:5|part:2}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.away.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "stat-7",
+     "show": "{stats|line:6}",
+     "in": {
+      "preset": "wipe-center",
+      "duration": 450,
+      "delay": 900
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 460,
+       "y": 736,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.home.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.home.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.home.color}"
+         ],
+         [
+          0.82,
+          "{game.home.color}"
+         ],
+         [
+          0.95,
+          "{game.home.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.home.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 460,
+       "y": 736,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:6|part:1}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.home.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      },
+      {
+       "type": "rect",
+       "x": 760,
+       "y": 736,
+       "w": 400,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 760,
+       "y": 736,
+       "w": 400,
+       "h": 60,
+       "text": "{stats|line:6|part:0}",
+       "weight": 800,
+       "size": 26,
+       "spacing": 0.08,
+       "case": "upper",
+       "color": "#ececec",
+       "padding": 12
+      },
+      {
+       "type": "rect",
+       "x": 1160,
+       "y": 736,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.away.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.away.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.away.color}"
+         ],
+         [
+          0.82,
+          "{game.away.color}"
+         ],
+         [
+          0.95,
+          "{game.away.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.away.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1160,
+       "y": 736,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:6|part:2}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.away.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "stat-8",
+     "show": "{stats|line:7}",
+     "in": {
+      "preset": "wipe-center",
+      "duration": 450,
+      "delay": 980
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 460,
+       "y": 802,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.home.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.home.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.home.color}"
+         ],
+         [
+          0.82,
+          "{game.home.color}"
+         ],
+         [
+          0.95,
+          "{game.home.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.home.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 460,
+       "y": 802,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:7|part:1}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.home.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      },
+      {
+       "type": "rect",
+       "x": 760,
+       "y": 802,
+       "w": 400,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 760,
+       "y": 802,
+       "w": 400,
+       "h": 60,
+       "text": "{stats|line:7|part:0}",
+       "weight": 800,
+       "size": 26,
+       "spacing": 0.08,
+       "case": "upper",
+       "color": "#ececec",
+       "padding": 12
+      },
+      {
+       "type": "rect",
+       "x": 1160,
+       "y": 802,
+       "w": 300,
+       "h": 60,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{game.away.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{game.away.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{game.away.color}"
+         ],
+         [
+          0.82,
+          "{game.away.color}"
+         ],
+         [
+          0.95,
+          "{game.away.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{game.away.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1160,
+       "y": 802,
+       "w": 300,
+       "h": 60,
+       "text": "{stats|line:7|part:2}",
+       "weight": 900,
+       "size": 38,
+       "tabular": true,
+       "color": "{game.away.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

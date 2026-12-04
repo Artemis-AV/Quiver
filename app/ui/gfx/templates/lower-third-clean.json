@@ -1,0 +1,153 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "lower-third-clean",
+ "name": "Clean",
+ "category": "lower-third",
+ "layer": "lower-third",
+ "description": "A name and title on a dark panel with a color bar: quiet enough for any show.",
+ "origin": [
+  580,
+  800
+ ],
+ "fields": [
+  {
+   "id": "name",
+   "label": "Name",
+   "type": "text",
+   "default": "Dana Price"
+  },
+  {
+   "id": "title",
+   "label": "Title",
+   "type": "text",
+   "default": "Athletic Director"
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "elements": [
+  {
+   "id": "panel",
+   "type": "rect",
+   "x": 164,
+   "y": 744,
+   "w": 840,
+   "h": 112,
+   "fill": "rgba(12,14,18,.92)",
+   "shadow": {
+    "y": 8,
+    "blur": 24,
+    "color": "rgba(0,0,0,.35)"
+   },
+   "in": {
+    "preset": "wipe-right",
+    "duration": 500,
+    "delay": 150
+   },
+   "out": {
+    "preset": "wipe-right",
+    "duration": 350,
+    "delay": 150
+   }
+  },
+  {
+   "id": "underline",
+   "type": "rect",
+   "x": 164,
+   "y": 852,
+   "w": 840,
+   "h": 4,
+   "fill": "{color}",
+   "in": {
+    "preset": "wipe-right",
+    "duration": 600,
+    "delay": 250
+   },
+   "out": {
+    "preset": "wipe-right",
+    "duration": 300,
+    "delay": 100
+   }
+  },
+  {
+   "id": "name",
+   "type": "text",
+   "x": 164,
+   "y": 752,
+   "w": 840,
+   "h": 62,
+   "text": "{name}",
+   "align": "left",
+   "padding": 30,
+   "weight": 900,
+   "size": 50,
+   "spacing": 0.01,
+   "case": "upper",
+   "color": "#fff",
+   "in": {
+    "preset": "slide-right",
+    "distance": 24,
+    "duration": 450,
+    "delay": 380
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  },
+  {
+   "id": "title",
+   "type": "text",
+   "x": 164,
+   "y": 810,
+   "w": 840,
+   "h": 38,
+   "text": "{title}",
+   "show": "{title}",
+   "align": "left",
+   "padding": 30,
+   "weight": 700,
+   "size": 26,
+   "spacing": 0.08,
+   "case": "upper",
+   "color": "{color|mix:#fff:0.45}",
+   "in": {
+    "preset": "fade",
+    "duration": 400,
+    "delay": 560
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 150
+   }
+  },
+  {
+   "id": "bar",
+   "type": "rect",
+   "x": 150,
+   "y": 744,
+   "w": 14,
+   "h": 112,
+   "fill": "{color}",
+   "in": {
+    "preset": "grow-y",
+    "duration": 350,
+    "origin": "50% 100%"
+   },
+   "out": {
+    "preset": "grow-y",
+    "duration": 300,
+    "delay": 300,
+    "origin": "50% 100%"
+   }
+  }
+ ]
+}
