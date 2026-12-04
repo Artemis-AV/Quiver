@@ -9,6 +9,7 @@
  "category": "scorebug",
  "layer": "scorebug",
  "sport": "baseball",
+ "look": "bold",
  "description": "Both teams' runs, the inning and which half, runners on base, the count and outs. For baseball and softball.",
  "origin": [
   960,

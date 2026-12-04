@@ -1,0 +1,216 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "lower-third-name-edge",
+ "name": "Edge name and title",
+ "category": "lower-third",
+ "layer": "lower-third",
+ "look": "edge",
+ "description": "A name on a slanted white blade with a black title blade under it, cut with a team color.",
+ "origin": [
+  570,
+  800
+ ],
+ "fields": [
+  {
+   "id": "name",
+   "label": "Name",
+   "type": "text",
+   "default": "Jordan Smith"
+  },
+  {
+   "id": "title",
+   "label": "Title",
+   "type": "text",
+   "default": "Head Coach"
+  },
+  {
+   "id": "color",
+   "label": "Accent color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 250,
+  "delay": 250
+ },
+ "elements": [
+  {
+   "type": "group",
+   "x": 180,
+   "y": 746,
+   "w": 840,
+   "h": 74,
+   "id": "name-panel",
+   "style": {
+    "filter": "drop-shadow(0 6px 12px rgba(0,0,0,.45))"
+   },
+   "in": {
+    "preset": "wipe-right",
+    "duration": 450,
+    "delay": 100
+   },
+   "out": {
+    "preset": "wipe-right",
+    "duration": 350,
+    "delay": 100
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 0,
+     "y": 0,
+     "w": 840,
+     "h": 74,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#ffffff"
+       ],
+       [
+        1,
+        "#e2e5ea"
+       ]
+      ]
+     },
+     "style": {
+      "clipPath": "polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%)"
+     }
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "x": 150,
+   "y": 746,
+   "w": 50,
+   "h": 74,
+   "id": "stripe",
+   "in": {
+    "preset": "wipe-up",
+    "duration": 300
+   },
+   "out": {
+    "preset": "wipe-down",
+    "duration": 300,
+    "delay": 250
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 0,
+     "y": 0,
+     "w": 50,
+     "h": 74,
+     "fill": "{color}",
+     "style": {
+      "clipPath": "polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%)"
+     }
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "x": 202,
+   "y": 746,
+   "w": 796,
+   "h": 74,
+   "text": "{name}",
+   "weight": 800,
+   "size": 56,
+   "color": "#0c0c0e",
+   "font": "Saira Condensed",
+   "align": "left",
+   "padding": [
+    24,
+    24
+   ],
+   "case": "upper",
+   "spacing": 0.01,
+   "id": "name",
+   "in": {
+    "preset": "slide-right",
+    "duration": 450,
+    "delay": 300,
+    "distance": 30
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  },
+  {
+   "type": "group",
+   "x": 190,
+   "y": 820,
+   "w": 600,
+   "h": 40,
+   "id": "title-strip",
+   "show": "{title}",
+   "style": {
+    "filter": "drop-shadow(0 6px 12px rgba(0,0,0,.45))"
+   },
+   "in": {
+    "preset": "wipe-right",
+    "duration": 400,
+    "delay": 350
+   },
+   "out": {
+    "preset": "wipe-right",
+    "duration": 300
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 0,
+     "y": 0,
+     "w": 600,
+     "h": 40,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#1d1e23"
+       ],
+       [
+        1,
+        "#060608"
+       ]
+      ]
+     },
+     "style": {
+      "clipPath": "polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%)"
+     }
+    },
+    {
+     "type": "text",
+     "x": 14,
+     "y": 0,
+     "w": 570,
+     "h": 40,
+     "text": "{title}",
+     "weight": 700,
+     "size": 24,
+     "color": "#ffffff",
+     "font": "Saira Condensed",
+     "align": "left",
+     "padding": [
+      24,
+      16
+     ],
+     "case": "upper",
+     "spacing": 0.12,
+     "id": "title"
+    }
+   ]
+  }
+ ]
+}

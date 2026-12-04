@@ -1,0 +1,207 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "lower-third-name-ivory",
+ "name": "Ivory name and title",
+ "category": "lower-third",
+ "layer": "lower-third",
+ "look": "ivory",
+ "description": "A name on an ivory panel with a navy title strip, edged with a team color.",
+ "origin": [
+  550,
+  800
+ ],
+ "fields": [
+  {
+   "id": "name",
+   "label": "Name",
+   "type": "text",
+   "default": "Jordan Smith"
+  },
+  {
+   "id": "title",
+   "label": "Title",
+   "type": "text",
+   "default": "Head Coach"
+  },
+  {
+   "id": "color",
+   "label": "Accent color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 250,
+  "delay": 250
+ },
+ "elements": [
+  {
+   "type": "rect",
+   "x": 150,
+   "y": 744,
+   "w": 14,
+   "h": 116,
+   "fill": "{color}",
+   "id": "tab",
+   "in": {
+    "preset": "grow-y",
+    "duration": 350,
+    "origin": "50% 0%"
+   },
+   "out": {
+    "preset": "grow-y",
+    "duration": 300,
+    "delay": 250,
+    "origin": "50% 0%"
+   }
+  },
+  {
+   "type": "group",
+   "x": 164,
+   "y": 744,
+   "w": 800,
+   "h": 74,
+   "id": "name-panel",
+   "in": {
+    "preset": "wipe-right",
+    "duration": 450,
+    "delay": 150
+   },
+   "out": {
+    "preset": "wipe-right",
+    "duration": 350,
+    "delay": 100
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 74,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#fdfbf6"
+       ],
+       [
+        1,
+        "#ece6d8"
+       ]
+      ]
+     },
+     "shadow": {
+      "y": 8,
+      "blur": 22,
+      "color": "rgba(0,0,0,.42)"
+     }
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "x": 164,
+   "y": 740,
+   "w": 800,
+   "h": 74,
+   "text": "{name}",
+   "weight": 600,
+   "size": 56,
+   "color": "#15181e",
+   "font": "Antonio",
+   "align": "left",
+   "padding": [
+    26,
+    24
+   ],
+   "case": "upper",
+   "spacing": 0.02,
+   "id": "name",
+   "in": {
+    "preset": "slide-right",
+    "duration": 450,
+    "delay": 300,
+    "distance": 30
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  },
+  {
+   "type": "group",
+   "x": 164,
+   "y": 817,
+   "w": 560,
+   "h": 43,
+   "id": "title-strip",
+   "show": "{title}",
+   "in": {
+    "preset": "wipe-right",
+    "duration": 400,
+    "delay": 350
+   },
+   "out": {
+    "preset": "wipe-right",
+    "duration": 300
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 0,
+     "y": 1,
+     "w": 560,
+     "h": 42,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#283245"
+       ],
+       [
+        1,
+        "#161d2a"
+       ]
+      ]
+     }
+    },
+    {
+     "type": "rect",
+     "x": 0,
+     "y": 1,
+     "w": 560,
+     "h": 3,
+     "fill": "#d4b36a"
+    },
+    {
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "w": 560,
+     "h": 42,
+     "text": "{title}",
+     "weight": 500,
+     "size": 24,
+     "color": "#f1e9d6",
+     "font": "Antonio",
+     "align": "left",
+     "padding": [
+      26,
+      20
+     ],
+     "case": "upper",
+     "spacing": 0.14,
+     "id": "title"
+    }
+   ]
+  }
+ ]
+}

@@ -4,11 +4,40 @@ These templates come with Overlay Studio. Each one fills in the teams' names, co
 
 Fields that hold a list take one item per line, like a ticker's items or a lineup's players. Some lines have parts, separated by commas: `23, Jordan Smith, Guard`.
 
+## Looks
+
+A *look* is a set of graphics designed to go together. The templates on this page are the standard look. Four more looks each have a scorebug for every sport, a **Name and title** lower third and a **Matchup with score** full screen:
+
+- **Slate**: flat charcoal, a tile in each team's color behind its logo, and tall, narrow lettering.
+- **Glass**: rounded panels of smoked glass that glow with each team's color, the clock in its own panel between the teams, and wide lettering.
+- **Edge**: slanted blades in full team colors, square-cut lettering and a bright volt-green accent.
+- **Ivory**: a classic stacked box in the bottom-left corner, one team over the other, in ivory and navy with a tab of each team's color.
+
+Pick a look's scorebug on the Game tab, under **Look**. When you change the sport, the scorebug changes to the new sport's scorebug in the same look. The lower thirds and full screens are in the Show tab's template picker with the others; their names start with the look's name, like **Slate name and title**.
+
+Each look's scorebugs show the same things as the standard ones (below), drawn their own way: Glass outlines the batting team in gold, for example, and Ivory puts the teams one over the other with the clock beside them. Each look's **Name and title** has the fields **Name**, **Title** and **Accent color** (the home team's color unless you pick one), and its **Matchup with score** has the same fields as the standard one (see [Full screens](#full-screens)).
+
+### Slate
+
+![The Slate look: scorebugs, name and title, matchup with score](images/look-slate.png)
+
+### Glass
+
+![The Glass look: scorebugs, name and title, matchup with score](images/look-glass.png)
+
+### Edge
+
+![The Edge look: scorebugs, name and title, matchup with score](images/look-edge.png)
+
+### Ivory
+
+![The Ivory look: scorebugs, name and title, matchup with score](images/look-ivory.png)
+
 ## Scorebugs
 
 ![The scorebugs](images/templates-scorebugs.png)
 
-Scorebugs have no fields: everything on them comes from the [Game tab](02-game-day.md), where you also pick which one to use (**Look**), where it sits and how big it is.
+Scorebugs have no fields: everything on them comes from the [Game tab](02-game-day.md), where you also pick which one to use (**Look**), where it sits and how big it is. These are the standard look's; the other [looks](#looks) have their own.
 
 - **Basketball scorebug**: the teams in their colors with their logos (or their first letter), the scores, the period, the clock and the shot clock. With **Fouls** on, each team's fouls show under its name, with a **BONUS** marker. The caption rises from behind it.
 - **Football scorebug**: the teams, scores, quarter and clock, with each team's timeouts left (three bars under the name) and a football next to the team with the ball. Next to the clock: the down and distance, with the ball's yard line. The play clock rises above the clock, and a flag shows a flashing **FLAG**.
@@ -34,11 +63,12 @@ All of them go on the **Lower third** layer and sit above the scorebug.
 
 ![The full screens](images/templates-full-screens.png)
 
-All of them go on the **Full screen** layer, in front of everything else.
+All of them go on the **Full screen** layer, in front of everything else. Records and the where-and-when line only show when they're filled in.
 
 | Template | For | Fields |
 | --- | --- | --- |
 | **Matchup** | Before the game: the two teams side by side, with their records. | Heading, Where and when, Home record, Away record |
+| **Matchup with score** | During or after the game: the two teams side by side with their logos, the live score between them, and a status line. The status follows the game (*2nd · 4:32*, *End of 2nd* when the clock reaches zero, *Top 5th*) until you type one, like *Halftime* or *Final*; empty it to follow the game again. | Heading, Status (says *From the game* until you type one), Home record, Away record, Where and when |
 | **Player spotlight** | One player, big: photo, number, name, details and up to four stats. Player of the game, senior night. | Team, Photo, Number, Name, Details, Heading, Stats (*number, label*, one a line) |
 | **Score card** | Both teams and the score, for halftime, the end of a period or the final. | Heading, Note |
 | **Sponsor board** | Thank your sponsors: up to six logos on one screen, with a line for anyone who'd like to join them. | Title, Logos, Line at the bottom, Color |

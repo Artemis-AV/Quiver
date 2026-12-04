@@ -3,6 +3,17 @@
 @font-face { font-family: 'Roboto'; font-weight: 700; src: url('fonts/Roboto-700Bold.ttf') format('truetype'); }
 @font-face { font-family: 'Roboto'; font-weight: 800; src: url('fonts/Roboto-800ExtraBold.ttf') format('truetype'); }
 @font-face { font-family: 'Roboto'; font-weight: 900; src: url('fonts/Roboto-900Black.ttf') format('truetype'); }
+/* The looks' typefaces (SIL Open Font License, in fonts/). */
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url('fonts/BarlowCondensed-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url('fonts/BarlowCondensed-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url('fonts/BarlowCondensed-ExtraBold.ttf') format('truetype'); }
+@font-face { font-family: 'Montserrat'; font-weight: 600; src: url('fonts/Montserrat-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Montserrat'; font-weight: 700; src: url('fonts/Montserrat-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Montserrat'; font-weight: 800; src: url('fonts/Montserrat-ExtraBold.ttf') format('truetype'); }
+@font-face { font-family: 'Saira Condensed'; font-weight: 600; src: url('fonts/SairaCondensed-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Saira Condensed'; font-weight: 700; src: url('fonts/SairaCondensed-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Saira Condensed'; font-weight: 800; src: url('fonts/SairaCondensed-ExtraBold.ttf') format('truetype'); }
+@font-face { font-family: 'Antonio'; font-weight: 100 700; src: url('fonts/Antonio-Variable.ttf') format('truetype'); }
 
 .og-stage {
   position: absolute;

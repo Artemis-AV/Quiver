@@ -50,12 +50,16 @@ def font(size, bold=True):
         return ImageFont.load_default(size)
 
 
-def save(img, name, colors=None):
-    """Save a picture for the guide, as a small PNG (screenshots keep few colors well)."""
+def save(img, name, colors=None, dither=False):
+    """Save a picture for the guide, as a small PNG (screenshots keep few colors well; graphics with
+    gradients are dithered, so their few colors don't show as bands)."""
     OUT.mkdir(parents=True, exist_ok=True)
     img = img.convert("RGBA") if img.mode not in ("RGB", "RGBA") else img
     if colors:
-        img = img.convert("RGB").quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        img = img.convert("RGB")
+        few = img.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        # Pillow only dithers against a palette it's given: this one's.
+        img = img.quantize(palette=few, dither=Image.Dither.FLOYDSTEINBERG) if dither else few
     img.save(OUT / name, optimize=True)
     print(f"  {name}: {img.size[0]}x{img.size[1]}, {(OUT / name).stat().st_size // 1024} KB")
 
@@ -900,7 +904,9 @@ def pictures_templates(browser):
               (("fullscreen",), "templates-full-screens.png"), (("ticker", "bug"), "templates-tickers-and-bugs.png")]
     sports = {"basketball": set_basketball, "football": set_football, "baseball": set_baseball}
     for cats, name in groups:
-        ids = sorted((i for i, t in TEMPLATES.items() if t.get("category") in cats), key=lambda i: (cats.index(TEMPLATES[i]["category"]), TEMPLATES[i]["name"]))
+        # The standard look's templates; the other looks have pictures of their own (pictures_looks).
+        ids = sorted((i for i, t in TEMPLATES.items() if t.get("category") in cats and t.get("look", "bold") == "bold"),
+                     key=lambda i: (cats.index(TEMPLATES[i]["category"]), TEMPLATES[i]["name"]))
         tiles = []
         for tid in ids:
             t = TEMPLATES[tid]
@@ -950,6 +956,65 @@ def pictures_templates(browser):
     show(type="cue", item="202")
 
 
+LOOKS = ["slate", "glass", "edge", "ivory"]
+
+
+def content_box(png, pad=26):
+    """Where a see-through program picture has graphics in it, with some room around."""
+    box = png.getchannel("A").point(lambda v: 255 if v > 10 else 0).getbbox()
+    x0, y0, x1, y1 = box
+    return (max(0, x0 - pad), max(0, y0 - pad), min(png.width, x1 + pad), min(png.height, y1 + pad))
+
+
+def pictures_looks(browser):
+    """Each look's scorebugs, name and title, and matchup with score, on one picture."""
+    back = backdrop().convert("RGBA")
+    label = font(26)
+    sports = {"basketball": set_basketball, "football": set_football, "baseball": set_baseball}
+    for look in LOOKS:
+        shots = []
+        show(type="clear-all")
+        act(type="on-air", on=True)
+        for sport, setter in sports.items():
+            setter()
+            use_scorebug(f"{sport}-{look}")
+            shots.append((TEMPLATES[f"{sport}-{look}"]["name"], Image.open(io.BytesIO(program_png(browser, 3600))).convert("RGBA")))
+        set_basketball()
+        act(type="on-air", on=False)
+        for tid, fields in ((f"lower-third-name-{look}", {"name": "Dana Price", "title": "Head Coach"}),
+                            (f"fullscreen-matchup-score-{look}", {"title": "Varsity Basketball", "homeRecord": "18-3", "awayRecord": "15-6"})):
+            g = {"id": "tpl-" + tid, "take": 9001, "name": "", "template": tid, "layer": TEMPLATES[tid]["layer"], "fields": fields}
+            show(type="save", item=g, list="buttons")
+            show(type="take", item=g["id"])
+            shots.append((TEMPLATES[tid]["name"], Image.open(io.BytesIO(program_png(browser, 3600))).convert("RGBA")))
+            show(type="clear-all")
+            show(type="remove", item=g["id"])
+        tiles = []
+        for title, png in shots:
+            img = back.copy()
+            img.alpha_composite(png)
+            pic = img.convert("RGB").crop(content_box(png))
+            pic = pic.resize((round(pic.size[0] * 0.6), round(pic.size[1] * 0.6)), Image.LANCZOS)
+            card = Image.new("RGB", (pic.size[0], pic.size[1] + 44), (255, 255, 255))
+            ImageDraw.Draw(card).text((2, 6), title, fill=(20, 20, 24), font=label)
+            card.paste(pic, (0, 44))
+            tiles.append(card)
+        width = max(t.size[0] for t in tiles)
+        sheet = Image.new("RGB", (width, sum(t.size[1] for t in tiles) + 20 * (len(tiles) - 1)), (255, 255, 255))
+        y = 0
+        for t in tiles:
+            sheet.paste(t, (0, y))
+            y += t.size[1] + 20
+        sheet.thumbnail((980, 4000), Image.LANCZOS)
+        save(sheet, f"look-{look}.png", colors=256, dither=True)
+    # Back to the show the other pictures have.
+    set_basketball()
+    act(type="on-air", on=True)
+    show(type="take", item="302")
+    show(type="take", item="201")
+    show(type="cue", item="202")
+
+
 GROUPS = {
     "frame": pictures_frame,
     "show": pictures_show,
@@ -959,6 +1024,7 @@ GROUPS = {
     "reader": pictures_reader,
     "design": pictures_design,
     "templates": pictures_templates,
+    "looks": pictures_looks,
 }
 
 

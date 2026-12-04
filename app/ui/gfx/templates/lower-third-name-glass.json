@@ -1,0 +1,202 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "lower-third-name-glass",
+ "name": "Glass name and title",
+ "category": "lower-third",
+ "layer": "lower-third",
+ "look": "glass",
+ "description": "A name with a title under it on a rounded smoked-glass card that glows with a team color.",
+ "origin": [
+  550,
+  800
+ ],
+ "fields": [
+  {
+   "id": "name",
+   "label": "Name",
+   "type": "text",
+   "default": "Jordan Smith"
+  },
+  {
+   "id": "title",
+   "label": "Title",
+   "type": "text",
+   "default": "Head Coach"
+  },
+  {
+   "id": "color",
+   "label": "Accent color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 250,
+  "delay": 250
+ },
+ "elements": [
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "card",
+   "in": {
+    "preset": "slide-up",
+    "duration": 450,
+    "distance": 24
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 300,
+    "delay": 150
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 150,
+     "y": 742,
+     "w": 800,
+     "h": 118,
+     "fill": {
+      "angle": 90,
+      "stops": [
+       [
+        0,
+        "{color|alpha:0.85}"
+       ],
+       [
+        0.22,
+        "{color|alpha:0.35}"
+       ],
+       [
+        0.55,
+        "rgba(13,16,23,.84)"
+       ],
+       [
+        1,
+        "rgba(13,16,23,.88)"
+       ]
+      ]
+     },
+     "radius": 22,
+     "border": {
+      "width": 1,
+      "color": "rgba(255,255,255,.18)"
+     },
+     "shadow": {
+      "y": 10,
+      "blur": 30,
+      "color": "rgba(0,0,0,.35)"
+     }
+    },
+    {
+     "type": "rect",
+     "x": 151,
+     "y": 743,
+     "w": 798,
+     "h": 59,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "rgba(255,255,255,.13)"
+       ],
+       [
+        1,
+        "rgba(255,255,255,0)"
+       ]
+      ]
+     },
+     "radius": "21px 21px 0 0"
+    }
+   ]
+  },
+  {
+   "type": "rect",
+   "x": 172,
+   "y": 764,
+   "w": 6,
+   "h": 74,
+   "fill": "{color|mix:#fff:0.8}",
+   "radius": 3,
+   "id": "accent",
+   "in": {
+    "preset": "grow-y",
+    "duration": 350,
+    "delay": 250
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  },
+  {
+   "type": "text",
+   "x": 194,
+   "y": 756,
+   "w": 730,
+   "h": 60,
+   "text": "{name}",
+   "weight": 800,
+   "size": 44,
+   "color": "#ffffff",
+   "font": "Montserrat",
+   "align": "left",
+   "padding": [
+    0,
+    10
+   ],
+   "case": "upper",
+   "spacing": 0.02,
+   "id": "name",
+   "in": {
+    "preset": "slide-right",
+    "duration": 450,
+    "delay": 300,
+    "distance": 24
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  },
+  {
+   "type": "text",
+   "x": 194,
+   "y": 814,
+   "w": 730,
+   "h": 30,
+   "text": "{title}",
+   "weight": 700,
+   "size": 20,
+   "color": "#aab4c6",
+   "font": "Montserrat",
+   "align": "left",
+   "padding": [
+    0,
+    10
+   ],
+   "case": "upper",
+   "spacing": 0.16,
+   "id": "title",
+   "show": "{title}",
+   "in": {
+    "preset": "fade",
+    "duration": 400,
+    "delay": 450
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  }
+ ]
+}

@@ -12,12 +12,14 @@ let gfxContext = {}; // the latest game numbers, for previews
 let gfxEvents = null;
 let editor = null; // the open graphic editor, if any
 
+// The template picker's groups, in order. Scorebugs come last: there are a lot
+// of them, and the scorebug is usually picked on the Game tab.
 const CATEGORIES = [
-  ['scorebug', 'Scorebugs'],
   ['lower-third', 'Lower thirds'],
   ['fullscreen', 'Full screens'],
   ['ticker', 'Tickers'],
   ['bug', 'Corner bugs'],
+  ['scorebug', 'Scorebugs'],
   ['other', 'Other'],
 ];
 

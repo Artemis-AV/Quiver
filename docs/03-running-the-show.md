@@ -57,7 +57,7 @@ Every other button has a **✎** in its corner to edit it.
 ## Adding a graphic
 
 1. Click **+ Add** next to **Rundown** (or next to **Buttons**).
-2. Pick a template. They're grouped by kind (scorebugs, lower thirds, full screens, tickers, corner bugs), and each shows how it looks with its sample text. [Built-in templates](08-templates.md) describes them all.
+2. Pick a template. They're grouped by kind (lower thirds, full screens, tickers, corner bugs and scorebugs), and each shows how it looks with its sample text. [Built-in templates](08-templates.md) describes them all.
 
    ![Picking a template](images/show-picker.png)
 

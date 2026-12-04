@@ -248,7 +248,10 @@ function scorebugLooks(sport) {
     .sort((a, b) => ((b.sport || want) === want) - ((a.sport || want) === want) || String(a.name).localeCompare(String(b.name)));
 }
 
-/** A new sport: its numbers, and its scorebug look if the one in use is another sport's. */
+/**
+ * A new sport: its numbers, and if the scorebug in use is another sport's,
+ * the new sport's scorebug in the same look (Slate stays Slate).
+ */
 async function setSport(sport) {
   if (sport === S.scoreboard.config.sport) return;
   await scoreboard({ sport });
@@ -256,7 +259,8 @@ async function setSport(sport) {
   const want = isBaseball(sport) ? 'baseball' : sport;
   const cur = bug && TPL && TPL[bug.template];
   if (bug && (!cur || (cur.sport && cur.sport !== want))) {
-    const look = scorebugLooks(sport).find((t) => t.sport === want);
+    const mine = scorebugLooks(sport).filter((t) => t.sport === want);
+    const look = (cur && cur.look && mine.find((t) => t.look === cur.look)) || mine[0];
     if (look) await call('show', { action: { type: 'save', item: Object.assign({}, bug, { template: look.id }), list: '' } }).catch(() => {});
   }
 }
@@ -549,7 +553,12 @@ function updateGame() {
   const sig = JSON.stringify([looks.map((t) => [t.id, t.name]), cur]);
   if (G.look.dataset.sig !== sig) {
     G.look.dataset.sig = sig;
-    G.look.replaceChildren(...looks.map((t) => h('option', { value: t.id, selected: t.id === cur }, t.name)));
+    // This sport's looks (and ones for any sport) first; the other sports' under their own heading.
+    const want = isBaseball(cfg.sport) ? 'baseball' : cfg.sport;
+    const opt = (t) => h('option', { value: t.id, selected: t.id === cur }, t.name);
+    const others = looks.filter((t) => t.sport && t.sport !== want);
+    G.look.replaceChildren(...looks.filter((t) => !others.includes(t)).map(opt),
+      ...(others.length ? [h('optgroup', { label: 'Other sports' }, ...others.map(opt))] : []));
   }
   G.position.replaceChildren(seg([['bottom', 'Bottom'], ['top', 'Top'], ['center', 'Middle']], cfg.layout.position, (v) => scoreboard({ layout: { position: v } })));
   if (document.activeElement !== G.scale) G.scale.value = cfg.layout.scale;

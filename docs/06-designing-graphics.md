@@ -239,7 +239,7 @@ From the Show tab, **Edit design** in a graphic's editor opens its scene in the 
 
 **Export…** saves the open scene to a file (`Coach.scene.json`), with every picture it uses inside it. Send it to someone else with Overlay Studio, and they click **Import…** to add it to their app. (Save the scene before exporting it.)
 
-Fonts aren't inside the file: if the scene uses a font other than Roboto, the other Mac needs that font installed too.
+Fonts aren't inside the file: if the scene uses a font that doesn't come with the app (Roboto, Barlow Condensed, Montserrat, Saira Condensed and Antonio do), the other Mac needs that font installed too.
 
 ## Tips for good broadcast graphics
 

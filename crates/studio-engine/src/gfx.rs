@@ -24,10 +24,20 @@ use tokio::sync::{oneshot, watch};
 const PROGRAM_PAGE: &str = include_str!("../../../app/ui/gfx/program.html");
 const RUNTIME: &str = include_str!("../../../app/ui/gfx/ogfx.js");
 const STYLE: &str = include_str!("../../../app/ui/gfx/ogfx.css");
-const FILES: [(&str, &str, &[u8]); 8] = [
+const FILES: [(&str, &str, &[u8]); 18] = [
     ("fonts/Roboto-700Bold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Roboto-700Bold.ttf")),
     ("fonts/Roboto-800ExtraBold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Roboto-800ExtraBold.ttf")),
     ("fonts/Roboto-900Black.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Roboto-900Black.ttf")),
+    ("fonts/BarlowCondensed-SemiBold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/BarlowCondensed-SemiBold.ttf")),
+    ("fonts/BarlowCondensed-Bold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/BarlowCondensed-Bold.ttf")),
+    ("fonts/BarlowCondensed-ExtraBold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/BarlowCondensed-ExtraBold.ttf")),
+    ("fonts/Montserrat-SemiBold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Montserrat-SemiBold.ttf")),
+    ("fonts/Montserrat-Bold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Montserrat-Bold.ttf")),
+    ("fonts/Montserrat-ExtraBold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Montserrat-ExtraBold.ttf")),
+    ("fonts/SairaCondensed-SemiBold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/SairaCondensed-SemiBold.ttf")),
+    ("fonts/SairaCondensed-Bold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/SairaCondensed-Bold.ttf")),
+    ("fonts/SairaCondensed-ExtraBold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/SairaCondensed-ExtraBold.ttf")),
+    ("fonts/Antonio-Variable.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Antonio-Variable.ttf")),
     ("samples/sponsor-1.png", "image/png", include_bytes!("../../../app/ui/gfx/samples/sponsor-1.png")),
     ("samples/sponsor-2.png", "image/png", include_bytes!("../../../app/ui/gfx/samples/sponsor-2.png")),
     ("samples/sponsor-3.png", "image/png", include_bytes!("../../../app/ui/gfx/samples/sponsor-3.png")),
@@ -36,7 +46,7 @@ const FILES: [(&str, &str, &[u8]); 8] = [
 ];
 
 /// The templates that come with the app.
-pub const BUILT_IN: [&str; 24] = [
+pub const BUILT_IN: [&str; 45] = [
     include_str!("../../../app/ui/gfx/templates/basketball-bold.json"),
     include_str!("../../../app/ui/gfx/templates/football-bold.json"),
     include_str!("../../../app/ui/gfx/templates/baseball-bold.json"),
@@ -49,6 +59,7 @@ pub const BUILT_IN: [&str; 24] = [
     include_str!("../../../app/ui/gfx/templates/lower-third-sponsor.json"),
     include_str!("../../../app/ui/gfx/templates/fullscreen-score.json"),
     include_str!("../../../app/ui/gfx/templates/fullscreen-matchup.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-matchup-score.json"),
     include_str!("../../../app/ui/gfx/templates/fullscreen-starting.json"),
     include_str!("../../../app/ui/gfx/templates/fullscreen-lineup.json"),
     include_str!("../../../app/ui/gfx/templates/fullscreen-stats.json"),
@@ -61,6 +72,28 @@ pub const BUILT_IN: [&str; 24] = [
     include_str!("../../../app/ui/gfx/templates/bug-text.json"),
     include_str!("../../../app/ui/gfx/templates/bug-countdown.json"),
     include_str!("../../../app/ui/gfx/templates/bug-social.json"),
+
+    // The looks: Slate, Glass, Edge and Ivory.
+    include_str!("../../../app/ui/gfx/templates/basketball-slate.json"),
+    include_str!("../../../app/ui/gfx/templates/football-slate.json"),
+    include_str!("../../../app/ui/gfx/templates/baseball-slate.json"),
+    include_str!("../../../app/ui/gfx/templates/lower-third-name-slate.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-matchup-score-slate.json"),
+    include_str!("../../../app/ui/gfx/templates/basketball-glass.json"),
+    include_str!("../../../app/ui/gfx/templates/football-glass.json"),
+    include_str!("../../../app/ui/gfx/templates/baseball-glass.json"),
+    include_str!("../../../app/ui/gfx/templates/lower-third-name-glass.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-matchup-score-glass.json"),
+    include_str!("../../../app/ui/gfx/templates/basketball-edge.json"),
+    include_str!("../../../app/ui/gfx/templates/football-edge.json"),
+    include_str!("../../../app/ui/gfx/templates/baseball-edge.json"),
+    include_str!("../../../app/ui/gfx/templates/lower-third-name-edge.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-matchup-score-edge.json"),
+    include_str!("../../../app/ui/gfx/templates/basketball-ivory.json"),
+    include_str!("../../../app/ui/gfx/templates/football-ivory.json"),
+    include_str!("../../../app/ui/gfx/templates/baseball-ivory.json"),
+    include_str!("../../../app/ui/gfx/templates/lower-third-name-ivory.json"),
+    include_str!("../../../app/ui/gfx/templates/fullscreen-matchup-score-ivory.json"),
 ];
 
 /// The ids of the templates that come with the app.
@@ -261,6 +294,45 @@ fn down_distance(d: &Display) -> String {
     }
 }
 
+/// 1 → "1st", 2 → "2nd", 12 → "12th"; anything else ("2nd", "OT") as it is.
+fn ordinal(s: &str) -> String {
+    match s.parse::<u32>() {
+        Ok(n) => {
+            let suffix = match (n % 10, n % 100) {
+                (_, 11..=13) => "th",
+                (1, _) => "st",
+                (2, _) => "nd",
+                (3, _) => "rd",
+                _ => "th",
+            };
+            format!("{n}{suffix}")
+        }
+        Err(_) => s.to_string(),
+    }
+}
+
+/// Where the game is, in a few words, for a status line: "2nd · 4:32",
+/// "End of 2nd" (the clock at zero), "Top 5th".
+fn status(d: &Display) -> String {
+    if d.sport.is_baseball() {
+        let inning = ordinal(d.inning.trim());
+        if inning.is_empty() {
+            return String::new();
+        }
+        return format!("{} {inning}", if d.top { "Top" } else { "Bottom" });
+    }
+    let period = ordinal(d.period.trim());
+    let clock = d.clock.trim();
+    let at_zero = clock.chars().any(|c| c == '0') && clock.chars().all(|c| matches!(c, '0' | ':' | '.'));
+    match (period.as_str(), clock) {
+        ("", "") => String::new(),
+        ("", clock) => clock.to_string(),
+        (period, "") => period.to_string(),
+        (period, _) if at_zero => format!("End of {period}"),
+        (period, clock) => format!("{period} · {clock}"),
+    }
+}
+
 /// The game's numbers as templates see them (`{game.home.score}`).
 pub fn game_context(d: &Display) -> Value {
     let n = |s: &str| s.parse::<u32>().unwrap_or(0);
@@ -269,6 +341,7 @@ pub fn game_context(d: &Display) -> Value {
             "sport": d.sport.id(),
             "home": team(&d.home),
             "away": team(&d.away),
+            "status": status(d),
             "period": d.period,
             "clock": d.clock,
             "shotClock": d.shot_clock,
@@ -509,6 +582,34 @@ async fn events(State(st): State<AppState>, Query(t): Query<Token>) -> Response 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_status_line_says_where_the_game_is() {
+        use studio_core::scoreboard::{Scoreboard, Sport};
+        let mut d = Scoreboard::new(Default::default()).display(0);
+        d.period = "2nd".into();
+        d.clock = "4:32".into();
+        assert_eq!(status(&d), "2nd · 4:32");
+        d.period = "3".into();
+        d.clock = "0.0".into();
+        assert_eq!(status(&d), "End of 3rd");
+        d.clock = String::new();
+        assert_eq!(status(&d), "3rd");
+        d.period = "OT".into();
+        d.clock = "1:05".into();
+        assert_eq!(status(&d), "OT · 1:05");
+        d.period = String::new();
+        assert_eq!(status(&d), "1:05");
+        d.sport = Sport::Baseball;
+        d.inning = "5".into();
+        d.top = true;
+        assert_eq!(status(&d), "Top 5th");
+        d.top = false;
+        d.inning = "11".into();
+        assert_eq!(game_context(&d)["game"]["status"], "Bottom 11th");
+        d.inning = String::new();
+        assert_eq!(status(&d), "");
+    }
 
     #[test]
     fn every_built_in_template_is_listed_and_valid() {

@@ -69,8 +69,15 @@ const LOOPS = {
   spin: { keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }], duration: 4000, ease: 'linear' },
 };
 
+// The fonts that come with the app: they look the same on every computer.
+const BUILT_IN_FONTS = ['Roboto', 'Barlow Condensed', 'Montserrat', 'Saira Condensed', 'Antonio'];
+
 const FONTS = [
   ['', 'Roboto'],
+  ['Barlow Condensed', 'Barlow Condensed'],
+  ['Montserrat', 'Montserrat'],
+  ['Saira Condensed', 'Saira Condensed'],
+  ['Antonio', 'Antonio'],
   ['Helvetica Neue', 'Helvetica Neue'],
   ['Avenir Next', 'Avenir Next'],
   ['Avenir Next Condensed', 'Avenir Next Condensed'],
@@ -1580,14 +1587,14 @@ async function loadFonts() {
   if (list) list.replaceChildren(...fontNames().map((f) => h('option', { value: f })));
 }
 
-const fontNames = () => [...new Set(['Roboto', ...FONTS.map(([v]) => v).filter(Boolean), ...(macFonts || [])])];
+const fontNames = () => [...new Set([...BUILT_IN_FONTS, ...FONTS.map(([v]) => v).filter(Boolean), ...(macFonts || [])])];
 
-/** A font family box: Roboto (built in), or any font on this Mac (type to find it). */
+/** A font family box: one that comes with the app, or any font on this Mac (type to find it). */
 function fontBox(el) {
   loadFonts();
   return h('input', {
     type: 'text', list: 'd-fonts', class: 'd-font', value: el.font || '', placeholder: 'Roboto',
-    title: 'Roboto comes with the app. Any font installed on this Mac works too (install it with Font Book).',
+    title: `${BUILT_IN_FONTS.join(', ')} come with the app. Any font installed on this Mac works too (install it with Font Book).`,
     oninput: (e) => setProp(el, 'font', e.target.value.trim() === '' || e.target.value.trim() === 'Roboto' ? undefined : e.target.value.trim(), 'font'),
   });
 }

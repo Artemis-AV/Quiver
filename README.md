@@ -40,7 +40,8 @@ Templates fill in from the game: team names, colors and logos, the score and the
 
 - **Scorebugs** for basketball, football, and baseball and softball, picked and placed on the Game tab.
 - **Lower thirds**: Name and title, Clean, Player, Two people, Headline, Score update, Sponsor.
-- **Full screens**: Matchup, Starting soon (with a countdown), Starting lineup, Player spotlight, Team stats, Talking points, Score card, Sponsor board.
+- **Full screens**: Matchup, Matchup with score (the live score, with a status line that follows the game: *2nd · 4:32*, *Top 5th*, or what you type, like *Final*), Starting soon (with a countdown), Starting lineup, Player spotlight, Team stats, Talking points, Score card, Sponsor board.
+- **Four more looks** (Slate, Glass, Edge and Ivory), each with a scorebug for every sport, a name and title, and a matchup with score. Changing the sport keeps the scorebug's look.
 - **Tickers**: a crawl, and a headline flipper that shows one item at a time.
 - **Corner bugs**: Sponsor bug (logos one after another), Text bug (LIVE, REPLAY), Social media, and Clock and countdown.
 
@@ -66,7 +67,7 @@ The **Game** tab has everything for the game itself ([the guide](docs/02-game-da
 - **Football**: +6, +3, +2, +1 and −1, timeouts, who has the ball, the down and distance (with Goal and 1st & 10), the ball's yard line, a flag, and the play clock (40, 25 and off).
 - **Baseball and softball**: runs, the inning and half, balls, strikes and fouls (the count resets for each batter, and a walk or a strikeout ends the at-bat), outs (the third ends the half-inning) and runners on base.
 - **Clock**: start and stop, ±1 second, set and reset, and the period or quarter.
-- **On the scorebug**: its look, a caption line, whether fouls and the shot or play clock show, and where the scorebug sits (bottom, top or middle) and its size.
+- **On the scorebug**: its look (the standard one, Slate, Glass, Edge or Ivory), a caption line, whether fouls and the shot or play clock show, and where the scorebug sits (bottom, top or middle) and its size.
 - **Put the scorebug on air** wipes it in; click again to take it off (the same as the scorebug's button on the Show tab). The output preview shows exactly what's being sent.
 - **Score from a phone**: scan the code with a phone or tablet on the same Wi-Fi for the same buttons there. Only people with the link can change the score; **Settings → Phone control → New link** cuts off old ones.
 - **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`; name a graphic by its Take ID with `{"type":"take","item":"12"}`, `{"type":"off","item":"12"}` or `{"type":"cue","item":"12"}`, and move the cue with `{"type":"cue-next"}` and `{"type":"cue-previous"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`, `{"type":"pitch","result":"strike"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck. [The guide](docs/02-game-day.md#stream-deck-companion-and-scripts) lists them all.
@@ -167,4 +168,4 @@ It also builds for Windows 11 (x64), to try the interface there: the Show, Desig
 ## Notes
 
 - NDI® is a registered trademark of Vizrt NDI AB. The NDI runtime isn't bundled.
-- The scorebug uses the Roboto typeface (SIL Open Font License).
+- The graphics use the Roboto, Barlow Condensed, Montserrat, Saira and Antonio typefaces (SIL Open Font License; the licenses are in `app/ui/gfx/fonts`).
