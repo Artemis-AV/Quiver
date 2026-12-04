@@ -108,3 +108,8 @@ impl Platform for MacPlatform {
         vision::recognize(&frame.data, frame.width, frame.height, frame.stride, region)
     }
 }
+
+/// The platform the app runs the engine on.
+pub fn new_platform() -> Arc<dyn Platform> {
+    Arc::new(MacPlatform::default())
+}

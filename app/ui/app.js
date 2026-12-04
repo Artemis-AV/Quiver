@@ -20,6 +20,11 @@ const FPS = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60'];
 const SIZES = [[1920, 1080], [1280, 720], [3840, 2160], [1080, 1920]];
 const CHROMA = '#00b140';
 
+// The Windows test build is the interface only, so far.
+const IS_WINDOWS = /Windows/.test(navigator.userAgent);
+if (IS_WINDOWS) document.documentElement.classList.add('win');
+const winNote = (what) => IS_WINDOWS && h('div', { class: 'win-note' }, `${what} aren’t in the Windows test build yet: it’s the interface (Show, Design and Game) so far. On the Mac, everything works.`);
+
 // ---- helpers -------------------------------------------------------------------------
 
 function h(tag, props, ...kids) {
@@ -464,6 +469,7 @@ function buildOutputs() {
   drafts.push(...keep.filter((d) => d.isNew));
   const page = document.getElementById('tab-outputs');
   page.replaceChildren(h('div', { class: 'feeds' },
+    winNote('Outputs'),
     h('div', { class: 'row', style: { marginBottom: '12px' } },
       h('div', {}, h('h2', { style: { margin: 0 } }, 'Outputs'), h('div', { class: 'dim small' }, 'Each output is a picture (the show’s graphics and any web overlays) sent to NDI, SRT, RTMP or a display.')),
       h('span', { class: 'grow' }),
@@ -667,7 +673,7 @@ function buildReader() {
   const vid = h('div', { class: 'video' }, h('img', { alt: '', id: 'readerImg' }), h('div', { class: 'empty', id: 'readerEmpty' }, 'Waiting for video…'));
   if (video) attachBoxEditor(vid);
 
-  page.replaceChildren(h('div', { class: 'reader' },
+  page.replaceChildren(winNote('Cameras and the scoreboard reader'), h('div', { class: 'reader' },
     h('div', {},
       h('div', { class: 'card' },
         h('div', { class: 'row' }, h('h2', { style: { margin: 0 } }, 'Read the scoreboard'), h('span', { class: 'grow' }), h('span', { class: 'small dim', id: 'readerStatus' })),

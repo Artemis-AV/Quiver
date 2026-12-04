@@ -1,21 +1,29 @@
-//! Overlay Studio: the window around the engine.
+//! Overlay Studio: the window around the engine. On the Mac it does
+//! everything; on Windows, for now, it's the interface without the outputs.
 
-#[cfg(not(target_os = "macos"))]
+// No console window behind the app on Windows.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn main() {
-    eprintln!("Overlay Studio runs on macOS.");
+    eprintln!("Overlay Studio runs on macOS and Windows.");
 }
 
 #[cfg(target_os = "macos")]
 mod platform;
 
-#[cfg(target_os = "macos")]
+#[cfg(windows)]
+#[path = "platform_windows.rs"]
+mod platform;
+
+#[cfg(any(target_os = "macos", windows))]
 fn main() {
-    mac::run();
+    app::run();
 }
 
-#[cfg(target_os = "macos")]
-mod mac {
-    use crate::platform::MacPlatform;
+#[cfg(any(target_os = "macos", windows))]
+mod app {
+    use crate::platform::new_platform;
     use serde_json::{json, Value};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -33,8 +41,14 @@ mod mac {
     static QUITTING: AtomicBool = AtomicBool::new(false);
     static NOTICES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+    #[cfg(windows)]
+    fn rename_from_overlay_relay() -> bool {
+        false
+    }
+
     /// Overlay Relay updated itself to this app under its old name: take the
     /// new name and reopen from there. Returns true when the app should quit.
+    #[cfg(target_os = "macos")]
     fn rename_from_overlay_relay() -> bool {
         let Some(bundle) = studio_engine::updater::current_bundle() else { return false };
         if bundle.file_name().and_then(|n| n.to_str()) != Some("Overlay Relay.app") {
@@ -95,6 +109,15 @@ mod mac {
         f.as_ref().map(|f| f.sources()).unwrap_or_default()
     }
 
+    #[cfg(windows)]
+    fn set_open_at_login(on: bool) -> Result<(), String> {
+        if on {
+            return Err("Opening at login isn't on Windows yet.".into());
+        }
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
     fn set_open_at_login(on: bool) -> Result<(), String> {
         use objc2_service_management::{SMAppService, SMAppServiceStatus};
         unsafe {
@@ -229,9 +252,17 @@ mod mac {
     }
 
     /// The fonts installed on this Mac. Not async: AppKit's font list is read on the main thread.
+    #[cfg(target_os = "macos")]
     #[tauri::command]
     fn font_families() -> Vec<String> {
         studio_mac::fonts::families()
+    }
+
+    /// The fonts Windows 11 comes with (any other installed font can be typed in).
+    #[cfg(windows)]
+    #[tauri::command]
+    fn font_families() -> Vec<String> {
+        crate::platform::font_families()
     }
 
     /// Pictures for a graphic: copied into the app's media folder.
@@ -320,11 +351,27 @@ mod mac {
         Ok(())
     }
 
+    #[cfg(target_os = "macos")]
     #[tauri::command]
     async fn install_update(app: tauri::AppHandle, studio: S<'_>) -> Result<(), String> {
         let u = studio.updater.clone();
         std::thread::spawn(move || u.install(move || app.exit(0)));
         Ok(())
+    }
+
+    #[cfg(windows)]
+    #[tauri::command]
+    async fn install_update() -> Result<(), String> {
+        Err("Updates aren't on Windows yet: download the new test build.".into())
+    }
+
+    /// Open a link or a folder the way the system does.
+    fn open_with_system(what: &std::path::Path) -> Result<(), String> {
+        #[cfg(target_os = "macos")]
+        let mut cmd = std::process::Command::new("/usr/bin/open");
+        #[cfg(windows)]
+        let mut cmd = std::process::Command::new("explorer.exe");
+        cmd.arg(what).spawn().map(|_| ()).map_err(|e| e.to_string())
     }
 
     #[tauri::command]
@@ -333,12 +380,12 @@ mod mac {
         if !ok {
             return Err("Not a link Overlay Studio opens.".into());
         }
-        std::process::Command::new("/usr/bin/open").arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
+        open_with_system(std::path::Path::new(&url))
     }
 
     #[tauri::command]
     async fn show_data_folder(studio: S<'_>) -> Result<(), String> {
-        std::process::Command::new("/usr/bin/open").arg(studio.data_dir()).spawn().map(|_| ()).map_err(|e| e.to_string())
+        open_with_system(studio.data_dir())
     }
 
     pub fn run() {
@@ -359,14 +406,15 @@ mod mac {
             .plugin(tauri_plugin_dialog::init())
             .setup(|app| {
                 let version = app.package_info().version.to_string();
-                let studio = Studio::start(Arc::new(MacPlatform::default()), Paths::standard(), &version);
+                let studio = Studio::start(new_platform(), Paths::standard(), &version);
                 app.manage(studio);
                 Ok(())
             })
             .on_window_event(|window, event| {
-                // Closing the window keeps the outputs running; quit with ⌘Q.
+                // On the Mac, closing the window keeps the outputs running; quit with ⌘Q.
+                // (On Windows, closing the window quits.)
                 if let WindowEvent::CloseRequested { api, .. } = event {
-                    if !QUITTING.load(Ordering::SeqCst) {
+                    if cfg!(target_os = "macos") && !QUITTING.load(Ordering::SeqCst) {
                         api.prevent_close();
                         let _ = window.hide();
                     }
@@ -405,6 +453,7 @@ mod mac {
             .expect("Overlay Studio couldn't start");
 
         app.run(|handle, event| match event {
+            #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => {
                 if let Some(w) = handle.get_webview_window("main") {
                     let _ = w.show();

@@ -480,10 +480,13 @@ const DESIGN_KEYS = [
   ['⌘S', 'Save'],
 ];
 
+/** ⌘ and ⇧ as Windows says them. */
+const keyText = (k) => (IS_WINDOWS ? k.replace(/⇧⌘/g, 'Ctrl+Shift+').replace(/⌘/g, 'Ctrl+').replace(/⇧/g, 'Shift+') : k);
+
 function renderDesignKeys() {
   D.keysPanel.hidden = !D.keysOpen;
   if (!D.keysOpen) return;
-  D.keysPanel.replaceChildren(h('div', { class: 'keys-grid' }, DESIGN_KEYS.map(([k, what]) => [h('kbd', {}, k), h('span', {}, what)])));
+  D.keysPanel.replaceChildren(h('div', { class: 'keys-grid' }, DESIGN_KEYS.map(([k, what]) => [h('kbd', {}, keyText(k)), h('span', {}, keyText(what))])));
 }
 
 async function deleteScene() {

@@ -365,3 +365,7 @@ input.d-num.wide { width: 100%; }
 .d-font { width: 150px; flex: 1; }
 .design { position: relative; }
 .d-keys { position: absolute; top: 46px; right: 12px; z-index: 5; padding: 12px 16px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+
+/* Windows: no traffic lights to leave room for. */
+.win .topbar { padding-left: 14px; }
+.win-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 9px; background: #1b2a42; border: 1px solid #2a4570; color: var(--text); }
