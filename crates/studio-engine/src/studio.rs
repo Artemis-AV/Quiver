@@ -272,6 +272,18 @@ impl Studio {
         Ok(())
     }
 
+    /// A scene to share, with its pictures.
+    pub fn export_scene(&self, id: &str) -> Result<Value, String> {
+        crate::gfx::export_scene(&self.templates(), id, &self.paths.media())
+    }
+
+    /// Bring in a shared scene. Returns the template as saved here.
+    pub fn import_scene(&self, bundle: &Value) -> Result<Value, String> {
+        let t = crate::gfx::import_scene(bundle, &self.templates(), &self.paths.templates(), &self.paths.media())?;
+        self.reload_templates();
+        Ok(t)
+    }
+
     /// Where the app's monitors follow the graphics from.
     pub fn graphics_link(&self) -> Option<(String, String)> {
         self.gfx.lock().unwrap().as_ref().map(|g| (g.base(), g.token.clone()))

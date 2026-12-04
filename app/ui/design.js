@@ -256,15 +256,31 @@ function buildDesign() {
     h('button', { class: 'btn icon', title: 'Undo (⌘Z)', onclick: () => undoRedo(D.undo, D.redo) }, '↶'),
     h('button', { class: 'btn icon', title: 'Redo (⇧⌘Z)', onclick: () => undoRedo(D.redo, D.undo) }, '↷'),
     addMenu,
-    h('button', { class: 'btn', title: 'Play the scene’s animation on', onclick: () => playScene('in') }, '▶ In'),
-    h('button', { class: 'btn', title: 'Play the scene’s animation off', onclick: () => playScene('out') }, '▶ Out'),
     h('label', { class: 'check small', title: 'Show the parts that only appear sometimes, like the caption' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { D.showHidden = e.target.checked; drawCanvas(); } }), 'All parts'),
     h('label', { class: 'check small', title: 'Title-safe and action-safe areas' }, h('input', { type: 'checkbox', onchange: (e) => { D.safe = e.target.checked; drawOverlay(); } }), 'Safe areas'),
     backSel, zoomSel,
+    h('button', { class: 'btn', title: 'Bring in a scene someone shared', onclick: () => importScene() }, 'Import…'),
+    h('button', { class: 'btn', title: 'Save this scene and its pictures to a file to share', onclick: () => exportScene() }, 'Export…'),
+    h('button', { class: 'btn icon', title: 'Keyboard shortcuts', onclick: () => { D.keysOpen = !D.keysOpen; renderDesignKeys(); } }, '?'),
     h('button', { class: 'btn', title: 'Put back what was last saved', onclick: () => revertScene() }, 'Revert'),
     h('button', { class: 'btn primary', title: 'Save (⌘S). Graphics on air change straight away.', onclick: () => saveScene() }, 'Save'));
+  const dirBody = h('div', { class: 'd-dir-body' });
+  const dirTime = h('span', { class: 'faint small d-dir-time' });
+  const director = h('div', { class: 'd-director' },
+    h('div', { class: 'd-dir-head' },
+      h('button', { class: 'd-twist', title: 'Show or hide the scene director', onclick: () => { D.dirClosed = !D.dirClosed; director.querySelector('.d-twist').textContent = D.dirClosed ? '▸' : '▾'; renderDirector(); requestAnimationFrame(() => setZoom(D.zoom)); } }, '▾'),
+      h('h3', {}, 'Scene director'),
+      h('button', { class: 'btn small', title: 'Play the scene going on air', onclick: () => playScene('in') }, '▶ On'),
+      h('button', { class: 'btn small', title: 'Play the scene coming off air', onclick: () => playScene('out') }, '▶ Off'),
+      dirTime,
+      h('span', { class: 'grow' }),
+      h('span', { class: 'faint small' }, 'Drag bars to time them · drag the ruler to scrub · double-click to add')),
+    dirBody);
+  const keysPanel = h('div', { class: 'd-keys', hidden: true });
   page.replaceChildren(h('div', { class: 'design' },
+    h('datalist', { id: 'd-fonts' }),
     tools,
+    keysPanel,
     h('div', { class: 'd-body' },
       h('div', { class: 'd-left' },
         h('div', { class: 'd-pane-head' }, h('h3', {}, 'Scenes'), h('span', { class: 'grow' }),
@@ -274,7 +290,8 @@ function buildDesign() {
         h('div', { class: 'd-pane-head' }, h('h3', {}, 'Objects'), h('span', { class: 'faint small' }, 'front first')),
         tree),
       viewport,
-      insp)));
+      insp),
+    director));
   const stage = new OGFX.Stage(host, { media: mediaUrl, context: gfxContext });
   D = {
     page, scenes, tree, insp, host, overlay, viewport, status, title, zoomSel,
@@ -284,6 +301,8 @@ function buildDesign() {
     undo: [], redo: [], undoTag: null, undoAt: 0,
     zoom: 'fit', backdrop: 'checker', safe: false, showHidden: true,
     origins: {}, clip: null, drag: null, guides: [],
+    keysPanel, keysOpen: false,
+    director, dirBody, dirTime, dirClosed: false, dirMax: { in: 1000, out: 1000 }, playhead: null, scrub: null, playing: null,
   };
   viewport.dataset.backdrop = 'checker';
   if (window.ResizeObserver) {
@@ -420,6 +439,53 @@ async function saveScene() {
   }
 }
 
+async function exportScene() {
+  if (!D.tpl) return;
+  if (D.isNew || dirty()) return toast('Save the scene first, then export it.', true);
+  try {
+    if (await invoke('export_template', { id: D.tplId })) toast('Exported, with its pictures.');
+  } catch (e) {
+    toast(errText(e), true);
+  }
+}
+
+async function importScene() {
+  if (!(await confirmDiscard())) return;
+  try {
+    const t = await invoke('import_template', {});
+    if (!t) return;
+    TPL[t.id] = t;
+    D.saved = '';
+    D.tpl = null;
+    await loadOrigins();
+    openScene(t.id);
+    toast(`Imported “${t.name}”.`);
+  } catch (e) {
+    toast(errText(e), true);
+  }
+}
+
+const DESIGN_KEYS = [
+  ['Click, Shift-click', 'Select, add to the selection'],
+  ['Alt-click', 'Select a group'],
+  ['Drag', 'Move; Shift keeps it straight, ⌘ turns snapping off, Alt leaves a copy'],
+  ['Arrows', 'Nudge 1 px (Shift: 10 px)'],
+  ['⌘Z  ⇧⌘Z', 'Undo, redo'],
+  ['⌘C  ⌘X  ⌘V  ⌘D', 'Copy, cut, paste, duplicate'],
+  ['⌘G  ⇧⌘G', 'Group, ungroup'],
+  ['⌘]  ⌘[', 'Bring forward, send back (with Shift: to the front, to the back)'],
+  ['Delete', 'Delete'],
+  ['Tab  Esc', 'Next object; up to the group, then nothing'],
+  ['⌘0  ⌘1  ⌘+  ⌘−', 'Fit, 100%, zoom in, out (or ⌘ and scroll)'],
+  ['⌘S', 'Save'],
+];
+
+function renderDesignKeys() {
+  D.keysPanel.hidden = !D.keysOpen;
+  if (!D.keysOpen) return;
+  D.keysPanel.replaceChildren(h('div', { class: 'keys-grid' }, DESIGN_KEYS.map(([k, what]) => [h('kbd', {}, k), h('span', {}, what)])));
+}
+
 async function deleteScene() {
   const id = D.tplId;
   const origin = D.origins[id];
@@ -451,6 +517,7 @@ function refreshAll() {
   renderTree();
   renderInspector();
   renderStatus();
+  renderDirector();
 }
 
 function renderStatus() {
@@ -482,6 +549,10 @@ function designContext() {
 
 function drawCanvas(play) {
   if (!D || !D.tpl) return;
+  if (!play) {
+    endScrub();
+    D.playhead = null;
+  }
   D.serial++;
   D.stage.templates = { [DKEY]: D.tpl };
   D.stage.context = designContext();
@@ -826,6 +897,7 @@ function canvasUp() {
     drawCanvas();
     renderInspector();
     renderStatus();
+    renderDirector();
   } else if (d && d.kind === 'marquee') {
     select(D.sel);
   } else drawOverlay();
@@ -838,6 +910,7 @@ function select(keys) {
   drawOverlay();
   renderTree();
   renderInspector();
+  renderDirector();
 }
 
 function changed(tag, opts = {}) {
@@ -858,6 +931,7 @@ function edit(fn) {
   renderTree();
   renderInspector();
   renderStatus();
+  renderDirector();
 }
 
 function newObject(type) {
@@ -1192,6 +1266,7 @@ function setProp(obj, key, value, tag) {
   drawCanvas();
   renderTree();
   renderStatus();
+  if (['in', 'out', 'id', 'text', 'shape'].includes(key)) renderDirector();
 }
 
 function numBox(obj, key, opts = {}) {
@@ -1420,12 +1495,36 @@ function publishRow(el, key, type, suggested) {
     : row('', h('button', { class: 'btn small', title: 'Let the operator fill this in, on the Show tab', onclick: () => publish(el, key, type, suggested) }, 'Publish as a field…'));
 }
 
+let macFonts = null;
+async function loadFonts() {
+  if (macFonts) return;
+  try {
+    macFonts = await invoke('font_families');
+  } catch {
+    macFonts = [];
+  }
+  const list = document.getElementById('d-fonts');
+  if (list) list.replaceChildren(...fontNames().map((f) => h('option', { value: f })));
+}
+
+const fontNames = () => [...new Set(['Roboto', ...FONTS.map(([v]) => v).filter(Boolean), ...(macFonts || [])])];
+
+/** A font family box: Roboto (built in), or any font on this Mac (type to find it). */
+function fontBox(el) {
+  loadFonts();
+  return h('input', {
+    type: 'text', list: 'd-fonts', class: 'd-font', value: el.font || '', placeholder: 'Roboto',
+    title: 'Roboto comes with the app. Any font installed on this Mac works too (install it with Font Book).',
+    oninput: (e) => setProp(el, 'font', e.target.value.trim() === '' || e.target.value.trim() === 'Roboto' ? undefined : e.target.value.trim(), 'font'),
+  });
+}
+
 function textSection(el) {
   const box = h('textarea', { class: 'd-text', rows: el.lines ? 4 : 2, value: el.text ?? '', oninput: (e) => setProp(el, 'text', e.target.value, 'text') });
   return section('Text',
     row('Text', h('div', { class: 'd-col' }, box, h('div', { class: 'row' }, insertMenu(box), h('span', { class: 'faint small' }, 'Data in { } fills in on air')))),
     publishRow(el, 'text', el.lines ? 'textarea' : 'text', el.id || 'Text'),
-    row('Font', pickBox(el, 'font', FONTS), pickBox(el, 'weight', [[400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']], { dflt: '700', number: true })),
+    row('Font', fontBox(el), pickBox(el, 'weight', [[400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']], { dflt: '700', number: true })),
     row('Size', numBox(el, 'size', { min: 4, placeholder: '16' }), h('span', { class: 'faint small' }, 'px'), h('span', { class: 'faint small' }, 'spacing'), numBox(el, 'spacing', { step: 0.01, placeholder: '0' })),
     row('Color', colorCtl(el.color ?? '#ffffff', (v) => setProp(el, 'color', v, 'color'))),
     row('Align', pickBox(el, 'align', [['left', 'Left'], ['', 'Center'], ['right', 'Right']], { same: { center: '' } }), pickBox(el, 'valign', [['top', 'Top'], ['', 'Middle'], ['bottom', 'Bottom']], { same: { middle: '', center: '' } })),
@@ -1477,7 +1576,7 @@ function tickerSection(el) {
     publishRow(el, 'items', 'textarea', 'Ticker items'),
     row('Speed', numBox(el, 'speed', { min: 10, placeholder: '140' }), h('span', { class: 'faint small' }, 'px a second')),
     row('Between', textBox(el, 'separator', { placeholder: '•' }), numBox(el, 'gap', { min: 0, placeholder: '36' })),
-    row('Font', pickBox(el, 'font', FONTS), pickBox(el, 'weight', [[400, 'Regular'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']], { dflt: '700', number: true })),
+    row('Font', fontBox(el), pickBox(el, 'weight', [[400, 'Regular'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']], { dflt: '700', number: true })),
     row('Size', numBox(el, 'size', { min: 4, placeholder: '16' }), pickBox(el, 'case', [['', 'As typed'], ['upper', 'UPPERCASE']])),
     row('Color', colorCtl(el.color ?? '#ffffff', (v) => setProp(el, 'color', v, 'color'))));
 }
@@ -1671,21 +1770,258 @@ function renderInspector() {
   D.insp.replaceChildren(...parts);
 }
 
-// ---- playing the scene's animation -----------------------------------------------------------------
+// ---- the scene director: each object's animation on and off, in time -------------------------------
+//
+// Like XPression's Scene Director: one row per object, the "on" animations
+// on the left, a pause while the graphic is on air, the "off" animations on
+// the right. Drag a bar to change when it starts, its ends to change how long
+// it takes; double-click an empty spot to add one there; drag along the
+// ruler to scrub the canvas through the animation.
 
+const ROW = 24;
+
+/** An animation's timing as the runtime plays it, or null. */
+function phaseSpec(obj, phase, isScene) {
+  let a = obj[phase];
+  let implied = false;
+  if (phase === 'out' && !a) {
+    if (!isScene || !obj.in) return null;
+    a = obj.in; // the scene goes off the way it came on, backwards
+    implied = true;
+  }
+  if (!a) return null;
+  if (typeof a === 'string') a = { preset: a };
+  if (a.preset === 'none' || (!a.preset && !a.keyframes && !a.from && !a.to)) return null;
+  return { delay: num(a.delay), duration: num(a.duration, phase === 'out' ? 400 : 550), preset: a.preset || 'custom', implied };
+}
+
+function directorRows() {
+  const rows = [{ key: 'scene', label: 'Whole scene', obj: D.tpl, scene: true, depth: 0 }];
+  const rec = (list, base, depth) => {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const el = list[i];
+      const path = base.concat(i);
+      rows.push({ key: pkey(path), label: objName(el), obj: el, depth, icon: (OBJECTS[el.type || 'group'] || OBJECTS.group).icon });
+      if (isGroup(el)) rec(el.children || [], path, depth + 1);
+    }
+  };
+  rec(D.tpl.elements, [], 0);
+  return rows;
+}
+
+function presetName(p) {
+  return (PRESETS.find(([v]) => v === p) || [p, p === 'custom' ? 'Custom' : p])[1];
+}
+
+function renderDirector() {
+  if (!D || !D.tpl || !D.director) return;
+  if (D.dirClosed) {
+    D.director.classList.add('closed');
+    D.dirBody.replaceChildren();
+    return;
+  }
+  D.director.classList.remove('closed');
+  const rows = directorRows();
+  const longest = (phase) => Math.max(1000, ...rows.map((r) => {
+    const s = phaseSpec(r.obj, phase, r.scene);
+    return s ? s.delay + s.duration : 0;
+  }));
+  // A little room past the last animation, in whole quarter seconds.
+  D.dirMax = { in: Math.ceil((longest('in') * 1.2) / 250) * 250, out: Math.ceil((longest('out') * 1.2) / 250) * 250 };
+  const ruler = (phase) => {
+    const max = D.dirMax[phase];
+    const ticks = [];
+    for (let t = 0; t <= max; t += 250) {
+      ticks.push(h('span', { class: `d-tick${t % 1000 === 0 ? ' major' : ''}`, style: { left: `${(t / max) * 100}%` } }, t % 500 === 0 ? `${(t / 1000).toFixed(1)}s` : ''));
+    }
+    return h('div', { class: 'd-ruler', title: 'Drag to scrub the canvas through the animation', onmousedown: (e) => rulerDown(e, phase) }, ticks);
+  };
+  const names = [h('div', { class: 'd-dir-corner' })];
+  const lanes = { in: [ruler('in')], out: [ruler('out')] };
+  for (const r of rows) {
+    const sel = !r.scene && D.sel.includes(r.key);
+    names.push(h('div', {
+      class: `d-dir-name${sel ? ' sel' : ''}${r.scene ? ' scene' : ''}`,
+      style: { paddingLeft: `${6 + r.depth * 12}px` },
+      onclick: () => (r.scene ? select([]) : select([r.key])),
+    }, r.icon && h('span', { class: 'd-icon' }, r.icon), h('span', { class: 'd-name' }, r.label)));
+    for (const phase of ['in', 'out']) {
+      const s = phaseSpec(r.obj, phase, r.scene);
+      const max = D.dirMax[phase];
+      const lane = h('div', {
+        class: `d-lane${sel ? ' sel' : ''}${r.scene ? ' scene' : ''}`,
+        title: s ? '' : 'Double-click to add an animation here',
+        ondblclick: (e) => { if (e.target === lane) laneAdd(e, r, phase); },
+      });
+      if (s) {
+        lane.append(h('div', {
+          class: `d-bar ${phase}${s.implied ? ' implied' : ''}`,
+          style: { left: `${(s.delay / max) * 100}%`, width: `${Math.max(0.5, (s.duration / max) * 100)}%` },
+          title: `${presetName(s.preset)}: ${s.duration} ms${s.delay ? `, after ${s.delay} ms` : ''}${s.implied ? ' (the on animation, backwards)' : ''}`,
+          onmousedown: (e) => barDown(e, r, phase),
+          ondblclick: () => { if (!r.scene) select([r.key]); else select([]); },
+        }, h('span', { class: 'd-bar-label' }, presetName(s.preset)), h('span', { class: 'd-grip l' }), h('span', { class: 'd-grip r' })));
+      }
+      lanes[phase].push(lane);
+    }
+  }
+  const head = (phase) => D.playhead && D.playhead.phase === phase
+    ? h('div', { class: 'd-playhead', style: { left: `${(D.playhead.t / D.dirMax[phase]) * 100}%` } })
+    : null;
+  D.dirBody.replaceChildren(h('div', { class: 'd-dir-grid' },
+    h('div', { class: 'd-dir-names' }, names),
+    h('div', { class: 'd-dir-col in' }, lanes.in, head('in')),
+    h('div', { class: 'd-dir-pause', title: 'The graphic waits here while it’s on air' }, h('span', {}, 'ON AIR')),
+    h('div', { class: 'd-dir-col out' }, lanes.out, head('out'))));
+  D.dirTime.textContent = D.playhead ? `${D.playhead.phase === 'in' ? 'On' : 'Off'} ${(D.playhead.t / 1000).toFixed(2)} s` : '';
+}
+
+/** Where a mouse x falls in a phase's lanes, in ms. */
+function laneTime(phase, clientX) {
+  const col = D.dirBody.querySelector(`.d-dir-col.${phase}`);
+  const r = col.getBoundingClientRect();
+  return Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * D.dirMax[phase];
+}
+
+const snapMs = (t, fine) => Math.max(0, Math.round(t / (fine ? 10 : 50)) * (fine ? 10 : 50));
+
+function laneAdd(e, r, phase) {
+  const t = snapMs(laneTime(phase, e.clientX), e.altKey);
+  edit(() => {
+    r.obj[phase] = phase === 'in' ? { preset: 'fade', duration: 400, delay: t } : { preset: 'fade', duration: 300, delay: t };
+    if (!r.scene) D.sel = [r.key];
+  });
+}
+
+/** An animation as an object we can change (a preset name becomes { preset }). */
+function animObject(obj, phase, scene) {
+  let a = obj[phase];
+  if (!a && phase === 'out' && scene && obj.in) a = clone(typeof obj.in === 'string' ? { preset: obj.in } : obj.in);
+  if (typeof a === 'string') a = { preset: a };
+  obj[phase] = a;
+  return a;
+}
+
+function barDown(e, r, phase) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!r.scene && !D.sel.includes(r.key)) select([r.key]);
+  const grip = e.target.classList.contains('d-grip') ? (e.target.classList.contains('l') ? 'start' : 'end') : 'move';
+  const s = phaseSpec(r.obj, phase, r.scene);
+  const col = D.dirBody.querySelector(`.d-dir-col.${phase}`);
+  const msPerPx = D.dirMax[phase] / col.getBoundingClientRect().width;
+  const start = { x: e.clientX, delay: s.delay, duration: s.duration };
+  let moved = false;
+  const move = (ev) => {
+    const dms = (ev.clientX - start.x) * msPerPx;
+    if (!moved && Math.abs(ev.clientX - start.x) < 3) return;
+    if (!moved) {
+      pushUndo();
+      moved = true;
+    }
+    const a = animObject(r.obj, phase, r.scene);
+    const end = start.delay + start.duration;
+    if (grip === 'move') a.delay = snapMs(start.delay + dms, ev.altKey);
+    else if (grip === 'end') a.duration = Math.max(50, snapMs(start.duration + dms, ev.altKey));
+    else {
+      const d = Math.min(end - 50, snapMs(start.delay + dms, ev.altKey));
+      a.delay = d;
+      a.duration = end - d;
+    }
+    if (!a.delay) delete a.delay;
+    renderDirector();
+    renderStatus();
+  };
+  const up = () => {
+    window.removeEventListener('mousemove', move);
+    window.removeEventListener('mouseup', up);
+    if (moved) {
+      D.undoTag = null;
+      renderInspector();
+    }
+  };
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+}
+
+// ---- scrubbing and playing ------------------------------------------------------------------------
+
+/** Show the scene `t` ms into its on (or off) animation, held still. */
+function scrubTo(phase, t) {
+  const key = JSON.stringify(D.tpl);
+  if (!D.scrub || D.scrub.phase !== phase || D.scrub.key !== key) {
+    stopPlaying();
+    D.stage.clear();
+    const g = new OGFX.Graphic(D.stage, D.stage.layerEls.get('design'), D.tpl, { serial: -1, template: DKEY, fields: sampleFields() }, { showAll: D.showHidden });
+    D.stage.live.set('design', g);
+    D.graphic = g;
+    if (phase === 'in') g.animateIn();
+    else g.animateOut();
+    const anims = g.root.getAnimations ? g.root.getAnimations({ subtree: true }) : [];
+    for (const a of anims) a.pause();
+    D.scrub = { phase, key, anims };
+    D.overlay.classList.add('playing');
+  }
+  for (const a of D.scrub.anims) a.currentTime = t;
+  D.playhead = { phase, t };
+  renderDirector();
+}
+
+function endScrub() {
+  if (!D.scrub && !D.playing) return;
+  stopPlaying();
+  D.scrub = null;
+  D.overlay.classList.remove('playing');
+}
+
+function rulerDown(e, phase) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const go = (ev) => scrubTo(phase, laneTime(phase, ev.clientX));
+  go(e);
+  const up = () => {
+    window.removeEventListener('mousemove', go);
+    window.removeEventListener('mouseup', up);
+  };
+  window.addEventListener('mousemove', go);
+  window.addEventListener('mouseup', up);
+}
+
+function stopPlaying() {
+  if (D.playing) {
+    cancelAnimationFrame(D.playing.raf);
+    clearTimeout(D.playing.timer);
+    D.playing = null;
+  }
+}
+
+/** Play the scene's animation on or off, with the playhead following. */
 function playScene(phase) {
   if (!D.tpl) return;
-  drawCanvas();
+  endScrub();
   D.stage.clear();
-  const layer = D.stage.layerEls.get('design');
-  const g = new OGFX.Graphic(D.stage, layer, D.tpl, { serial: -1, template: DKEY, fields: sampleFields() }, { showAll: D.showHidden });
+  const g = new OGFX.Graphic(D.stage, D.stage.layerEls.get('design') || D.host, D.tpl, { serial: -1, template: DKEY, fields: sampleFields() }, { showAll: D.showHidden });
   D.stage.live.set('design', g);
   D.graphic = g;
   D.overlay.classList.add('playing');
-  const done = () => {
-    D.overlay.classList.remove('playing');
-    drawCanvas();
+  const started = performance.now();
+  const total = phase === 'in' ? g.animateIn() : Math.max(...directorRows().map((r) => {
+    const s = phaseSpec(r.obj, 'out', r.scene);
+    return s ? s.delay + s.duration : 0;
+  }), 0);
+  if (phase === 'out') g.animateOut();
+  const tick = () => {
+    const t = performance.now() - started;
+    D.playhead = { phase, t: Math.min(t, total) };
+    renderDirector();
+    if (t < total && D.playing) D.playing.raf = requestAnimationFrame(tick);
   };
-  if (phase === 'in') setTimeout(done, g.animateIn() + 700);
-  else g.animateOut().then(() => setTimeout(done, 500));
+  D.playing = { raf: requestAnimationFrame(tick), timer: setTimeout(() => {
+    D.playing = null;
+    D.overlay.classList.remove('playing');
+    D.playhead = null;
+    drawCanvas();
+    renderDirector();
+  }, total + 700) };
 }

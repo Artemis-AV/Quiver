@@ -199,6 +199,41 @@ mod mac {
         studio.delete_template(&id)
     }
 
+    /// Save a scene, with its pictures, to a file to share.
+    #[tauri::command]
+    async fn export_template(app: tauri::AppHandle, studio: S<'_>, id: String) -> Result<bool, String> {
+        let bundle = studio.export_scene(&id)?;
+        let name: String = bundle["template"]["name"].as_str().unwrap_or("Scene").chars().filter(|c| !"/\\:".contains(*c)).collect();
+        let Some(path) = app.dialog().file().set_title("Export the scene").set_file_name(format!("{name}.scene.json")).add_filter("Overlay Studio scene", &["json"]).blocking_save_file() else {
+            return Ok(false);
+        };
+        let path = path.into_path().map_err(|e| e.to_string())?;
+        let text = serde_json::to_vec_pretty(&bundle).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text).map_err(|e| format!("Couldn't save {}: {e}", path.display()))?;
+        Ok(true)
+    }
+
+    /// Bring in a scene someone shared. Returns it as saved here.
+    #[tauri::command]
+    async fn import_template(app: tauri::AppHandle, studio: S<'_>) -> Result<Option<Value>, String> {
+        let Some(path) = app.dialog().file().set_title("Import a scene").add_filter("Overlay Studio scene", &["json"]).blocking_pick_file() else {
+            return Ok(None);
+        };
+        let path = path.into_path().map_err(|e| e.to_string())?;
+        if std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0) > 200 * 1024 * 1024 {
+            return Err("That file is too big to be a scene.".into());
+        }
+        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+        let bundle: Value = serde_json::from_slice(&bytes).map_err(|_| "That file isn't an Overlay Studio scene.".to_string())?;
+        studio.import_scene(&bundle).map(Some)
+    }
+
+    /// The fonts installed on this Mac. Not async: AppKit's font list is read on the main thread.
+    #[tauri::command]
+    fn font_families() -> Vec<String> {
+        studio_mac::fonts::families()
+    }
+
     /// Pictures for a graphic: copied into the app's media folder.
     #[tauri::command]
     async fn pick_media(app: tauri::AppHandle, studio: S<'_>, multiple: bool) -> Result<Vec<String>, String> {
@@ -352,6 +387,9 @@ mod mac {
                 template_origins,
                 save_template,
                 delete_template,
+                export_template,
+                import_template,
+                font_families,
                 pick_media,
                 save_reader,
                 pick_video_file,

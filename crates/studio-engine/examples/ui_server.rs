@@ -72,6 +72,13 @@ async fn invoke(State(s): State<Arc<Studio>>, Path(cmd): Path<String>, Json(args
                 s.delete_template(args["id"].as_str().unwrap_or("")).map_err(e)?;
                 Value::Null
             }
+            // No file dialogs here: export answers the scene, import takes one.
+            "export_template" => s.export_scene(args["id"].as_str().unwrap_or("")).map_err(e)?,
+            "import_template" => match args.get("bundle") {
+                Some(b) => s.import_scene(b).map_err(e)?,
+                None => Value::Null,
+            },
+            "font_families" => json!(["Avenir Next", "Futura", "Gill Sans", "Helvetica Neue", "Impact", "Oswald", "SF Pro Display"]),
             "show" => {
                 let a: PlayoutAction = serde_json::from_value(args["action"].clone()).map_err(|x| e(x.to_string()))?;
                 s.show(&a).map_err(e)?;

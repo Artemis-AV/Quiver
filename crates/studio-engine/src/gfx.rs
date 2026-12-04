@@ -152,6 +152,63 @@ pub fn delete_template(dir: &std::path::Path, id: &str) -> Result<(), String> {
     std::fs::remove_file(&path).map_err(|e| format!("Couldn't delete the template: {e}"))
 }
 
+const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "svg"];
+
+/// A scene to share: its template and the pictures it uses, in one JSON file.
+pub fn export_scene(templates: &Map<String, Value>, id: &str, media: &std::path::Path) -> Result<Value, String> {
+    use base64::Engine;
+    let t = templates.get(id).ok_or("There's no template by that name.")?.clone();
+    let text = t.to_string();
+    let mut pictures = Map::new();
+    if let Ok(list) = std::fs::read_dir(media) {
+        for e in list.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') || !text.contains(&name) {
+                continue;
+            }
+            if let Ok(bytes) = std::fs::read(e.path()) {
+                pictures.insert(name, json!(base64::engine::general_purpose::STANDARD.encode(bytes)));
+            }
+        }
+    }
+    Ok(json!({ "overlayStudio": "scene", "version": 1, "template": t, "media": pictures }))
+}
+
+/// Bring in a shared scene: its pictures into the media folder, and the
+/// template under an id of its own (a new one when that id is taken here).
+pub fn import_scene(bundle: &Value, templates: &Map<String, Value>, dir: &std::path::Path, media: &std::path::Path) -> Result<Value, String> {
+    use base64::Engine;
+    if bundle["overlayStudio"] != "scene" || !bundle["template"].is_object() {
+        return Err("That file isn't an Overlay Studio scene.".into());
+    }
+    if let Some(pictures) = bundle["media"].as_object() {
+        std::fs::create_dir_all(media).map_err(|e| format!("Couldn't keep the scene's pictures: {e}"))?;
+        for (name, data) in pictures {
+            let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+            if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\']) || name.contains("..") || !PICTURES.contains(&ext.as_str()) {
+                continue;
+            }
+            let bytes = base64::engine::general_purpose::STANDARD.decode(data.as_str().unwrap_or("")).map_err(|_| "A picture in that scene is damaged.")?;
+            let path = media.join(name);
+            // Pictures are named by what's in them, so one already here is the same picture.
+            if bytes.len() <= 20 * 1024 * 1024 && !path.exists() {
+                std::fs::write(&path, bytes).map_err(|e| format!("Couldn't keep the scene's pictures: {e}"))?;
+            }
+        }
+    }
+    let mut t = bundle["template"].clone();
+    let id = t["id"].as_str().unwrap_or("").to_string();
+    if id.is_empty() || templates.contains_key(&id) {
+        let name = t["name"].as_str().unwrap_or("Scene").trim().to_string();
+        let base: String = studio_core::settings::slugify(&name).chars().take(40).collect();
+        t["id"] = json!(format!("{base}-{}", studio_core::lenient::random_hex(2)));
+        if templates.values().any(|x| x["name"].as_str() == Some(name.as_str())) {
+            t["name"] = json!(format!("{name} (imported)"));
+        }
+    }
+    save_template(dir, &t)
+}
+
 /// All templates, by id: the built-in ones, then any in the templates folder.
 pub fn load_templates(dir: &std::path::Path) -> Map<String, Value> {
     let mut all = Map::new();
@@ -456,6 +513,41 @@ mod tests {
         delete_template(&dir, "my-strap").unwrap();
         assert!(!load_templates(&dir).contains_key("my-strap"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scenes_export_with_their_pictures_and_import_beside_the_original() {
+        let root = std::env::temp_dir().join(format!("ogfx-share-{}", studio_core::lenient::random_hex(6)));
+        let (dir, media) = (root.join("templates"), root.join("media"));
+        std::fs::create_dir_all(&media).unwrap();
+        std::fs::write(media.join("sponsor-ab12cd.png"), b"\x89PNG fake").unwrap();
+        std::fs::write(media.join("unused-ffffff.png"), b"\x89PNG other").unwrap();
+        let mut t = load_templates(&dir)["bug-sponsor"].clone();
+        t["id"] = json!("our-bug");
+        t["fields"][1]["default"] = json!("sponsor-ab12cd.png");
+        save_template(&dir, &t).unwrap();
+        let bundle = export_scene(&load_templates(&dir), "our-bug", &media).unwrap();
+        let pics = bundle["media"].as_object().unwrap();
+        assert_eq!(pics.keys().collect::<Vec<_>>(), vec!["sponsor-ab12cd.png"], "only the pictures it uses");
+        // On another Mac: the picture arrives, the template keeps its id.
+        let root2 = std::env::temp_dir().join(format!("ogfx-share-{}", studio_core::lenient::random_hex(6)));
+        let (dir2, media2) = (root2.join("templates"), root2.join("media"));
+        let got = import_scene(&bundle, &load_templates(&dir2), &dir2, &media2).unwrap();
+        assert_eq!(got["id"], "our-bug");
+        assert_eq!(std::fs::read(media2.join("sponsor-ab12cd.png")).unwrap(), b"\x89PNG fake");
+        // Here, where it already is: a copy beside it.
+        let again = import_scene(&bundle, &load_templates(&dir), &dir, &media).unwrap();
+        assert_ne!(again["id"], "our-bug");
+        assert!(again["name"].as_str().unwrap().ends_with("(imported)"));
+        // Not a scene, or a picture trying to leave the folder.
+        assert!(import_scene(&json!({ "template": {} }), &Map::new(), &dir2, &media2).is_err());
+        let mut sneaky = bundle.clone();
+        sneaky["media"] = json!({ "../escape.png": "aGk=" });
+        sneaky["template"]["id"] = json!("sneaky");
+        import_scene(&sneaky, &load_templates(&dir2), &dir2, &media2).unwrap();
+        assert!(!root2.join("escape.png").exists());
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&root2);
     }
 
     #[test]

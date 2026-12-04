@@ -442,7 +442,8 @@
     }
 
     textStyle(t, spec) {
-      if (spec.font) t.style.fontFamily = spec.font;
+      // A font that isn't on this computer falls back to Roboto, not the browser's serif.
+      if (spec.font) t.style.fontFamily = `"${String(spec.font).replace(/["\\]/g, '')}", Roboto, "Helvetica Neue", sans-serif`;
       if (spec.weight) t.style.fontWeight = spec.weight;
       if (spec.size) t.style.fontSize = px(spec.size);
       if (spec.spacing !== undefined) t.style.letterSpacing = `${spec.spacing}em`;
