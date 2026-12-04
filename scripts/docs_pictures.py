@@ -748,7 +748,8 @@ def pictures_design(browser):
     page.wait_for_timeout(1000)
 
     # A tour: a built-in scene open, an object selected.
-    page.locator(".d-scene", has_text="Name and title").first.click()
+    # Exactly "Name and title": the looks have their own ("Glass name and title").
+    page.locator(".d-scene", has=page.locator(".grow", has_text=re.compile(r"^Name and title$"))).first.click()
     page.wait_for_timeout(600)
     pick_object(page, "name")
     page.wait_for_timeout(400)

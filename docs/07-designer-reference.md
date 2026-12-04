@@ -23,7 +23,9 @@ Everything in the **Design** tab, one part at a time. New to the designer? Start
 
 ## Scenes
 
-The list on the left has every scene, by kind: scorebugs, lower thirds, full screens, tickers, corner bugs and other. Click one to open it (if the open scene has changes you haven't saved, it asks first).
+The list on the left has every scene, by type: scorebugs, lower thirds, full screens, tickers, corner bugs and other. Click one to open it (if the open scene has changes you haven't saved, it asks first).
+
+The two menus above the list narrow it, like the Show tab's template picker: the first to one type (all the lower thirds, grouped by style), the second to one style (all the Glass scenes, grouped by type). **Custom** lists the scenes you made.
 
 - **New**: a new, empty scene. It's listed under *Not saved yet* until you save it.
 - **Duplicate**: a copy of the open scene (with any unsaved changes), to change without touching the original.

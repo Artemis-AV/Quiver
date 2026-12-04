@@ -32,7 +32,7 @@ The **Show** tab runs the graphics:
 - **Take IDs and the keyboard**, as on XPression: every graphic has a Take ID (up to five digits, in yellow). Type one and press **Enter** to cue that graphic (Fast Recall), then **Enter** takes it and stays on it, and **+** or **Space** takes it and moves down. **−** takes the cued graphic off and **Shift −** takes everything off; **↑** **↓**, **Home** and **End** move the cue, and **E** edits it. **⌨ Keys** (or **?**) lists them all.
 - **Rundown**: the graphics you'll take during the game, in order. Click one to make it next, double-click to take it now, and use its buttons to take, clear, move or edit it.
 - **Buttons**: graphics you turn on and off with a click, like the scorebug, a sponsor bug or a LIVE bug.
-- **+ Add** picks a template, then fills in its fields (names, titles, ticker items, sponsor logos) with a live preview. A graphic can clear itself after some seconds, and can be moved or resized.
+- **+ Add** picks a template (narrowed by **Type** and **Style**: pick Lower thirds to see every style's, or Glass to see that look's graphics), then fills in its fields (names, titles, ticker items, sponsor logos) with a live preview. A graphic can clear itself after some seconds, and can be moved or resized.
 
 Graphics sit on six layers, bottom to top: scorebug, corner bug, second bug, ticker, lower third and full screen. Each layer shows one graphic at a time, so taking a lower third replaces the one that was on. Graphics on air stay on air when the app restarts.
 

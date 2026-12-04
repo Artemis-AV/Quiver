@@ -59,7 +59,7 @@ Each object can animate **on** (as the graphic goes on air) and **off** (as it's
 ![The designer with the Name and title scene open](images/design-tour.png)
 
 - **Top bar**: the scene's name (and *Not saved yet* or *Changed, not saved*), then **↶** and **↷** (undo and redo), **+ Add** (add an object), **All parts**, **Safe areas**, the background behind the canvas (**Checkerboard**, black, green or white), the zoom (**Fit**, or 25% to 200%), **Import…** and **Export…** (share scenes), **?** (keyboard shortcuts), **Revert** and **Save**.
-- **Left, Scenes**: every scene, by kind. Click one to open it. **New** starts an empty scene, and **Duplicate** makes a copy of the open one. Scenes you've changed say *Changed*, and ones you made say *Custom*.
+- **Left, Scenes**: every scene, by type. Click one to open it. The two menus above the list show only one type or one style (like Glass). **New** starts an empty scene, and **Duplicate** makes a copy of the open one. Scenes you've changed say *Changed*, and ones you made say *Custom*.
 - **Left, Objects**: the objects in the open scene, front first. Click one to select it. Its dot turns it off (it's not shown on air either, until you turn it back on), and its lock stops it being clicked on the canvas, so you can work on what's behind it.
 - **Middle, the canvas**: the frame, with the scene drawn exactly as it goes on air. Click to select, drag to move, drag the white squares (handles) to resize.
 - **Right, the inspector**: the settings of whatever is selected. With nothing selected, it shows the scene's own settings.
