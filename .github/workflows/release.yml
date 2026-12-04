@@ -3,10 +3,10 @@ name: Build and release
 # Builds the Mac app and tests it end to end on a Mac, for every pull request
 # and every push to main. Merging never publishes anything.
 #
-# A release is published only when Publish Release.command asks for one: a
-# manual run of this workflow on main with "Publish" on and the version to
-# publish, which must be newer than the latest release. Installed copies then
-# update themselves.
+# A release is published only when Elijah's Publish Release command (kept on
+# his Mac, not in this repository) asks for one: a manual run of this workflow
+# on main with "Publish" on and the version to publish, which must be newer
+# than the latest release. Installed copies then update themselves.
 
 on:
   push:
@@ -120,9 +120,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: $PYTHON scripts/smoke_test.py "target/release/bundle/macos/Overlay Studio.app" "dist/Overlay-Studio-$VERSION-mac-arm64.zip"
-
-      - name: Test Publish Release.command against a stand-in GitHub
-        run: $PYTHON scripts/test_publish.py
 
       - uses: actions/upload-artifact@v4
         if: always()
