@@ -115,6 +115,35 @@ def print_image(path, label, width=1024):
         print(f"(couldn't print {label}: {e})")
 
 
+def window_drag(app):
+    """Drag the window by its top bar with the mouse, right and then back,
+    as a person would. Synthetic drags in a virtual machine don't always
+    move the window the whole way, so each must cover most of it."""
+    tool = OUT / "drag_window"
+    built = run(["swiftc", "-O", str(ROOT / "scripts" / "smoke" / "drag_window.swift"), "-o", str(tool)], timeout=300)
+    if built.returncode != 0:
+        check("Window: drag tool builds", False, (built.stderr or built.stdout)[-300:])
+        return
+    results = []
+    for dx in (150, -150):
+        try:
+            out = run([str(tool), str(app.proc.pid), "23", str(dx), "0"], timeout=60)
+            res = json.loads(out.stdout.strip().splitlines()[-1])
+        except Exception as e:  # noqa: BLE001
+            res = {"error": str(e)[-300:]}
+        before, after = res.get("before"), res.get("after")
+        moved = after[0] - before[0] if before and after else 0
+        res["ok"] = moved * dx > 0 and 0.4 * abs(dx) <= abs(moved) <= abs(dx) + 10 and abs(after[1] - before[1]) <= 10
+        results.append(res)
+    if not any(r["ok"] for r in results) and all(r.get("trusted") is False for r in results):
+        # This Mac won't take mouse events from a script: check the page may
+        # at least ask for drags.
+        cap = json.loads((ROOT / "app" / "capabilities" / "default.json").read_text())
+        check("Window: the top bar may drag the window", "core:window:allow-start-dragging" in cap["permissions"], "no mouse events allowed here, so only the permission was checked")
+    else:
+        check("Window: drags by its top bar, both ways", all(r["ok"] for r in results), results)
+
+
 class Studio:
     """The app, started from its executable with its own settings folder."""
 
@@ -311,12 +340,12 @@ def outputs_test():
     st = app.state()["feeds"][0]["status"]
     check("Status: outputs report in", st.get("srt", {}).get("ok") and st.get("rtmp", {}).get("ok"), json.dumps(st)[:400])
 
-    # Off air: the bar goes. (RTMP players start from the last keyframe, up to
-    # two seconds back, so wait that out.)
+    # Off air: the bar goes. RTMP players start from the last keyframe, up to
+    # 60 frames back (several seconds on a slow runner), so look past those.
     app.act({"type": "on-air", "on": False})
     time.sleep(3.5)
     try:
-        f = grab(f"rtmp://127.0.0.1:{rtmp_port}/live/smoke", 1280, 720)
+        f = grab(f"rtmp://127.0.0.1:{rtmp_port}/live/smoke", 1280, 720, after=75)
         check("Off air: the scorebug is gone", near(px(f, 1280, 600, 645), [0, 255, 0], 30), px(f, 1280, 600, 645))
     except Exception as e:  # noqa: BLE001
         check("Off air: pull a frame", False, str(e)[:300])
@@ -327,6 +356,7 @@ def outputs_test():
     shot = screenshot("window")
     check("Window: screenshot saved", shot.exists() and shot.stat().st_size > 10000)
     print_image(shot, "window")
+    window_drag(app)
     check("Quit: stops cleanly", app.quit())
     saved = json.loads((app.home / "settings.json").read_text())
     check("Quit: settings saved", saved["scoreboard"]["manual"]["homeScore"] == 3, saved["scoreboard"]["manual"])
