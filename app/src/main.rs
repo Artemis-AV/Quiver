@@ -183,6 +183,22 @@ mod mac {
         Ok(Value::Object(studio.templates()))
     }
 
+    /// Where each template comes from (built-in, changed or custom), for the designer.
+    #[tauri::command]
+    async fn template_origins(studio: S<'_>) -> Result<Value, String> {
+        Ok(Value::Object(studio.template_origins()))
+    }
+
+    #[tauri::command]
+    async fn save_template(studio: S<'_>, template: Value) -> Result<Value, String> {
+        studio.save_template(&template)
+    }
+
+    #[tauri::command]
+    async fn delete_template(studio: S<'_>, id: String) -> Result<(), String> {
+        studio.delete_template(&id)
+    }
+
     /// Pictures for a graphic: copied into the app's media folder.
     #[tauri::command]
     async fn pick_media(app: tauri::AppHandle, studio: S<'_>, multiple: bool) -> Result<Vec<String>, String> {
@@ -333,6 +349,9 @@ mod mac {
                 clear_logo,
                 show,
                 graphics,
+                template_origins,
+                save_template,
+                delete_template,
                 pick_media,
                 save_reader,
                 pick_video_file,
