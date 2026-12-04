@@ -1,0 +1,91 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "bug-text",
+ "name": "Text bug",
+ "category": "bug",
+ "layer": "bug2",
+ "description": "A short word in a corner, like LIVE or REPLAY, with a pulsing dot.",
+ "origin": [
+  130,
+  80
+ ],
+ "fields": [
+  {
+   "id": "text",
+   "label": "Text",
+   "type": "text",
+   "default": "Live"
+  },
+  {
+   "id": "color",
+   "label": "Dot color",
+   "type": "color",
+   "default": "#e5484d"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 250
+ },
+ "elements": [
+  {
+   "type": "text",
+   "x": 60,
+   "y": 54,
+   "h": 52,
+   "text": "{text}",
+   "padding": [
+    58,
+    22
+   ],
+   "radius": 6,
+   "fill": "rgba(10,10,10,.9)",
+   "fit": "none",
+   "weight": 900,
+   "size": 30,
+   "spacing": 0.12,
+   "case": "upper",
+   "color": "#fff",
+   "shadow": {
+    "y": 4,
+    "blur": 14,
+    "color": "rgba(0,0,0,.3)"
+   },
+   "in": {
+    "preset": "wipe-right",
+    "duration": 400
+   }
+  },
+  {
+   "type": "shape",
+   "shape": "circle",
+   "x": 82,
+   "y": 71,
+   "w": 18,
+   "h": 18,
+   "fill": "{color}",
+   "in": {
+    "preset": "pop",
+    "duration": 400,
+    "delay": 250
+   },
+   "loop": {
+    "keyframes": [
+     {
+      "opacity": 1
+     },
+     {
+      "opacity": 0.25
+     }
+    ],
+    "duration": 800,
+    "ease": "inout",
+    "alternate": true
+   }
+  }
+ ]
+}

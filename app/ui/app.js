@@ -4,7 +4,7 @@ const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 
 let S = null; // state from the app
 let SRC = null; // displays, cameras, NDI sources
-let tab = 'game';
+let tab = 'show';
 let previewFeed = null;
 
 const FIELDS = [
@@ -105,6 +105,7 @@ function showTab(name) {
   for (const b of document.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === name);
   for (const p of document.querySelectorAll('.page')) p.classList.toggle('active', p.id === `tab-${name}`);
   loadSources();
+  if (name === 'show' && !SH) buildShow();
   if (name === 'outputs') buildOutputs();
   if (name === 'reader') {
     // Start from the saved settings (swapping sides moves the boxes).
@@ -136,6 +137,7 @@ async function loadSources() {
 function render() {
   if (!S) return;
   renderTop();
+  if (tab === 'show') updateShow();
   if (tab === 'game') updateGame();
   if (tab === 'outputs') updateOutputs();
   if (tab === 'reader') updateReader();
@@ -375,12 +377,29 @@ function updateGame() {
 
 let drafts = []; // { feed, dirty, isNew, errors, el }
 
+/** Which of the show's layers an output's graphics include (all when none are picked). */
+function graphicsLayers(l, touch) {
+  const all = ((S && S.show && S.show.layers) || []);
+  const only = l.only || [];
+  const pick = (id, on) => {
+    const set = new Set(only.length ? only : all.map((x) => x.id));
+    if (on) set.add(id);
+    else set.delete(id);
+    l.only = set.size === all.length ? [] : all.map((x) => x.id).filter((x) => set.has(x));
+    touch();
+    buildOutputs();
+  };
+  return h('div', { class: 'row wrap', style: { gap: '4px 12px' } },
+    h('span', { class: 'faint small' }, only.length ? 'Shows' : 'Shows all of'),
+    all.map((x) => h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: !only.length || only.includes(x.id), onchange: (e) => pick(x.id, e.target.checked) }), x.name)));
+}
+
 function newFeed() {
   const n = S.settings.feeds.length + drafts.filter((d) => d.isNew).length + 1;
   const id = Math.random().toString(16).slice(2, 14);
   return {
     id, name: `Feed ${n}`, width: 1920, height: 1080, fps: '29.97',
-    layers: [{ id: Math.random().toString(16).slice(2, 14), kind: 'scorebug', name: '', url: '', visible: true }],
+    layers: [{ id: Math.random().toString(16).slice(2, 14), kind: 'graphics', name: '', url: '', visible: true, only: [] }],
     ndi: true, ndiGroups: '', srt: false, srtPort: 9000 + n - 1, srtLatency: 120, srtPassphrase: '', rtmp: false, rtmpKey: '',
     display: false, displayScreen: '', keyScreen: '', background: '#000000', ndiBackground: false, bitrate: 0,
   };
@@ -394,7 +413,7 @@ function buildOutputs() {
   const page = document.getElementById('tab-outputs');
   page.replaceChildren(h('div', { class: 'feeds' },
     h('div', { class: 'row', style: { marginBottom: '12px' } },
-      h('div', {}, h('h2', { style: { margin: 0 } }, 'Outputs'), h('div', { class: 'dim small' }, 'Each output is a picture (the scorebug and any web overlays) sent to NDI, SRT, RTMP or a display.')),
+      h('div', {}, h('h2', { style: { margin: 0 } }, 'Outputs'), h('div', { class: 'dim small' }, 'Each output is a picture (the show’s graphics and any web overlays) sent to NDI, SRT, RTMP or a display.')),
       h('span', { class: 'grow' }),
       h('button', { class: 'btn primary', onclick: () => { drafts.push({ feed: newFeed(), dirty: true, isNew: true, errors: {} }); buildOutputs(); } }, '+ New output')),
     drafts.map(feedCard)));
@@ -445,10 +464,10 @@ function feedCard(d) {
 
   const layerStatus = (id) => (feedStatus(f.id).layers || []).find((l) => l.id === id)?.status || '';
   const layers = h('div', { class: 'layers' }, f.layers.map((l, i) => h('div', { class: 'layer' },
-    h('span', { style: { width: '96px' }, class: 'dim' }, l.kind === 'scorebug' ? 'Scorebug' : 'Web overlay'),
+    h('span', { style: { width: '96px' }, class: 'dim' }, l.kind === 'web' ? 'Web overlay' : 'Graphics'),
     l.kind === 'web'
       ? h('div', { class: 'grow' }, h('input', { type: 'url', style: { width: '100%' }, value: l.url, placeholder: 'https://… (the overlay’s output link)', onchange: (e) => { l.url = e.target.value.trim(); touch(); } }), h('div', { class: 'faint small', 'data-layer': l.id }, layerStatus(l.id)))
-      : h('span', { class: 'grow faint small' }, 'Drawn by Overlay Studio from the scoreboard'),
+      : h('div', { class: 'grow' }, graphicsLayers(l, touch), h('div', { class: 'faint small', 'data-layer': l.id }, layerStatus(l.id))),
     h('span', { title: 'Show on this output' }, sw(l.visible, async (on) => {
       l.visible = on;
       if (d.isNew) return touch();
@@ -459,7 +478,7 @@ function feedCard(d) {
     h('button', { class: 'btn icon danger', title: 'Remove', onclick: () => { f.layers.splice(i, 1); touch(); buildOutputs(); } }, '×'))),
     h('div', { class: 'row', style: { marginTop: '8px' } },
       h('button', { class: 'btn', onclick: () => { f.layers.push({ id: Math.random().toString(16).slice(2, 14), kind: 'web', name: '', url: '', visible: true }); touch(); buildOutputs(); } }, '+ Web overlay'),
-      !f.layers.some((l) => l.kind === 'scorebug') && h('button', { class: 'btn', onclick: () => { f.layers.push({ id: Math.random().toString(16).slice(2, 14), kind: 'scorebug', name: '', url: '', visible: true }); touch(); buildOutputs(); } }, '+ Scorebug'),
+      !f.layers.some((l) => l.kind !== 'web') && h('button', { class: 'btn', onclick: () => { f.layers.push({ id: Math.random().toString(16).slice(2, 14), kind: 'graphics', name: '', url: '', visible: true, only: [] }); touch(); buildOutputs(); } }, '+ Graphics'),
       h('span', { class: 'faint small' }, 'Lower in the list is in front.')),
     err('layers'));
 
@@ -793,8 +812,9 @@ document.addEventListener('visibilitychange', () => {
 
 (async () => {
   await loadSources();
+  await loadTemplates();
   await refresh();
-  showTab('game');
+  showTab('show');
   setInterval(refresh, 300);
   setInterval(() => { if (tab !== 'game' || !SRC || !SRC.phoneQr) loadSources(); }, 5000);
 })();

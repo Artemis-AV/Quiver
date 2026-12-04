@@ -1,8 +1,9 @@
-//! A running feed: one thread drawing its frames at its frame rate and
-//! handing them to its outputs (NDI, SRT, RTMP, a display, previews).
+//! A running feed: one thread putting its frames together at its frame rate
+//! and handing them to its outputs (NDI, SRT, RTMP, a display, previews).
 //!
-//! Frames are drawn only when something changed; outputs keep getting the
-//! last frame. SRT and RTMP encode only while someone is watching.
+//! Each layer is a captured page: the show's graphics, or a web overlay.
+//! Frames are put together only when something changed; outputs keep getting
+//! the last frame. SRT and RTMP encode only while someone is watching.
 
 use crate::clock;
 use crate::platform::{DisplayOut, EncodedSink, Encoder, Platform, WebLayer};
@@ -15,7 +16,6 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use studio_core::settings::{Feed, LayerKind};
-use studio_core::{Display, Scoreboard};
 use studio_mac::ndi;
 use studio_render::frame::{preview_jpeg, to_bgra_key, to_bgra_over, to_bgra_straight, PreviewBackdrop};
 use studio_render::{Compositor, Rgb};
@@ -68,7 +68,6 @@ pub struct FeedShared {
     stop: AtomicBool,
     pub status: Mutex<FeedStatus>,
     visible: Mutex<HashMap<String, bool>>,
-    reload_logos: AtomicBool,
     keyframe: AtomicBool,
 }
 
@@ -76,10 +75,10 @@ pub struct FeedShared {
 #[derive(Clone)]
 pub struct FeedEnv {
     pub platform: Arc<dyn Platform>,
-    pub scoreboard: Arc<Mutex<Scoreboard>>,
     pub previews: Arc<PreviewHub>,
     pub rtmp: Option<Arc<RtmpServer>>,
-    pub logos: PathBuf,
+    /// The show's graphics page, by which of its layers to show.
+    pub graphics: Arc<dyn Fn(&[String]) -> Option<String> + Send + Sync>,
     pub ndi_lib: String,
 }
 
@@ -120,10 +119,6 @@ impl FeedHandle {
     /// Show or hide a web overlay without restarting the feed.
     pub fn set_visible(&self, layer: &str, visible: bool) {
         self.shared.visible.lock().unwrap().insert(layer.to_string(), visible);
-    }
-
-    pub fn reload_logos(&self) {
-        self.shared.reload_logos.store(true, Ordering::SeqCst);
     }
 
     pub fn stop(&mut self) {
@@ -172,11 +167,15 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
     let bg = Rgb::hex(&cfg.background).unwrap_or(Rgb::BLACK);
 
     let mut comp = Compositor::new(w, h);
-    let list: Vec<(String, bool)> = cfg.layers.iter().map(|l| (l.id.clone(), l.kind == LayerKind::Web)).collect();
-    comp.set_layers(&list, Some(env.logos.clone()));
+    comp.set_layers(&cfg.layers.iter().map(|l| l.id.clone()).collect::<Vec<_>>());
     let mut webs: Vec<Web> = Vec::new();
-    for l in cfg.layers.iter().filter(|l| l.kind == LayerKind::Web) {
-        match env.platform.web_layer(&l.url, w, h, fps) {
+    for l in &cfg.layers {
+        let url = match l.kind {
+            LayerKind::Web => Some(l.url.clone()),
+            LayerKind::Graphics => (env.graphics)(&l.only),
+        };
+        let opened = url.ok_or_else(|| "The graphics aren't running.".to_string()).and_then(|u| env.platform.web_layer(&u, w, h, fps));
+        match opened {
             Ok(layer) => webs.push(Web { id: l.id.clone(), layer: Some(layer), error: String::new(), serial: 0 }),
             Err(e) => webs.push(Web { id: l.id.clone(), layer: None, error: e, serial: 0 }),
         }
@@ -234,7 +233,6 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
     let mut shown_serial = u64::MAX;
     let mut preview_serial = u64::MAX;
     let mut last_preview = Instant::now() - Duration::from_secs(1);
-    let mut last_display: Option<Display> = None;
     let mut ndi_receivers = 0usize;
     let mut ndi_serials = [u64::MAX; 2];
     let mut ndi_checked = Instant::now() - Duration::from_secs(1);
@@ -252,22 +250,10 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
     while !shared.stop.load(Ordering::SeqCst) {
         let top = Instant::now();
         let now_s = clock::now_s();
-        let now_ms = clock::now_ms();
         let mut changed = first;
         first = false;
 
-        // What the scorebug shows.
-        let d = env.scoreboard.lock().unwrap().display(now_ms);
-        if last_display.as_ref() != Some(&d) {
-            comp.set_display(&d, now_s);
-            last_display = Some(d);
-            changed = true;
-        }
-        if shared.reload_logos.swap(false, Ordering::SeqCst) {
-            comp.reload_logos();
-            changed = true;
-        }
-        // Web overlays: new frames, shown or hidden.
+        // Each layer's page: new frames, shown or hidden.
         let vis = shared.visible.lock().unwrap().clone();
         for web in &mut webs {
             let want = vis.get(&web.id).copied().unwrap_or(true);

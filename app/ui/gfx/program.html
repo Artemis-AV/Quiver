@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overlay Studio graphics</title>
+<link rel="stylesheet" href="ogfx.css">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  #stage { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="ogfx.js"></script>
+<script>
+  // The show's graphics, as an output captures them: follows the app's program.
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const t = encodeURIComponent(q.get('t') || '');
+    const only = (q.get('layers') || '').split(',').filter(Boolean);
+    const stage = new OGFX.Stage(document.getElementById('stage'), {
+      width: 1920,
+      height: 1080,
+      layers: only,
+      media: (name) => '/media/' + encodeURIComponent(name) + '?t=' + t,
+    });
+    OGFX.connect('/gfx/events?t=' + t, stage);
+  })();
+</script>
+</body>
+</html>

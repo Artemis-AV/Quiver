@@ -50,7 +50,7 @@ fn feed_from_output(o: &Value) -> Feed {
     f.fps = s(o, "fps").unwrap_or_else(|| "29.97".into());
     let url = s(o, "url").unwrap_or_default();
     f.layers = vec![if is_old_scorebug(&url) {
-        Layer { kind: LayerKind::Scorebug, ..Layer::default() }
+        Layer { kind: LayerKind::Graphics, ..Layer::default() }
     } else {
         Layer { kind: LayerKind::Web, url, ..Layer::default() }
     }];
@@ -196,7 +196,7 @@ mod tests {
         assert_eq!(s.feeds.len(), 2);
         let bug = &s.feeds[0];
         assert_eq!(bug.id, "a1b2c3");
-        assert_eq!(bug.layers[0].kind, LayerKind::Scorebug);
+        assert_eq!(bug.layers[0].kind, LayerKind::Graphics);
         assert_eq!(bug.fps, "59.94");
         assert!(bug.srt && bug.srt_port == 9001 && bug.srt_latency == 200);
         assert_eq!(bug.background, "#00ff00");

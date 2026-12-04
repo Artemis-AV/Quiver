@@ -1,8 +1,10 @@
 //! Overlay Studio's engine, independent of the window around it: feeds and
-//! their outputs, the scoreboard reader, phone control, saving and updates.
+//! their outputs, the show's graphics, the scoreboard reader, phone control,
+//! saving and updates.
 
 pub mod clock;
 pub mod feed;
+pub mod gfx;
 pub mod http;
 pub mod paths;
 pub mod platform;

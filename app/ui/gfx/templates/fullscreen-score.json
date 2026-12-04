@@ -1,0 +1,489 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "fullscreen-score",
+ "name": "Score card",
+ "category": "fullscreen",
+ "layer": "fullscreen",
+ "description": "Both teams and the score, for halftime, end of a period or the final.",
+ "origin": [
+  960,
+  500
+ ],
+ "fields": [
+  {
+   "id": "label",
+   "label": "Heading",
+   "type": "text",
+   "default": "Halftime"
+  },
+  {
+   "id": "note",
+   "label": "Note",
+   "type": "text",
+   "default": ""
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 350
+ },
+ "elements": [
+  {
+   "type": "rect",
+   "x": 400,
+   "y": 300,
+   "w": 1120,
+   "h": 330,
+   "shadow": {
+    "y": 14,
+    "blur": 40,
+    "color": "rgba(0,0,0,.45)"
+   },
+   "in": {
+    "preset": "fade",
+    "duration": 400,
+    "delay": 200
+   }
+  },
+  {
+   "id": "heading",
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "in": {
+    "preset": "wipe-center",
+    "duration": 500
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 400,
+     "y": 300,
+     "w": 1120,
+     "h": 70,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#2a2a2a"
+       ],
+       [
+        0.04,
+        "#2d2f2c"
+       ],
+       [
+        0.94,
+        "#2d2f2c"
+       ],
+       [
+        1,
+        "#313330"
+       ]
+      ]
+     }
+    },
+    {
+     "type": "text",
+     "x": 400,
+     "y": 300,
+     "w": 1120,
+     "h": 70,
+     "text": "{label}",
+     "weight": 900,
+     "size": 42,
+     "spacing": 0.1,
+     "case": "upper",
+     "color": "#fff"
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "in": {
+    "preset": "wipe-right",
+    "duration": 550,
+    "delay": 150
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 400,
+     "y": 370,
+     "w": 150,
+     "h": 130,
+     "fill": "{game.home.color|mix:#000:0.68}"
+    },
+    {
+     "type": "image",
+     "x": 414,
+     "y": 384,
+     "w": 122,
+     "h": 102,
+     "src": "{game.home.logo}",
+     "show": "{game.home.logo}",
+     "dropShadow": "0 3px 3px rgba(0,0,0,.35)"
+    },
+    {
+     "type": "text",
+     "x": 400,
+     "y": 370,
+     "w": 150,
+     "h": 130,
+     "text": "{game.home.name|initial}",
+     "show": "{game.home.logo|not}",
+     "weight": 900,
+     "size": 78,
+     "color": "{game.home.color|ink}",
+     "opacity": 0.9,
+     "textShadow": {
+      "y": 2,
+      "blur": 3,
+      "color": "rgba(0,0,0,.3)"
+     }
+    },
+    {
+     "type": "rect",
+     "x": 550,
+     "y": 370,
+     "w": 780,
+     "h": 130,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "{game.home.color|mix:#fff:0.62}"
+       ],
+       [
+        0.03,
+        "{game.home.color|mix:#fff:0.88}"
+       ],
+       [
+        0.09,
+        "{game.home.color}"
+       ],
+       [
+        0.82,
+        "{game.home.color}"
+       ],
+       [
+        0.95,
+        "{game.home.color|mix:#000:0.82}"
+       ],
+       [
+        1,
+        "{game.home.color|mix:#000:0.52}"
+       ]
+      ]
+     }
+    },
+    {
+     "type": "text",
+     "x": 550,
+     "y": 370,
+     "w": 780,
+     "h": 130,
+     "text": "{game.home.name}",
+     "align": "left",
+     "padding": 40,
+     "weight": 900,
+     "size": 68,
+     "case": "upper",
+     "color": "{game.home.color|ink}",
+     "textShadow": {
+      "y": 2,
+      "blur": 2,
+      "color": "rgba(0,0,0,.28)"
+     }
+    },
+    {
+     "type": "rect",
+     "x": 1330,
+     "y": 370,
+     "w": 190,
+     "h": 130,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#e9e9e9"
+       ],
+       [
+        0.05,
+        "#cbcbcb"
+       ],
+       [
+        0.18,
+        "#d4d4d4"
+       ],
+       [
+        0.34,
+        "#e2e2e2"
+       ],
+       [
+        0.5,
+        "#f2f2f2"
+       ],
+       [
+        0.62,
+        "#fafafa"
+       ],
+       [
+        0.74,
+        "#ececec"
+       ],
+       [
+        0.84,
+        "#dedede"
+       ],
+       [
+        0.94,
+        "#cfcfcf"
+       ],
+       [
+        1,
+        "#959595"
+       ]
+      ]
+     }
+    },
+    {
+     "type": "text",
+     "x": 1330,
+     "y": 370,
+     "w": 190,
+     "h": 130,
+     "text": "{game.home.score}",
+     "weight": 900,
+     "size": 100,
+     "spacing": -0.03,
+     "tabular": true,
+     "color": "#000",
+     "fit": "shrink",
+     "padding": 8
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "in": {
+    "preset": "wipe-right",
+    "duration": 550,
+    "delay": 280
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 400,
+     "y": 500,
+     "w": 150,
+     "h": 130,
+     "fill": "{game.away.color|mix:#000:0.68}"
+    },
+    {
+     "type": "image",
+     "x": 414,
+     "y": 514,
+     "w": 122,
+     "h": 102,
+     "src": "{game.away.logo}",
+     "show": "{game.away.logo}",
+     "dropShadow": "0 3px 3px rgba(0,0,0,.35)"
+    },
+    {
+     "type": "text",
+     "x": 400,
+     "y": 500,
+     "w": 150,
+     "h": 130,
+     "text": "{game.away.name|initial}",
+     "show": "{game.away.logo|not}",
+     "weight": 900,
+     "size": 78,
+     "color": "{game.away.color|ink}",
+     "opacity": 0.9,
+     "textShadow": {
+      "y": 2,
+      "blur": 3,
+      "color": "rgba(0,0,0,.3)"
+     }
+    },
+    {
+     "type": "rect",
+     "x": 550,
+     "y": 500,
+     "w": 780,
+     "h": 130,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "{game.away.color|mix:#fff:0.62}"
+       ],
+       [
+        0.03,
+        "{game.away.color|mix:#fff:0.88}"
+       ],
+       [
+        0.09,
+        "{game.away.color}"
+       ],
+       [
+        0.82,
+        "{game.away.color}"
+       ],
+       [
+        0.95,
+        "{game.away.color|mix:#000:0.82}"
+       ],
+       [
+        1,
+        "{game.away.color|mix:#000:0.52}"
+       ]
+      ]
+     }
+    },
+    {
+     "type": "text",
+     "x": 550,
+     "y": 500,
+     "w": 780,
+     "h": 130,
+     "text": "{game.away.name}",
+     "align": "left",
+     "padding": 40,
+     "weight": 900,
+     "size": 68,
+     "case": "upper",
+     "color": "{game.away.color|ink}",
+     "textShadow": {
+      "y": 2,
+      "blur": 2,
+      "color": "rgba(0,0,0,.28)"
+     }
+    },
+    {
+     "type": "rect",
+     "x": 1330,
+     "y": 500,
+     "w": 190,
+     "h": 130,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#e9e9e9"
+       ],
+       [
+        0.05,
+        "#cbcbcb"
+       ],
+       [
+        0.18,
+        "#d4d4d4"
+       ],
+       [
+        0.34,
+        "#e2e2e2"
+       ],
+       [
+        0.5,
+        "#f2f2f2"
+       ],
+       [
+        0.62,
+        "#fafafa"
+       ],
+       [
+        0.74,
+        "#ececec"
+       ],
+       [
+        0.84,
+        "#dedede"
+       ],
+       [
+        0.94,
+        "#cfcfcf"
+       ],
+       [
+        1,
+        "#959595"
+       ]
+      ]
+     }
+    },
+    {
+     "type": "text",
+     "x": 1330,
+     "y": 500,
+     "w": 190,
+     "h": 130,
+     "text": "{game.away.score}",
+     "weight": 900,
+     "size": 100,
+     "spacing": -0.03,
+     "tabular": true,
+     "color": "#000",
+     "fit": "shrink",
+     "padding": 8
+    }
+   ]
+  },
+  {
+   "id": "note",
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "show": "{note}",
+   "in": {
+    "preset": "wipe-down",
+    "duration": 400,
+    "delay": 450
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 400,
+     "y": 630,
+     "w": 1120,
+     "h": 58,
+     "fill": "#161616"
+    },
+    {
+     "type": "text",
+     "x": 400,
+     "y": 630,
+     "w": 1120,
+     "h": 58,
+     "text": "{note}",
+     "weight": 700,
+     "size": 30,
+     "spacing": 0.04,
+     "case": "upper",
+     "color": "#dddddd"
+    }
+   ]
+  }
+ ]
+}

@@ -4,23 +4,28 @@
 
 use crate::fields::Field;
 use crate::lenient::{clean_text, is_hex_color, lenient, random_hex};
+use crate::playout::{is_layer, Live, Playout};
 use crate::scoreboard::ScoreboardConfig;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const DEFAULT_REPO: &str = "Artemis-AV/overlay-studio";
+/// 3: the scorebug became one of the show's graphics.
+pub const SETTINGS_VERSION: u32 = 3;
 pub const FPS_CHOICES: [&str; 8] = ["23.976", "24", "25", "29.97", "30", "50", "59.94", "60"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LayerKind {
+    /// The show's graphics (the scorebug, lower thirds and the rest).
     #[default]
-    Scorebug,
+    #[serde(alias = "scorebug")]
+    Graphics,
     Web,
 }
 
-/// One graphic in a feed. Layers are stacked bottom to top.
+/// One picture in a feed, stacked bottom to top: the show's graphics, or a web page.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Layer {
@@ -36,11 +41,14 @@ pub struct Layer {
     /// Web layers can be taken off air without unloading them.
     #[serde(deserialize_with = "lenient")]
     pub visible: bool,
+    /// For the graphics: only these of the show's layers (all when empty).
+    #[serde(deserialize_with = "lenient")]
+    pub only: Vec<String>,
 }
 
 impl Default for Layer {
     fn default() -> Self {
-        Layer { id: new_id(), kind: LayerKind::Scorebug, name: String::new(), url: String::new(), visible: true }
+        Layer { id: new_id(), kind: LayerKind::Graphics, name: String::new(), url: String::new(), visible: true, only: Vec::new() }
     }
 }
 
@@ -170,6 +178,8 @@ impl Feed {
             }
             l.name = clean_text(&l.name, 64);
             l.url = l.url.trim().to_string();
+            l.only.retain(|x| is_layer(x));
+            l.only.dedup();
         }
         self.ndi_groups = clean_text(&self.ndi_groups, 200);
         if self.srt_port == 0 {
@@ -360,6 +370,9 @@ pub struct Settings {
     pub version: u32,
     #[serde(deserialize_with = "lenient")]
     pub scoreboard: ScoreboardConfig,
+    /// The show: rundown, buttons, and what's on air.
+    #[serde(deserialize_with = "lenient")]
+    pub playout: Playout,
     #[serde(deserialize_with = "lenient")]
     pub feeds: Vec<Feed>,
     #[serde(deserialize_with = "lenient")]
@@ -385,9 +398,12 @@ impl Default for Settings {
     fn default() -> Self {
         let mut feed = Feed::default();
         feed.normalize();
+        let mut playout = Playout::default();
+        playout.normalize();
         Settings {
-            version: 2,
+            version: SETTINGS_VERSION,
             scoreboard: ScoreboardConfig::default(),
+            playout,
             feeds: vec![feed],
             reader: ReaderSettings::default(),
             phone: PhoneSettings::default(),
@@ -426,8 +442,19 @@ pub type FeedErrors = BTreeMap<&'static str, String>;
 
 impl Settings {
     pub fn normalize(&mut self) {
-        self.version = 2;
+        if self.version < 3 {
+            // 2.0 drew the scorebug itself, on air when the scoreboard said so;
+            // now it's one of the show's graphics.
+            if self.scoreboard.show.bug {
+                self.playout.normalize();
+                let g = self.playout.scorebug.clone();
+                self.playout.serial += 1;
+                self.playout.live.insert(g.layer.clone(), Live { graphic: g, serial: self.playout.serial, since: 0 });
+            }
+        }
+        self.version = SETTINGS_VERSION;
         self.scoreboard.normalize();
+        self.playout.normalize();
         for f in &mut self.feeds {
             f.normalize();
         }
@@ -516,10 +543,32 @@ mod tests {
     fn defaults_have_one_scorebug_feed_on_ndi() {
         let s = Settings::default();
         assert_eq!(s.feeds.len(), 1);
-        assert_eq!(s.feeds[0].layers[0].kind, LayerKind::Scorebug);
+        assert_eq!(s.feeds[0].layers[0].kind, LayerKind::Graphics);
         assert!(s.feeds[0].ndi);
         assert_eq!(s.feeds[0].frame_rate(), (30000, 1001));
         assert_eq!(s.phone.key.len(), 24);
+    }
+
+    #[test]
+    fn version_2_scorebug_becomes_a_live_graphic() {
+        let mut s: Settings = serde_json::from_value(json!({
+            "version": 2,
+            "scoreboard": { "show": { "bug": true } },
+            "feeds": [{ "name": "Main", "layers": [{ "kind": "scorebug" }, { "kind": "web", "url": "https://x.test/o" }] }],
+        }))
+        .unwrap();
+        s.normalize();
+        assert_eq!(s.version, SETTINGS_VERSION);
+        assert_eq!(s.feeds[0].layers[0].kind, LayerKind::Graphics);
+        let live = &s.playout.live["scorebug"];
+        assert_eq!(live.graphic.template, crate::playout::SCOREBUG_TEMPLATE);
+        assert!(live.serial > 0);
+        // Once moved, going on and off air is the show's business.
+        s.scoreboard.show.bug = false;
+        s.normalize();
+        assert!(s.playout.live.contains_key("scorebug"));
+        let saved = serde_json::to_value(&s).unwrap();
+        assert_eq!(saved["feeds"][0]["layers"][0]["kind"], "graphics");
     }
 
     #[test]
