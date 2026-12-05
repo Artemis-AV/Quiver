@@ -243,8 +243,20 @@ fn load_from(path: &Path) -> Result<Ndi, String> {
             return Err("the NDI runtime didn't start (this Mac's processor may not be supported)".into());
         }
         let v = (fns.version)();
-        let version = if v.is_null() { String::new() } else { CStr::from_ptr(v).to_string_lossy().to_string() };
+        let version = if v.is_null() { String::new() } else { short_version(&CStr::from_ptr(v).to_string_lossy()) };
         Ok(Ndi { fns, path: path.to_path_buf(), version, _lib: lib })
+    }
+}
+
+/// The version number from what the runtime says about itself, such as
+/// "NDI SDK WIN64 16:09:44 Nov 17 2026 6.4.0.2" (or all of it, if it ends
+/// in something else).
+fn short_version(v: &str) -> String {
+    let last = v.split_whitespace().last().unwrap_or("");
+    if last.contains('.') && last.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        last.to_string()
+    } else {
+        v.trim().to_string()
     }
 }
 
@@ -466,6 +478,14 @@ impl Drop for Receiver {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_version_is_just_its_number() {
+        assert_eq!(short_version("NDI SDK WIN64 16:09:44 Nov 17 2026 6.4.0.2"), "6.4.0.2");
+        assert_eq!(short_version("NDI SDK APPLE 11:30:52 Mar 12 2025 6.1.1.0"), "6.1.1.0");
+        assert_eq!(short_version("6.1.1"), "6.1.1");
+        assert_eq!(short_version(" something else "), "something else");
+    }
 
     #[test]
     fn fourccs_and_layout() {

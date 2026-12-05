@@ -341,10 +341,23 @@ MOCK = r"""
 """
 
 
-def mock_js(reader=None):
+# What a Windows PC shows instead (the window reads the platform from its user agent).
+WINDOWS_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0")
+WINDOWS_SOURCES = {
+    "screens": [{"id": "ac10-4098-0", "name": "DELL P2314H", "width": 1920, "height": 1080, "main": False},
+                {"id": "1e6d-7750-1", "name": "LG HDR 4K", "width": 3840, "height": 2160, "main": True}],
+    "cameras": [{"id": "cam1", "name": "MiraBox Capture"}, {"id": "cam2", "name": "Blackmagic Design"}],
+    "ndiSources": ["STUDIO-PC (vMix - Output 1)"],
+    "ndi": {"ok": True, "version": "6.4.0.2", "path": r"C:\Program Files\NDI\NDI 6 Tools\Runtime\Processing.NDI.Lib.x64.dll"},
+    "dataDir": r"C:\Users\you\AppData\Roaming\Overlay Studio",
+}
+
+
+def mock_js(reader=None, windows=False):
     import segno
     qr = segno.make(PHONE_LINK, error="m").svg_inline(scale=4, border=0, dark="#000", light="#fff")
-    sources = {
+    sources = WINDOWS_SOURCES if windows else {
         "screens": [{"id": "s2", "name": "ATEM Mini Pro", "width": 1920, "height": 1080, "main": False},
                     {"id": "s1", "name": "Built-in Retina Display", "width": 1512, "height": 982, "main": True}],
         "cameras": [{"id": "cam1", "name": "USB Capture HDMI"}, {"id": "cam2", "name": "FaceTime HD Camera"}],
@@ -352,6 +365,7 @@ def mock_js(reader=None):
         "ndi": {"ok": True, "version": "6.1.1", "path": "/Library/NDI SDK for Apple/lib/macOS/libndi_advanced.dylib"},
         "lanAddress": LAN, "phoneQr": qr, "dataDir": "/Users/you/Library/Application Support/Overlay Studio",
     }
+    sources = dict(sources, lanAddress=LAN, phoneQr=qr)
     return f"""
 window.__DOCS__.sources = () => ({json.dumps(sources)});
 window.__DOCS__.state = (s) => {{
@@ -377,8 +391,8 @@ window.__DOCS__.state = (s) => {{
 """
 
 
-def open_app(browser, previews=None, reader=None, viewport=WINDOW, scale=1):
-    page = browser.new_page(viewport=viewport, device_scale_factor=scale)
+def open_app(browser, previews=None, reader=None, viewport=WINDOW, scale=1, windows=False):
+    page = browser.new_page(viewport=viewport, device_scale_factor=scale, user_agent=WINDOWS_UA if windows else None)
     page.add_init_script(MOCK)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -394,7 +408,7 @@ def open_app(browser, previews=None, reader=None, viewport=WINDOW, scale=1):
     page.route("**/preview/**", preview)
     page.goto(APP + "/")
     page.wait_for_timeout(600)
-    page.evaluate(mock_js(reader))
+    page.evaluate(mock_js(reader, windows))
     page.wait_for_timeout(900)
     return page
 
@@ -666,6 +680,18 @@ def pictures_reader(browser):
 
 def pictures_frame(browser):
     save(frame_diagram(), "frame.png", colors=64)
+
+
+def pictures_windows(browser):
+    """The Settings tab as the Windows version shows it."""
+    page = open_app(browser, viewport={"width": 1320, "height": 1000}, windows=True)
+    # The dev server calls itself 3.0.0; the Windows version starts at 2.0.0.
+    page.evaluate("const prev = window.__DOCS__.state; window.__DOCS__.state = (s) => Object.assign(prev(s), { version: '2.0.0' }); 0")
+    tab(page, "outputs")  # loads the PC's displays, cameras and NDI
+    tab(page, "settings")
+    page.wait_for_timeout(900)
+    save(shot_png(page.screenshot()), "windows-settings.png", colors=256)
+    report(page)
 
 
 def report(page):
@@ -1052,6 +1078,7 @@ GROUPS = {
     "design": pictures_design,
     "templates": pictures_templates,
     "looks": pictures_looks,
+    "windows": pictures_windows,
 }
 
 

@@ -23,7 +23,7 @@ Requires an Apple Silicon Mac running macOS 13 or later.
 
 Already using Overlay Relay or Overlay Studio 1.x? It updates itself to version 2 like any other update (see [Updates](#updates)).
 
-**On Windows** (11, or 10 from version 1903; 64-bit), run `Overlay Studio_<version>_x64-setup.exe`. It installs for the current user without an administrator password, and adds a Start menu shortcut and an uninstaller. The Windows version does everything the Mac version does, and updates itself the same way, from releases that carry its installer. [Overlay Studio on Windows](docs/10-windows.md) has the details.
+**On Windows** (11, or 10 from version 1903; 64-bit), download `Overlay-Studio-<version>-windows-x64-setup.exe` from [Releases](https://github.com/Artemis-AV/overlay-studio/releases) and run it. It installs for the current user without an administrator password, and adds a Start menu shortcut and an uninstaller. The Windows version does everything the Mac version does, and updates itself the same way, from releases that carry its installer. [Overlay Studio on Windows](docs/10-windows.md) has the details, including [which PC to use](docs/10-windows.md#which-pc-to-use) for running all four channels at once.
 
 ## The show
 

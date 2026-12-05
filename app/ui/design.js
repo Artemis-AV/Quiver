@@ -905,7 +905,7 @@ function canvasDrag(e) {
     }
   }
   const skip = d.kind === 'move' ? d.items.map((i) => pkey(i.path)) : [pkey(d.path)];
-  const lines = e.metaKey ? { xs: [], ys: [] } : snapLines(skip);
+  const lines = e.metaKey || e.ctrlKey ? { xs: [], ys: [] } : snapLines(skip); // ⌘ (Ctrl on Windows) turns snapping off
   if (d.kind === 'move') {
     if (e.shiftKey) {
       // Straight across or straight down.

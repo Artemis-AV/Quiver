@@ -22,7 +22,7 @@ This guide explains everything in Overlay Studio, from putting a scorebug on air
 7. [Designer reference](07-designer-reference.md): every tool, setting and shortcut in the designer, plus the game data, conditions and filters you can use.
 8. [Built-in templates](08-templates.md): every graphic that comes with the app, and what you fill in for each.
 9. [Settings and troubleshooting](09-settings-and-troubleshooting.md): phone control, NDI, updates, and what to do when something isn't working.
-10. [Overlay Studio on Windows](10-windows.md): installing the Windows version, and what's different there.
+10. [Overlay Studio on Windows](10-windows.md): installing and updating the Windows version, which PC to use for running all four channels at once, what's different on a PC, and fixing problems that only come up there.
 
 ## Words to know
 
