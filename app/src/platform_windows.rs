@@ -1,16 +1,27 @@
-//! The engine's view of Windows. For now this is the interface: the show,
-//! the designer, the game controls and the preview and program monitors all
-//! work, since they draw in the app's own window. Turning graphics into video
-//! for NDI, SRT, RTMP and HDMI, cameras and reading a scoreboard come later;
-//! until then those say so instead of starting.
+//! The engine's view of Windows: web overlays and the show's graphics drawn
+//! by WebView2, and (as each lands) the H.264 encoder, displays, cameras,
+//! video files and text recognition.
 
 use std::sync::Arc;
 use studio_engine::platform::{DisplayOut, EncodedSink, Encoder, Platform, WebLayer};
+use studio_render::WebFrame;
+use studio_win::web;
 
-const NOT_YET: &str = "Not in the Windows test build yet: it's the interface only, without outputs.";
+const NOT_YET: &str = "Not in the Windows test build yet.";
 
 #[derive(Default)]
 pub struct WinPlatform;
+
+struct Web(web::WebLayer);
+
+impl WebLayer for Web {
+    fn latest(&self) -> Option<(u64, Arc<WebFrame>)> {
+        self.0.latest()
+    }
+    fn status(&self) -> String {
+        self.0.status()
+    }
+}
 
 impl Platform for WinPlatform {
     fn encoder(&self, _width: u32, _height: u32, _fps: f64, _kbps: u32, _sink: EncodedSink) -> Result<Box<dyn Encoder>, String> {
@@ -21,8 +32,8 @@ impl Platform for WinPlatform {
         Err(NOT_YET.into())
     }
 
-    fn web_layer(&self, _url: &str, _width: u32, _height: u32, _fps: f64) -> Result<Arc<dyn WebLayer>, String> {
-        Err(NOT_YET.into())
+    fn web_layer(&self, url: &str, width: u32, height: u32, fps: f64) -> Result<Arc<dyn WebLayer>, String> {
+        Ok(Arc::new(Web(web::WebLayer::open(url, width, height, fps)?)))
     }
 }
 
@@ -30,6 +41,9 @@ impl Platform for WinPlatform {
 pub fn new_platform() -> Arc<dyn Platform> {
     Arc::new(WinPlatform)
 }
+
+/// A panic on the main thread is shown in a message box (and logged).
+pub const PANIC_HOOK: Option<fn(&str, bool)> = Some(studio_win::crash::on_panic);
 
 /// Fonts that come with Windows 11, for the designer's font menu. Any other
 /// installed font can be typed in by name.

@@ -113,3 +113,6 @@ impl Platform for MacPlatform {
 pub fn new_platform() -> Arc<dyn Platform> {
     Arc::new(MacPlatform::default())
 }
+
+/// Panics are logged; the Mac shows its own crash report.
+pub const PANIC_HOOK: Option<fn(&str, bool)> = None;

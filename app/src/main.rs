@@ -389,6 +389,11 @@ mod app {
     }
 
     pub fn run() {
+        // The log first, so even a failed start leaves a trace.
+        let paths = Paths::standard();
+        studio_engine::logfile::init(&paths.log_file(), env!("CARGO_PKG_VERSION"), crate::platform::PANIC_HOOK);
+        #[cfg(windows)]
+        studio_win::crash::install(studio_engine::logfile::path());
         if rename_from_overlay_relay() {
             return;
         }
@@ -404,9 +409,9 @@ mod app {
 
         let app = tauri::Builder::default()
             .plugin(tauri_plugin_dialog::init())
-            .setup(|app| {
+            .setup(move |app| {
                 let version = app.package_info().version.to_string();
-                let studio = Studio::start(new_platform(), Paths::standard(), &version);
+                let studio = Studio::start(new_platform(), paths, &version);
                 app.manage(studio);
                 Ok(())
             })
