@@ -77,7 +77,7 @@ Under a minute, the clock shows tenths of a second (*59.8*), the way gym clocks 
 
 The **On the scorebug** card changes what the scorebug shows and where it is:
 
-- **Look**: which scorebug design to use. The current sport's designs come first. Designs you make yourself in the [designer](06-designing-graphics.md) show up here too.
+- **Look**: which scorebug design to use: the standard one, or the Slate, Glass, Edge or Ivory look ([pictures of them all](08-templates.md#looks)). The current sport's designs come first, and the other sports' are under **Other sports**. When you change the sport, the scorebug changes to the new sport's design in the same look. Designs you make yourself in the [designer](06-designing-graphics.md) show up here too.
 - **Caption**: a line of text above the scorebug, like *Timeout Hornets*, *Senior night* or *Live from Valley Center*. Turn on **Show the caption** to put it on air. It slides up from behind the scorebug.
 - **Fouls** (basketball) and **Shot clock** or **Play clock**: whether the scorebug shows them.
 - **Bottom**, **Top**, **Middle**: where the scorebug sits in the picture.

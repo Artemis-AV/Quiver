@@ -1,0 +1,724 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "basketball-glass",
+ "name": "Glass basketball scorebug",
+ "category": "scorebug",
+ "layer": "scorebug",
+ "sport": "basketball",
+ "look": "glass",
+ "description": "Rounded smoked-glass panels with a glow of each team's color: scores, period, clock and shot clock, with a caption and team fouls when you turn them on.",
+ "origin": [
+  960,
+  976
+ ],
+ "fields": [],
+ "in": {
+  "preset": "wipe-center",
+  "duration": 600
+ },
+ "out": {
+  "preset": "wipe-center",
+  "duration": 550
+ },
+ "elements": [
+  {
+   "type": "text",
+   "x": 412,
+   "y": 888,
+   "h": 38,
+   "text": "{game.caption}",
+   "weight": 700,
+   "size": 17,
+   "color": "#ffffff",
+   "font": "Montserrat",
+   "padding": [
+    20,
+    20
+   ],
+   "case": "upper",
+   "spacing": 0.14,
+   "fit": "none",
+   "fill": "rgba(8,10,15,.90)",
+   "radius": 19,
+   "border": {
+    "width": 1,
+    "color": "rgba(255,255,255,.18)"
+   },
+   "id": "caption",
+   "show": "{game.showCaption}",
+   "in": {
+    "preset": "slide-up",
+    "duration": 400,
+    "delay": 100,
+    "distance": 14
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 300
+   }
+  },
+  {
+   "type": "rect",
+   "x": 412,
+   "y": 936,
+   "w": 440,
+   "h": 80,
+   "fill": {
+    "angle": 90,
+    "stops": [
+     [
+      0,
+      "{game.home.color|alpha:0.92}"
+     ],
+     [
+      0.17,
+      "{game.home.color|alpha:0.6}"
+     ],
+     [
+      0.42,
+      "rgba(13,16,23,.84)"
+     ],
+     [
+      1,
+      "rgba(13,16,23,.88)"
+     ]
+    ]
+   },
+   "radius": 18,
+   "border": {
+    "width": 1,
+    "color": "rgba(255,255,255,.18)"
+   },
+   "shadow": {
+    "y": 10,
+    "blur": 30,
+    "color": "rgba(0,0,0,.35)"
+   },
+   "id": "home-panel"
+  },
+  {
+   "type": "rect",
+   "x": 413,
+   "y": 937,
+   "w": 438,
+   "h": 40,
+   "fill": {
+    "angle": 180,
+    "stops": [
+     [
+      0,
+      "rgba(255,255,255,.13)"
+     ],
+     [
+      1,
+      "rgba(255,255,255,0)"
+     ]
+    ]
+   },
+   "radius": "17px 17px 0 0"
+  },
+  {
+   "type": "rect",
+   "x": 425,
+   "y": 947,
+   "w": 58,
+   "h": 58,
+   "fill": "{game.home.color}",
+   "radius": "50%",
+   "border": {
+    "width": 2,
+    "color": "rgba(255,255,255,.4)"
+   },
+   "show": "{game.home.logo|not}"
+  },
+  {
+   "type": "image",
+   "x": 421,
+   "y": 943,
+   "w": 66,
+   "h": 66,
+   "src": "{game.home.logo}",
+   "show": "{game.home.logo}",
+   "dropShadow": "0 2px 2px rgba(0,0,0,.35)",
+   "id": "home-logo"
+  },
+  {
+   "type": "text",
+   "x": 421,
+   "y": 943,
+   "w": 66,
+   "h": 66,
+   "text": "{game.home.name|initial}",
+   "weight": 800,
+   "size": 28,
+   "color": "{game.home.color|ink}",
+   "font": "Montserrat",
+   "show": "{game.home.logo|not}",
+   "id": "home-initial"
+  },
+  {
+   "type": "text",
+   "x": 496,
+   "y": 936,
+   "w": 248,
+   "h": 80,
+   "text": "{game.home.name}",
+   "weight": 800,
+   "size": 28,
+   "color": "#ffffff",
+   "font": "Montserrat",
+   "padding": 10,
+   "case": "upper",
+   "spacing": 0.03,
+   "id": "home-name",
+   "show": "{game.showFouls|not}",
+   "in": {
+    "preset": "fade",
+    "duration": 250
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "home-name-fouls",
+   "show": "{game.showFouls}",
+   "in": {
+    "preset": "fade",
+    "duration": 250
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   },
+   "children": [
+    {
+     "type": "text",
+     "x": 496,
+     "y": 944,
+     "w": 248,
+     "h": 38,
+     "text": "{game.home.name}",
+     "weight": 800,
+     "size": 25,
+     "color": "#ffffff",
+     "font": "Montserrat",
+     "padding": 10,
+     "case": "upper",
+     "spacing": 0.03
+    },
+    {
+     "type": "text",
+     "x": 496,
+     "y": 982,
+     "w": 248,
+     "h": 22,
+     "text": "FOULS {game.home.fouls}",
+     "weight": 700,
+     "size": 13,
+     "color": "#aab4c6",
+     "font": "Montserrat",
+     "case": "upper",
+     "spacing": 0.16,
+     "show": "{game.home.bonus|not}"
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "show": "{game.home.bonus}",
+     "in": {
+      "preset": "fade",
+      "duration": 200
+     },
+     "out": {
+      "preset": "fade",
+      "duration": 200
+     },
+     "children": [
+      {
+       "type": "text",
+       "x": 496,
+       "y": 982,
+       "w": 120,
+       "h": 22,
+       "text": "FOULS {game.home.fouls}",
+       "weight": 700,
+       "size": 13,
+       "color": "#aab4c6",
+       "font": "Montserrat",
+       "align": "right",
+       "case": "upper",
+       "spacing": 0.16
+      },
+      {
+       "type": "rect",
+       "x": 624,
+       "y": 983,
+       "w": 62,
+       "h": 20,
+       "fill": "#ffc94a",
+       "radius": 10
+      },
+      {
+       "type": "text",
+       "x": 624,
+       "y": 983,
+       "w": 62,
+       "h": 20,
+       "text": "BONUS",
+       "weight": 800,
+       "size": 11,
+       "color": "#111111",
+       "font": "Montserrat",
+       "case": "upper",
+       "spacing": 0.1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "rect",
+   "x": 750,
+   "y": 944,
+   "w": 96,
+   "h": 64,
+   "fill": "rgba(0,0,0,.34)",
+   "radius": 12
+  },
+  {
+   "type": "text",
+   "x": 750,
+   "y": 944,
+   "w": 96,
+   "h": 64,
+   "text": "{game.home.score}",
+   "weight": 800,
+   "size": 44,
+   "color": "#ffffff",
+   "font": "Montserrat",
+   "padding": 4,
+   "tabular": true,
+   "fit": "shrink",
+   "clip": true,
+   "id": "home-score",
+   "change": "pop",
+   "changeUp": true,
+   "flash": true,
+   "radius": 12
+  },
+  {
+   "type": "rect",
+   "x": 862,
+   "y": 936,
+   "w": 196,
+   "h": 80,
+   "fill": "rgba(8,10,15,.90)",
+   "radius": 18,
+   "border": {
+    "width": 1,
+    "color": "rgba(255,255,255,.18)"
+   },
+   "shadow": {
+    "y": 10,
+    "blur": 30,
+    "color": "rgba(0,0,0,.35)"
+   },
+   "id": "clock-box"
+  },
+  {
+   "type": "rect",
+   "x": 863,
+   "y": 937,
+   "w": 194,
+   "h": 40,
+   "fill": {
+    "angle": 180,
+    "stops": [
+     [
+      0,
+      "rgba(255,255,255,.13)"
+     ],
+     [
+      1,
+      "rgba(255,255,255,0)"
+     ]
+    ]
+   },
+   "radius": "17px 17px 0 0"
+  },
+  {
+   "type": "text",
+   "x": 862,
+   "y": 942,
+   "w": 196,
+   "h": 28,
+   "text": "{game.period}",
+   "weight": 700,
+   "size": 17,
+   "color": "#aab4c6",
+   "font": "Montserrat",
+   "case": "upper",
+   "spacing": 0.16,
+   "id": "period",
+   "show": "{game.shotClock|eq:}",
+   "in": {
+    "preset": "fade",
+    "duration": 200
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 150
+   }
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "extra-clock",
+   "show": "{game.shotClock|ne:}",
+   "in": {
+    "preset": "fade",
+    "duration": 200
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 150
+   },
+   "children": [
+    {
+     "type": "text",
+     "x": 878,
+     "y": 942,
+     "w": 80,
+     "h": 28,
+     "text": "{game.period}",
+     "weight": 700,
+     "size": 17,
+     "color": "#aab4c6",
+     "font": "Montserrat",
+     "align": "left",
+     "case": "upper",
+     "spacing": 0.16
+    },
+    {
+     "type": "text",
+     "x": 946,
+     "y": 942,
+     "w": 60,
+     "h": 28,
+     "text": "SHOT",
+     "weight": 700,
+     "size": 11,
+     "color": "#aab4c6",
+     "font": "Montserrat",
+     "align": "right",
+     "case": "upper",
+     "spacing": 0.16
+    },
+    {
+     "type": "text",
+     "x": 1006,
+     "y": 942,
+     "w": 38,
+     "h": 28,
+     "text": "{game.shotClock}",
+     "weight": 800,
+     "size": 19,
+     "color": "{game.shotClock|lte:5|if:#ff4b3e:#ffc94a}",
+     "font": "Montserrat",
+     "align": "right",
+     "tabular": true
+    }
+   ]
+  },
+  {
+   "type": "text",
+   "x": 862,
+   "y": 966,
+   "w": 196,
+   "h": 44,
+   "text": "{game.clock}",
+   "weight": 800,
+   "size": 36,
+   "color": "#ffffff",
+   "font": "Montserrat",
+   "tabular": true,
+   "id": "clock"
+  },
+  {
+   "type": "rect",
+   "x": 1068,
+   "y": 936,
+   "w": 440,
+   "h": 80,
+   "fill": {
+    "angle": 270,
+    "stops": [
+     [
+      0,
+      "{game.away.color|alpha:0.92}"
+     ],
+     [
+      0.17,
+      "{game.away.color|alpha:0.6}"
+     ],
+     [
+      0.42,
+      "rgba(13,16,23,.84)"
+     ],
+     [
+      1,
+      "rgba(13,16,23,.88)"
+     ]
+    ]
+   },
+   "radius": 18,
+   "border": {
+    "width": 1,
+    "color": "rgba(255,255,255,.18)"
+   },
+   "shadow": {
+    "y": 10,
+    "blur": 30,
+    "color": "rgba(0,0,0,.35)"
+   },
+   "id": "away-panel"
+  },
+  {
+   "type": "rect",
+   "x": 1069,
+   "y": 937,
+   "w": 438,
+   "h": 40,
+   "fill": {
+    "angle": 180,
+    "stops": [
+     [
+      0,
+      "rgba(255,255,255,.13)"
+     ],
+     [
+      1,
+      "rgba(255,255,255,0)"
+     ]
+    ]
+   },
+   "radius": "17px 17px 0 0"
+  },
+  {
+   "type": "rect",
+   "x": 1437,
+   "y": 947,
+   "w": 58,
+   "h": 58,
+   "fill": "{game.away.color}",
+   "radius": "50%",
+   "border": {
+    "width": 2,
+    "color": "rgba(255,255,255,.4)"
+   },
+   "show": "{game.away.logo|not}"
+  },
+  {
+   "type": "image",
+   "x": 1433,
+   "y": 943,
+   "w": 66,
+   "h": 66,
+   "src": "{game.away.logo}",
+   "show": "{game.away.logo}",
+   "dropShadow": "0 2px 2px rgba(0,0,0,.35)",
+   "id": "away-logo"
+  },
+  {
+   "type": "text",
+   "x": 1433,
+   "y": 943,
+   "w": 66,
+   "h": 66,
+   "text": "{game.away.name|initial}",
+   "weight": 800,
+   "size": 28,
+   "color": "{game.away.color|ink}",
+   "font": "Montserrat",
+   "show": "{game.away.logo|not}",
+   "id": "away-initial"
+  },
+  {
+   "type": "text",
+   "x": 1176,
+   "y": 936,
+   "w": 248,
+   "h": 80,
+   "text": "{game.away.name}",
+   "weight": 800,
+   "size": 28,
+   "color": "#ffffff",
+   "font": "Montserrat",
+   "padding": 10,
+   "case": "upper",
+   "spacing": 0.03,
+   "id": "away-name",
+   "show": "{game.showFouls|not}",
+   "in": {
+    "preset": "fade",
+    "duration": 250
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "away-name-fouls",
+   "show": "{game.showFouls}",
+   "in": {
+    "preset": "fade",
+    "duration": 250
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   },
+   "children": [
+    {
+     "type": "text",
+     "x": 1176,
+     "y": 944,
+     "w": 248,
+     "h": 38,
+     "text": "{game.away.name}",
+     "weight": 800,
+     "size": 25,
+     "color": "#ffffff",
+     "font": "Montserrat",
+     "padding": 10,
+     "case": "upper",
+     "spacing": 0.03
+    },
+    {
+     "type": "text",
+     "x": 1176,
+     "y": 982,
+     "w": 248,
+     "h": 22,
+     "text": "FOULS {game.away.fouls}",
+     "weight": 700,
+     "size": 13,
+     "color": "#aab4c6",
+     "font": "Montserrat",
+     "case": "upper",
+     "spacing": 0.16,
+     "show": "{game.away.bonus|not}"
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "show": "{game.away.bonus}",
+     "in": {
+      "preset": "fade",
+      "duration": 200
+     },
+     "out": {
+      "preset": "fade",
+      "duration": 200
+     },
+     "children": [
+      {
+       "type": "text",
+       "x": 1176,
+       "y": 982,
+       "w": 120,
+       "h": 22,
+       "text": "FOULS {game.away.fouls}",
+       "weight": 700,
+       "size": 13,
+       "color": "#aab4c6",
+       "font": "Montserrat",
+       "align": "right",
+       "case": "upper",
+       "spacing": 0.16
+      },
+      {
+       "type": "rect",
+       "x": 1304,
+       "y": 983,
+       "w": 62,
+       "h": 20,
+       "fill": "#ffc94a",
+       "radius": 10
+      },
+      {
+       "type": "text",
+       "x": 1304,
+       "y": 983,
+       "w": 62,
+       "h": 20,
+       "text": "BONUS",
+       "weight": 800,
+       "size": 11,
+       "color": "#111111",
+       "font": "Montserrat",
+       "case": "upper",
+       "spacing": 0.1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "rect",
+   "x": 1074,
+   "y": 944,
+   "w": 96,
+   "h": 64,
+   "fill": "rgba(0,0,0,.34)",
+   "radius": 12
+  },
+  {
+   "type": "text",
+   "x": 1074,
+   "y": 944,
+   "w": 96,
+   "h": 64,
+   "text": "{game.away.score}",
+   "weight": 800,
+   "size": 44,
+   "color": "#ffffff",
+   "font": "Montserrat",
+   "padding": 4,
+   "tabular": true,
+   "fit": "shrink",
+   "clip": true,
+   "id": "away-score",
+   "change": "pop",
+   "changeUp": true,
+   "flash": true,
+   "radius": 12
+  }
+ ]
+}

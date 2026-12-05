@@ -9,6 +9,7 @@
  "category": "scorebug",
  "layer": "scorebug",
  "sport": "football",
+ "look": "bold",
  "description": "Team colors and logos, scores, quarter and clock, timeouts left, who has the ball, down and distance, ball on, the play clock and a flag.",
  "origin": [
   960,

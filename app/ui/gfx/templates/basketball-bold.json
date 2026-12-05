@@ -5,6 +5,7 @@
  "category": "scorebug",
  "layer": "scorebug",
  "sport": "basketball",
+ "look": "bold",
  "description": "Team colors and logos, scores, period, clock and shot clock, with a caption and team fouls when you turn them on.",
  "size": [
   1920,

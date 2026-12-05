@@ -23,7 +23,9 @@ Everything in the **Design** tab, one part at a time. New to the designer? Start
 
 ## Scenes
 
-The list on the left has every scene, by kind: scorebugs, lower thirds, full screens, tickers, corner bugs and other. Click one to open it (if the open scene has changes you haven't saved, it asks first).
+The list on the left has every scene, by type: scorebugs, lower thirds, full screens, tickers, corner bugs and other. Click one to open it (if the open scene has changes you haven't saved, it asks first).
+
+The two menus above the list narrow it, like the Show tab's template picker: the first to one type (all the lower thirds, grouped by style), the second to one style (all the Glass scenes, grouped by type). **Custom** lists the scenes you made.
 
 - **New**: a new, empty scene. It's listed under *Not saved yet* until you save it.
 - **Duplicate**: a copy of the open scene (with any unsaved changes), to change without touching the original.
@@ -85,7 +87,7 @@ At the top: the object's kind and name, and buttons to bring it forward (**↑**
 | **Text** | What it says. Text in `{ }` is filled in on air: a field like `{name}`, or game data like `{game.home.score}`. |
 | **Insert…** | Puts a field or game data at the cursor: your published fields, the scene's team fields, and *The game* (see [Game data](#game-data)). |
 | **Publish as a field…** | Makes the text a blank the operator fills in on the Show tab (see [Published fields](#published-fields)). Once published, **Unpublish** makes it fixed text again. |
-| **Font** | Roboto comes with the app. Any font installed on the Mac works: type its name (the list suggests them). Install fonts with Font Book. Under it, the weight, from Regular to Black. |
+| **Font** | Roboto, Barlow Condensed, Montserrat, Saira Condensed and Antonio come with the app, so they look the same everywhere. Any font installed on the Mac works too: type its name (the list suggests them). Install fonts with Font Book. Under it, the weight, from Regular to Black (each font has some of them: Roboto from Bold to Black, the others from Semibold to Extra bold, and Antonio up to Bold). |
 | **Size** | The text's size in pixels, and **spacing** between letters (0.05 is a little wider, −0.02 a little tighter). |
 | **Color** | See [Colors](#colors). |
 | **Align** | Left, center or right; and top, middle or bottom in its box. |
@@ -247,6 +249,7 @@ These fill in by themselves when written in `{ }` in text, colors, pictures or c
 | `{game.home.fouls}`, `{game.home.bonus}` | Basketball: team fouls, and whether the team is in the bonus. |
 | `{game.home.timeouts}` | Football: timeouts left. |
 | `{game.home.possession}` | Football: has the ball. Baseball: is batting. |
+| `{game.status}` | Where the game is, for a status line: *2nd · 4:32*, *End of 2nd* when the clock reaches zero, *Top 5th* in baseball. |
 | `{game.period}` | The period or quarter: 1st, 2nd, 3rd, 4th, OT... |
 | `{game.clock}` | The game clock: 6:24, or 59.8 under a minute. |
 | `{game.shotClock}` | The shot clock (basketball) or play clock (football); empty when it's off. |

@@ -12,12 +12,14 @@ let gfxContext = {}; // the latest game numbers, for previews
 let gfxEvents = null;
 let editor = null; // the open graphic editor, if any
 
+// The template picker's groups, in order. Scorebugs come last: there are a lot
+// of them, and the scorebug is usually picked on the Game tab.
 const CATEGORIES = [
-  ['scorebug', 'Scorebugs'],
   ['lower-third', 'Lower thirds'],
   ['fullscreen', 'Full screens'],
   ['ticker', 'Tickers'],
   ['bug', 'Corner bugs'],
+  ['scorebug', 'Scorebugs'],
   ['other', 'Other'],
 ];
 
@@ -27,6 +29,70 @@ async function loadTemplates() {
   } catch (e) {
     TPL = TPL || {};
   }
+  await loadTemplateOrigins();
+}
+
+// ---- sorting templates by type of graphic and by style ------------------------------------
+//
+// The template picker and the designer's list of scenes both narrow what they
+// list with a Type and a Style. The one that isn't picked is how the list is
+// grouped: pick Lower thirds and they're grouped by style; pick Glass and its
+// graphics are grouped by type.
+
+let ORIGINS = {}; // where each template comes from: built-in, changed or custom
+
+async function loadTemplateOrigins() {
+  try {
+    ORIGINS = (await invoke('template_origins')) || {};
+  } catch (e) {
+    ORIGINS = ORIGINS || {};
+  }
+  return ORIGINS;
+}
+
+const typeOf = (t, cats = CATEGORIES) => (cats.some(([c]) => c === t.category) ? t.category : 'other');
+
+/** A template's style: the look it's part of (Slate, Glass...), Custom for one you made, or Standard. */
+function styleOf(t) {
+  if (t.look && t.look !== 'bold') return String(t.look);
+  return ORIGINS[t.id] === 'custom' ? 'custom' : 'standard';
+}
+
+const styleName = (s) => ({ standard: 'Standard', custom: 'Custom' })[s] || s.charAt(0).toUpperCase() + s.slice(1);
+const typeName = (c, cats = CATEGORIES) => (cats.find(([k]) => k === c) || [c, c])[1];
+
+/** Is a template one of this type and style ('' is any)? Custom takes in every one you made, in any look. */
+function inFilter(t, f, cats = CATEGORIES) {
+  if (f.type && typeOf(t, cats) !== f.type) return false;
+  if (!f.style) return true;
+  return f.style === 'custom' ? ORIGINS[t.id] === 'custom' : styleOf(t) === f.style;
+}
+
+/** The styles among these templates, in order: Standard, the looks A to Z, then Custom. */
+function stylesOf(list) {
+  const looks = [...new Set(list.map(styleOf))].filter((s) => s !== 'standard' && s !== 'custom').sort();
+  return ['standard', ...looks, ...(list.some((t) => ORIGINS[t.id] === 'custom') ? ['custom'] : [])];
+}
+
+/**
+ * The templates that pass the filter, in titled groups: by style once a type
+ * is picked, otherwise by type (cats gives the types and their order).
+ */
+function sortTemplates(list, f, cats = CATEGORIES) {
+  const shown = list.filter((t) => inFilter(t, f, cats));
+  if (f.type && f.style) return shown.length ? [[`${styleName(f.style)}: ${typeName(f.type, cats).toLowerCase()}`, shown]] : [];
+  if (f.type) return stylesOf(list).map((s) => [styleName(s), shown.filter((t) => styleOf(t) === s)]).filter(([, l]) => l.length);
+  return cats.map(([c, label]) => [label, shown.filter((t) => typeOf(t, cats) === c)]).filter(([, l]) => l.length);
+}
+
+/** The choices for a filter: [value, label, how many there'd be] for Type and for Style, with All first. */
+function filterChoices(list, f, cats = CATEGORIES) {
+  const count = (g) => list.filter((t) => inFilter(t, g, cats)).length;
+  const types = cats.filter(([c]) => list.some((t) => typeOf(t, cats) === c));
+  return {
+    type: [['', 'All', count({ type: '', style: f.style })], ...types.map(([c, label]) => [c, label, count({ type: c, style: f.style })])],
+    style: [['', 'All', count({ type: f.type, style: '' })], ...stylesOf(list).map((s) => [s, styleName(s), count({ type: f.type, style: s })])],
+  };
 }
 
 // Show actions go to the engine one at a time, in the order they were made,
@@ -167,6 +233,8 @@ function followGraphics() {
       SHOW_SIG = {};
       updateShow();
       if (typeof renderScenes === 'function' && D) renderScenes();
+      // A scene saved in the designer may be a new one of yours (Custom).
+      loadTemplateOrigins().then(() => { if (typeof renderScenes === 'function' && D) renderScenes(); });
     }
   });
 }
@@ -426,6 +494,8 @@ function renderEditor() {
   const ed = editor;
   const { g } = ed;
   dropThumbs();
+  // While picking, the box keeps one height, so the filters don't move as the list grows and shrinks.
+  ed.box.classList.toggle('picking', !!ed.picking);
   if (ed.picking) return renderPicker();
   const t = TPL[g.template];
   const live = !ed.isNew && liveOn(g.id);
@@ -476,7 +546,13 @@ function renderEditor() {
       h('h2', { style: { margin: 0 } }, ed.isNew ? `New ${ed.list === 'buttons' ? 'button' : 'graphic'}: ${t.name}` : `Edit: ${itemLabel(g)}`),
       h('span', { class: 'grow' }),
       h('button', { class: 'btn', title: 'Change how this template looks, in the designer', onclick: () => designTemplate(g.template) }, 'Edit design'),
-      h('button', { class: 'btn', onclick: () => { ed.picking = true; renderEditor(); } }, 'Change template')),
+      h('button', { class: 'btn', onclick: () => {
+        // Straight to the templates of the same type, in any style.
+        pickerFilter.type = typeOf(t);
+        pickerFilter.style = '';
+        ed.picking = true;
+        renderEditor();
+      } }, 'Change template')),
     h('div', { class: 'editor-body' },
       h('div', {}, ed.previewBox, h('div', { class: 'faint small', style: { marginTop: '6px' } }, t.description || '')),
       form),
@@ -498,41 +574,61 @@ function renderEditor() {
   renderEditorPreview();
 }
 
+// What the template picker was last narrowed to, for the next time it opens.
+const pickerFilter = { type: '', style: '' };
+
 function renderPicker() {
   const ed = editor;
-  const cards = [];
-  const groups = CATEGORIES.map(([cat, label]) => {
-    const list = Object.values(TPL).filter((t) => (CATEGORIES.some(([c]) => c === t.category) ? t.category : 'other') === cat);
-    if (!list.length) return null;
-    return h('div', {},
-      h('h3', {}, label),
-      h('div', { class: 'tpl-grid' }, list.map((t) => {
-        const thumb = h('div', { class: 'tpl-thumb' });
-        cards.push([thumb, t]);
-        return h('button', { class: 'tpl-card', onclick: () => {
-          const keep = ed.g.template === t.id;
-          const before = TPL[ed.g.template];
-          ed.g.template = t.id;
-          ed.g.layer = t.layer || 'lower-third';
-          if (!keep) {
-            // What was typed carries over into the fields the new template shares.
-            const typed = ed.g.fields || {};
-            ed.g.fields = defaultsFor(t);
-            for (const f of t.fields || []) {
-              const was = before && (before.fields || []).find((x) => x.id === f.id);
-              if (was && (was.type || 'text') === (f.type || 'text') && typed[f.id] !== undefined) ed.g.fields[f.id] = typed[f.id];
-            }
-          }
-          ed.picking = false;
-          renderEditor();
-        } }, thumb, h('div', { class: 'tpl-name' }, t.name), h('div', { class: 'faint small' }, t.description || ''));
-      })));
-  }).filter(Boolean);
+  const list = Object.values(TPL);
+  const f = pickerFilter;
+  // Every card is made once; the filters only choose which ones are shown, and where.
+  const cards = new Map();
+  for (const t of list) {
+    const thumb = h('div', { class: 'tpl-thumb' });
+    cards.set(t.id, { t, thumb, card: h('button', { class: 'tpl-card', onclick: () => {
+      const keep = ed.g.template === t.id;
+      const before = TPL[ed.g.template];
+      ed.g.template = t.id;
+      ed.g.layer = t.layer || 'lower-third';
+      if (!keep) {
+        // What was typed carries over into the fields the new template shares.
+        const typed = ed.g.fields || {};
+        ed.g.fields = defaultsFor(t);
+        for (const fd of t.fields || []) {
+          const was = before && (before.fields || []).find((x) => x.id === fd.id);
+          if (was && (was.type || 'text') === (fd.type || 'text') && typed[fd.id] !== undefined) ed.g.fields[fd.id] = typed[fd.id];
+        }
+      }
+      ed.picking = false;
+      renderEditor();
+    } }, thumb, h('div', { class: 'tpl-name' }, t.name), h('div', { class: 'faint small' }, t.description || '')) });
+  }
+  const bar = h('div', { class: 'tpl-filter' });
+  const body = h('div', { class: 'picker' });
+  const pick = (key, v) => { f[key] = v; show(); body.scrollTop = 0; };
+  const row = (key, label, choices) => h('div', { class: 'tpl-filter-row' },
+    h('span', { class: 'tpl-filter-label' }, label),
+    h('div', { class: 'seg' }, choices.map(([v, name, n]) => h('button', {
+      class: v === f[key] ? 'on' : '', title: `${n} template${n === 1 ? '' : 's'}`, onclick: () => pick(key, v),
+    }, name, h('span', { class: 'n' }, String(n))))));
+  const show = () => {
+    // A filter left over from last time can name a type or style that's gone.
+    const choices = filterChoices(list, f);
+    for (const key of ['type', 'style']) if (!choices[key].some(([v]) => v === f[key])) f[key] = '';
+    const fresh = filterChoices(list, f);
+    bar.replaceChildren(row('type', 'Type', fresh.type), row('style', 'Style', fresh.style));
+    const groups = sortTemplates(list, f);
+    body.replaceChildren(...(groups.length
+      ? groups.map(([label, ts]) => h('div', {}, h('h3', {}, label), h('div', { class: 'tpl-grid' }, ts.map((t) => cards.get(t.id).card))))
+      : [h('div', { class: 'tpl-none' }, h('span', {}, 'No templates are that type and style.'),
+        h('button', { class: 'btn small', onclick: () => { f.type = ''; f.style = ''; show(); } }, 'Show them all'))]));
+  };
   ed.box.replaceChildren(
     h('div', { class: 'modal-head' }, h('h2', { style: { margin: 0 } }, 'Pick a template'), h('span', { class: 'grow' }), h('button', { class: 'btn', onclick: closeEditor }, 'Cancel')),
-    h('div', { class: 'picker' }, groups));
+    bar, body);
+  show();
   // Each card shows its template as it looks once on, with its sample text.
-  for (const [thumb, t] of cards) ed.thumbs.push(OGFX.still(thumb, t, { fields: defaultsFor(t) }, gfxContext, { media: mediaUrl }));
+  for (const { thumb, t } of cards.values()) ed.thumbs.push(OGFX.still(thumb, t, { fields: defaultsFor(t) }, gfxContext, { media: mediaUrl }));
 }
 
 /** A form control for one of a template's fields. */

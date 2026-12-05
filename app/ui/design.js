@@ -69,8 +69,15 @@ const LOOPS = {
   spin: { keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }], duration: 4000, ease: 'linear' },
 };
 
+// The fonts that come with the app: they look the same on every computer.
+const BUILT_IN_FONTS = ['Roboto', 'Barlow Condensed', 'Montserrat', 'Saira Condensed', 'Antonio'];
+
 const FONTS = [
   ['', 'Roboto'],
+  ['Barlow Condensed', 'Barlow Condensed'],
+  ['Montserrat', 'Montserrat'],
+  ['Saira Condensed', 'Saira Condensed'],
+  ['Antonio', 'Antonio'],
   ['Helvetica Neue', 'Helvetica Neue'],
   ['Avenir Next', 'Avenir Next'],
   ['Avenir Next Condensed', 'Avenir Next Condensed'],
@@ -256,17 +263,18 @@ function openDesignTab() {
 const SCOREBUG_ID = () => ((S && S.show && S.show.scorebug && S.show.scorebug.template) || 'basketball-bold');
 
 async function loadOrigins() {
-  try {
-    D.origins = await invoke('template_origins');
-  } catch {
-    D.origins = D.origins || {};
-  }
+  D.origins = await loadTemplateOrigins();
   renderScenes();
 }
+
+// What the list of scenes is narrowed to (Type and Style, like the Show tab's template picker).
+const sceneFilter = { type: '', style: '' };
 
 function buildDesign() {
   const page = document.getElementById('tab-design');
   const scenes = h('div', { class: 'd-scenes' });
+  const sceneType = h('select', { title: 'Only one type of graphic', onchange: (e) => { sceneFilter.type = e.target.value; renderScenes(); } });
+  const sceneStyle = h('select', { title: 'Only one style', onchange: (e) => { sceneFilter.style = e.target.value; renderScenes(); } });
   const tree = h('div', { class: 'd-tree' });
   const insp = h('div', { class: 'd-insp' });
   const host = h('div', { class: 'd-host' });
@@ -319,6 +327,7 @@ function buildDesign() {
         h('div', { class: 'd-pane-head' }, h('h3', {}, 'Scenes'), h('span', { class: 'grow' }),
           h('button', { class: 'btn small', title: 'A new, empty scene', onclick: () => newScene() }, 'New'),
           h('button', { class: 'btn small', title: 'A copy of this scene to change', onclick: () => duplicateScene() }, 'Duplicate')),
+        h('div', { class: 'd-filter' }, sceneType, sceneStyle),
         scenes,
         h('div', { class: 'd-pane-head' }, h('h3', {}, 'Objects'), h('span', { class: 'faint small' }, 'front first')),
         tree),
@@ -327,7 +336,7 @@ function buildDesign() {
     director));
   const stage = new OGFX.Stage(host, { media: mediaUrl, context: gfxContext });
   D = {
-    page, scenes, tree, insp, host, overlay, viewport, status, title, zoomSel, revertBtn,
+    page, scenes, sceneType, sceneStyle, tree, insp, host, overlay, viewport, status, title, zoomSel, revertBtn,
     stage, graphic: null, serial: 0,
     tplId: null, tpl: null, saved: '', isNew: false,
     sel: [], boxes: new Map(), hover: null,
@@ -370,18 +379,40 @@ function renderScenes() {
   if (!D || !TPL) return;
   const origin = (id) => (D.origins && D.origins[id]) || 'built-in';
   const tag = { 'built-in': '', changed: 'Changed', custom: 'Custom' };
-  const groups = SCENE_CATS.map(([cat, label]) => {
-    const list = Object.values(TPL).filter((t) => t.id !== DKEY && (SCENE_CATS.some(([c]) => c === t.category) ? t.category : 'other') === cat)
-      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-    if (!list.length) return null;
-    return [h('div', { class: 'd-cat' }, label), list.map((t) => h('div', {
-      class: `d-scene${t.id === D.tplId ? ' sel' : ''}`,
-      title: t.description || '',
-      onclick: () => { if (t.id !== D.tplId) openScene(t.id); },
-    }, h('span', { class: 'grow' }, t.name || t.id), tag[origin(t.id)] && h('span', { class: `d-tag ${origin(t.id)}` }, tag[origin(t.id)])))];
-  });
+  const all = Object.values(TPL).filter((t) => t.id !== DKEY).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  // The Type and Style menus (each choice says how many scenes it would show, in its tooltip).
+  const f = sceneFilter;
+  const choices = filterChoices(all, f, SCENE_CATS);
+  for (const key of ['type', 'style']) if (!choices[key].some(([v]) => v === f[key])) f[key] = '';
+  const fresh = filterChoices(all, f, SCENE_CATS);
+  const options = (sel, key, allLabel) => sel.replaceChildren(...fresh[key].map(([v, name, n]) =>
+    h('option', { value: v, selected: v === f[key], title: `${n} scene${n === 1 ? '' : 's'}` }, v ? name : allLabel)));
+  options(D.sceneType, 'type', 'All types');
+  options(D.sceneStyle, 'style', 'All styles');
+  const groups = sortTemplates(all, f, SCENE_CATS).map(([label, list]) => [h('div', { class: 'd-cat' }, label), list.map((t) => h('div', {
+    class: `d-scene${t.id === D.tplId ? ' sel' : ''}`,
+    title: t.description || '',
+    onclick: () => { if (t.id !== D.tplId) openScene(t.id); },
+  }, h('span', { class: 'grow' }, t.name || t.id), tag[origin(t.id)] && h('span', { class: `d-tag ${origin(t.id)}` }, tag[origin(t.id)])))]);
+  if (!groups.length) {
+    groups.push(h('div', { class: 'd-none faint small' }, 'No scenes are that type and style. ',
+      h('a', { href: '#', onclick: (e) => { e.preventDefault(); f.type = ''; f.style = ''; renderScenes(); } }, 'Show them all')));
+  }
   if (D.isNew && D.tpl) groups.unshift([h('div', { class: 'd-cat' }, 'Not saved yet'), h('div', { class: 'd-scene sel' }, h('span', { class: 'grow' }, D.tpl.name))]);
   D.scenes.replaceChildren(...groups.flat(2).filter(Boolean));
+  // A scene just opened (or a new one) scrolls into sight; otherwise the list stays where it was scrolled.
+  const current = D.isNew ? '(new)' : D.tplId;
+  if (D.listed !== current) {
+    D.listed = current;
+    const sel = D.scenes.querySelector('.d-scene.sel');
+    if (sel) {
+      sel.scrollIntoView({ block: 'nearest' });
+      // The first of its group brings the group's heading with it.
+      const head = sel.previousElementSibling;
+      const over = head && head.classList.contains('d-cat') ? D.scenes.getBoundingClientRect().top - head.getBoundingClientRect().top : 0;
+      if (over > 0) D.scenes.scrollTop -= over;
+    }
+  }
 }
 
 async function confirmDiscard() {
@@ -1580,14 +1611,14 @@ async function loadFonts() {
   if (list) list.replaceChildren(...fontNames().map((f) => h('option', { value: f })));
 }
 
-const fontNames = () => [...new Set(['Roboto', ...FONTS.map(([v]) => v).filter(Boolean), ...(macFonts || [])])];
+const fontNames = () => [...new Set([...BUILT_IN_FONTS, ...FONTS.map(([v]) => v).filter(Boolean), ...(macFonts || [])])];
 
-/** A font family box: Roboto (built in), or any font on this Mac (type to find it). */
+/** A font family box: one that comes with the app, or any font on this Mac (type to find it). */
 function fontBox(el) {
   loadFonts();
   return h('input', {
     type: 'text', list: 'd-fonts', class: 'd-font', value: el.font || '', placeholder: 'Roboto',
-    title: 'Roboto comes with the app. Any font installed on this Mac works too (install it with Font Book).',
+    title: `${BUILT_IN_FONTS.join(', ')} come with the app. Any font installed on this Mac works too (install it with Font Book).`,
     oninput: (e) => setProp(el, 'font', e.target.value.trim() === '' || e.target.value.trim() === 'Roboto' ? undefined : e.target.value.trim(), 'font'),
   });
 }

@@ -57,7 +57,14 @@ Every other button has a **✎** in its corner to edit it.
 ## Adding a graphic
 
 1. Click **+ Add** next to **Rundown** (or next to **Buttons**).
-2. Pick a template. They're grouped by kind (scorebugs, lower thirds, full screens, tickers, corner bugs), and each shows how it looks with its sample text. [Built-in templates](08-templates.md) describes them all.
+2. Pick a template. They're grouped by type (lower thirds, full screens, tickers, corner bugs and scorebugs), and each shows how it looks with its sample text. [Built-in templates](08-templates.md) describes them all.
+
+   To narrow the list, use **Type** and **Style** at the top. Each choice says how many templates it would show.
+   - Pick a type, like **Lower thirds**, to see only those, grouped by style: the standard ones, then each [look](08-templates.md#looks).
+   - Pick a style, like **Glass**, to see that look's graphics, grouped by type.
+   - Pick both to see, say, just the Glass lower thirds. **All** takes a filter off again.
+
+   **Custom**, when you've made scenes of your own in the designer, lists those. The picker keeps your choice for the next time you open it, and **Change template** opens it on templates of the same type as the graphic you're changing.
 
    ![Picking a template](images/show-picker.png)
 

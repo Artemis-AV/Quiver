@@ -32,7 +32,7 @@ The **Show** tab runs the graphics:
 - **Take IDs and the keyboard**, as on XPression: every graphic has a Take ID (up to five digits, in yellow). Type one and press **Enter** to cue that graphic (Fast Recall), then **Enter** takes it and stays on it, and **+** or **Space** takes it and moves down. **−** takes the cued graphic off and **Shift −** takes everything off; **↑** **↓**, **Home** and **End** move the cue, and **E** edits it. **⌨ Keys** (or **?**) lists them all.
 - **Rundown**: the graphics you'll take during the game, in order. Click one to make it next, double-click to take it now, and use its buttons to take, clear, move or edit it.
 - **Buttons**: graphics you turn on and off with a click, like the scorebug, a sponsor bug or a LIVE bug.
-- **+ Add** picks a template, then fills in its fields (names, titles, ticker items, sponsor logos) with a live preview. A graphic can clear itself after some seconds, and can be moved or resized.
+- **+ Add** picks a template (narrowed by **Type** and **Style**: pick Lower thirds to see every style's, or Glass to see that look's graphics), then fills in its fields (names, titles, ticker items, sponsor logos) with a live preview. A graphic can clear itself after some seconds, and can be moved or resized.
 
 Graphics sit on six layers, bottom to top: scorebug, corner bug, second bug, ticker, lower third and full screen. Each layer shows one graphic at a time, so taking a lower third replaces the one that was on. Graphics on air stay on air when the app restarts.
 
@@ -40,7 +40,8 @@ Templates fill in from the game: team names, colors and logos, the score and the
 
 - **Scorebugs** for basketball, football, and baseball and softball, picked and placed on the Game tab.
 - **Lower thirds**: Name and title, Clean, Player, Two people, Headline, Score update, Sponsor.
-- **Full screens**: Matchup, Starting soon (with a countdown), Starting lineup, Player spotlight, Team stats, Talking points, Score card, Sponsor board.
+- **Full screens**: Matchup, Matchup with score (the live score, with a status line that follows the game: *2nd · 4:32*, *Top 5th*, or what you type, like *Final*), Starting soon (with a countdown), Starting lineup, Player spotlight, Team stats, Talking points, Score card, Sponsor board.
+- **Four more looks** (Slate, Glass, Edge and Ivory), each with a scorebug for every sport, a name and title, and a matchup with score. Changing the sport keeps the scorebug's look.
 - **Tickers**: a crawl, and a headline flipper that shows one item at a time.
 - **Corner bugs**: Sponsor bug (logos one after another), Text bug (LIVE, REPLAY), Social media, and Clock and countdown.
 
@@ -48,8 +49,8 @@ Templates fill in from the game: team names, colors and logos, the score and the
 
 The **Design** tab makes and changes templates (it calls them scenes). Every template that comes with the app was made with it, and [the guide](docs/06-designing-graphics.md) teaches it from scratch.
 
-- **Scenes**: every scene, by type. **New** starts an empty one and **Duplicate** copies the open one. A built-in scene you change keeps your version, and **Go back to the original** undoes it.
-- **Objects**: text, rectangles and shapes, pictures, tickers, rotators, clocks and countdowns, and groups, on the 1920 × 1080 frame. Drag them to move and resize them; the inspector on the right has every setting, from fonts (any installed on the Mac) and colors to the game data a text shows, like `{game.home.score}`.
+- **Scenes**: every scene, by type; the two menus above the list show only one type or one look. **New** starts an empty one and **Duplicate** copies the open one. A built-in scene you change keeps your version, and **Go back to the original** undoes it.
+- **Objects**: text, rectangles and shapes, pictures, tickers, rotators, clocks and countdowns, and groups, on the 1920 × 1080 frame. Drag them to move and resize them; the inspector on the right has every setting, from fonts (the five that come with the app, or any installed on the Mac) and colors to the game data a text shows, like `{game.home.score}`.
 - **Published fields**: the blanks the Show tab fills in for each graphic, like a name and a title.
 - **Animation**: how each object comes on and goes off (fades, wipes, slides, pushes, zooms and more), timed on the **scene director** along the bottom: drag the bars, then play the scene on and off.
 - **Undo and redo**, safe areas, and **Export…** and **Import…** to share a scene as a file, pictures included.
@@ -66,7 +67,7 @@ The **Game** tab has everything for the game itself ([the guide](docs/02-game-da
 - **Football**: +6, +3, +2, +1 and −1, timeouts, who has the ball, the down and distance (with Goal and 1st & 10), the ball's yard line, a flag, and the play clock (40, 25 and off).
 - **Baseball and softball**: runs, the inning and half, balls, strikes and fouls (the count resets for each batter, and a walk or a strikeout ends the at-bat), outs (the third ends the half-inning) and runners on base.
 - **Clock**: start and stop, ±1 second, set and reset, and the period or quarter.
-- **On the scorebug**: its look, a caption line, whether fouls and the shot or play clock show, and where the scorebug sits (bottom, top or middle) and its size.
+- **On the scorebug**: its look (the standard one, Slate, Glass, Edge or Ivory), a caption line, whether fouls and the shot or play clock show, and where the scorebug sits (bottom, top or middle) and its size.
 - **Put the scorebug on air** wipes it in; click again to take it off (the same as the scorebug's button on the Show tab). The output preview shows exactly what's being sent.
 - **Score from a phone**: scan the code with a phone or tablet on the same Wi-Fi for the same buttons there. Only people with the link can change the score; **Settings → Phone control → New link** cuts off old ones.
 - **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`; name a graphic by its Take ID with `{"type":"take","item":"12"}`, `{"type":"off","item":"12"}` or `{"type":"cue","item":"12"}`, and move the cue with `{"type":"cue-next"}` and `{"type":"cue-previous"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`, `{"type":"pitch","result":"strike"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck. [The guide](docs/02-game-day.md#stream-deck-companion-and-scripts) lists them all.
@@ -167,4 +168,4 @@ It also builds for Windows 11 (x64), to try the interface there: the Show, Desig
 ## Notes
 
 - NDI® is a registered trademark of Vizrt NDI AB. The NDI runtime isn't bundled.
-- The scorebug uses the Roboto typeface (SIL Open Font License).
+- The graphics use the Roboto, Barlow Condensed, Montserrat, Saira and Antonio typefaces (SIL Open Font License; the licenses are in `app/ui/gfx/fonts`).
