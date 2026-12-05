@@ -201,7 +201,7 @@ Colors and pictures can come from the game too: **Home color** and **Away color*
 
 Every object has a **Shown** menu under **Position**. **Always** is the usual, but an object can also show only when something is true:
 
-- **Title has something** (one for each field): the title line only shows when the operator typed a title. Try it on the Coach scene: a graphic with an empty title then shows just the name.
+- **Title has something** (one for each field): the title line only shows when the graphic has a title. A field left empty shows its sample, so clear the title's sample under **Published fields** first. Try it on the Coach scene: a graphic with no title then shows just the name.
 - **The caption is on**, **Team fouls are on**, **Home is in the bonus**, **Home has the ball**, **Baseball: runner on first**, **Home has no logo**, and others from the game.
 - **When…**: your own condition (see [Conditions](07-designer-reference.md#conditions)).
 

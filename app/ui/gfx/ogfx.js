@@ -967,7 +967,15 @@
       container.appendChild(this.el);
       this.fit();
       if (global.ResizeObserver) {
-        this.ro = new ResizeObserver(() => this.fit());
+        // Text drawn while the stage was hidden (a tab not showing) couldn't be
+        // measured, so it isn't squeezed to fit: measure it again once it shows.
+        this.hidden = !this.container.clientWidth;
+        this.ro = new ResizeObserver(() => {
+          this.fit();
+          const hidden = !this.container.clientWidth;
+          if (this.hidden && !hidden) for (const g of this.live.values()) g.refit();
+          this.hidden = hidden;
+        });
         this.ro.observe(container);
       }
       if (global.document && document.fonts && document.fonts.addEventListener) {
