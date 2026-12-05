@@ -36,6 +36,8 @@ The **Show** tab runs the graphics:
 
 Graphics sit on six layers, bottom to top: scorebug, corner bug, second bug, ticker, lower third and full screen. Each layer shows one graphic at a time, so taking a lower third replaces the one that was on. Graphics on air stay on air when the app restarts.
 
+**Channels**, like XPression's CG 1 and CG 2, carry different graphics to different places at the same time: the stream and the gym's videoboard, say. There are four, CG 1 to CG 4, each with its own six layers. Each graphic goes to a channel (CG 1 unless you pick another in its editor; the scorebug's is on the Game tab), and each output shows a channel. Once more than one is in use, rundown rows and buttons are tagged with their channel, Program has a tab for each channel (and switches to a graphic's channel when you take it), and the layer lights get a row per channel, each with its own clear. **Clear all** clears every channel.
+
 Templates fill in from the game: team names, colors and logos, the score and the clock (a lower third's stripe follows the home team's color unless you pick one). The templates that come with the app ([all of them, with pictures](docs/08-templates.md)):
 
 - **Scorebugs** for basketball, football, and baseball and softball, picked and placed on the Game tab.
@@ -70,7 +72,7 @@ The **Game** tab has everything for the game itself ([the guide](docs/02-game-da
 - **On the scorebug**: its look (the standard one, Slate, Glass, Edge or Ivory), a caption line, whether fouls and the shot or play clock show, and where the scorebug sits (bottom, top or middle) and its size.
 - **Put the scorebug on air** wipes it in; click again to take it off (the same as the scorebug's button on the Show tab). The output preview shows exactly what's being sent.
 - **Score from a phone**: scan the code with a phone or tablet on the same Wi-Fi for the same buttons there. Only people with the link can change the score; **Settings → Phone control → New link** cuts off old ones.
-- **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`; name a graphic by its Take ID with `{"type":"take","item":"12"}`, `{"type":"off","item":"12"}` or `{"type":"cue","item":"12"}`, and move the cue with `{"type":"cue-next"}` and `{"type":"cue-previous"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`, `{"type":"pitch","result":"strike"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck. [The guide](docs/02-game-day.md#stream-deck-companion-and-scripts) lists them all.
+- **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`, `{"type":"clear-all","channel":2}`; name a graphic by its Take ID with `{"type":"take","item":"12"}`, `{"type":"off","item":"12"}` or `{"type":"cue","item":"12"}`, and move the cue with `{"type":"cue-next"}` and `{"type":"cue-previous"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`, `{"type":"pitch","result":"strike"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck. [The guide](docs/02-game-day.md#stream-deck-companion-and-scripts) lists them all.
 - **New game** resets the scores, fouls, timeouts, downs, the inning, the count, the period and the clock. **Swap sides** swaps the teams (and the reader's boxes) when they were set up the wrong way round.
 
 Closing the window keeps everything running; **⌘Q** quits and stops the outputs.
@@ -79,7 +81,7 @@ Closing the window keeps everything running; **⌘Q** quits and stops the output
 
 Each output on the **Outputs** tab is a picture at one size and frame rate:
 
-- **Graphics**: the show's graphics and any web overlays, stacked (lower in the list is in front). The show's graphics can be limited to some layers, for an output that should only carry the scorebug, say. Paste an overlay's output link as a web overlay. Each has a switch to show or hide it on that output, which takes effect right away.
+- **Graphics**: the show's graphics and any web overlays, stacked (lower in the list is in front). The show's graphics come from a channel (CG 1 unless you pick another), and can be limited to some layers, for an output that should only carry the scorebug, say. **+ Graphics** adds another channel to the same output. Paste an overlay's output link as a web overlay. Each has a switch to show or hide it on that output, which takes effect right away.
 - **Send to**, any together:
   - **NDI**: shows up on the network under the output's name, with transparency.
   - **SRT**: receivers open `srt://<this Mac>:<port>` as callers (in vMix, an SRT input in Caller mode; in OBS, a Media Source with `srt://<mac>:9000?mode=caller`). Set the latency (120 ms by default) and, if you like, a passphrase of 10 to 79 characters. Several receivers can connect at once.
@@ -157,7 +159,7 @@ It also builds for Windows 11 (x64), to try the interface there: the Show, Desig
 ## How it works
 
 - **Engine** (`crates/studio-engine`): each output runs on its own thread at its frame rate. A frame is put together only when something changed; outputs keep getting the last one.
-- **Show** (`crates/studio-core/src/playout.rs`): the rundown, buttons and layers, and what's on air on each.
+- **Show** (`crates/studio-core/src/playout.rs`): the rundown, buttons, channels and layers, and what's on air on each. Each output's page follows one channel (`program.html?channel=2`).
 - **Graphics** (`app/ui/gfx`): templates are JSON (positioned text, shapes, pictures, tickers and rotators, with bindings like `{game.home.score}` and in, out and change animations), drawn as animated HTML by a small runtime (`ogfx.js`). The same runtime draws the app's monitors and the page each output captures through WebKit; that page follows the show over events from the engine's graphics server, which only this Mac can reach (`crates/studio-engine/src/gfx.rs`).
 - **Frames** (`crates/studio-render`): the captured pages are stacked, and each output gets the format it needs: straight alpha for NDI, the background color for encoders and displays, black-and-white for a key.
 - **SRT and RTMP** (`crates/studio-stream`): an MPEG-TS muxer and an SRT listener (the HSv5 handshake with SYN cookies, timestamp-based delivery, retransmission, keepalives and passphrase encryption, as libsrt does them; tested against libsrt receivers, including with 5% packet loss), and a play-only RTMP server with a GOP cache and the handshake digest ffmpeg and OBS check. Both carry H.264 from VideoToolbox and a silent AAC track.

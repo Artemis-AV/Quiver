@@ -394,6 +394,12 @@ function buildGame() {
     const bug = S.show && S.show.scorebug;
     if (bug) call('show', { action: { type: 'save', item: Object.assign({}, bug, { template: e.target.value }), list: '' } }).catch(() => {});
   } });
+  // Which channel the scorebug goes to: only asked once more than one is in use.
+  const channel = h('select', { class: 'grow', title: 'Which outputs the scorebug goes to: the ones showing this channel', onchange: (e) => {
+    const bug = S.show && S.show.scorebug;
+    if (bug) call('show', { action: { type: 'save', item: Object.assign({}, bug, { channel: Number(e.target.value) }), list: '' } }).catch(() => {});
+  } });
+  const channelRow = h('div', { class: 'row', style: { marginTop: '10px' } }, h('span', { class: 'dim' }, 'Channel'), channel);
   const position = h('div');
   const scale = h('input', { type: 'range', min: 50, max: 150, step: 5, class: 'grow', oninput: debounce((e) => scoreboard({ layout: { scale: Number(e.target.value) } }), 120) });
   const sources = h('tbody');
@@ -429,6 +435,7 @@ function buildGame() {
       h('div', { class: 'card' },
         h('h2', {}, 'On the scorebug'),
         h('div', { class: 'row' }, h('span', { class: 'dim' }, 'Look'), look),
+        channelRow,
         h('div', { class: 'row', style: { marginTop: '10px' } }, h('span', { class: 'dim' }, 'Caption'), caption),
         h('div', { class: 'row wrap', style: { marginTop: '10px', gap: '18px' } }, showSwitch('caption', 'Show the caption'),
           sport === 'basketball' && showSwitch('fouls', 'Fouls'), !bb && showSwitch('shotClock', shotName),
@@ -455,7 +462,7 @@ function buildGame() {
         h('h2', {}, 'Score from a phone'),
         h('div', { class: 'row', style: { alignItems: 'flex-start', gap: '12px' } }, qr,
           h('div', { class: 'grow' }, h('div', { class: 'dim small' }, 'Scan with a phone or tablet on the same Wi-Fi.'), h('div', { class: 'spacer' }), link))))));
-  G = { sport, feedSel, img, empty, chips, onair, sportSeg, home, away, clock, period, startStop, shot, caption, show, look, position, scale, sources, qr, link, readerOff, fb, bb };
+  G = { sport, feedSel, img, empty, chips, onair, sportSeg, home, away, clock, period, startStop, shot, caption, show, look, channel, channelRow, position, scale, sources, qr, link, readerOff, fb, bb };
 }
 
 function chipsFor(st, id) {
@@ -563,6 +570,13 @@ function updateGame() {
     G.look.replaceChildren(...looks.filter((t) => !others.includes(t)).map(opt),
       ...(others.length ? [h('optgroup', { label: 'Other sports' }, ...others.map(opt))] : []));
   }
+  const bugChannel = chanOf(S.show && S.show.scorebug);
+  const chanSig = JSON.stringify([channelList().map((c) => chanLabel(c.id)), bugChannel]);
+  G.channelRow.hidden = !multiChannel();
+  if (G.channel.dataset.sig !== chanSig) {
+    G.channel.dataset.sig = chanSig;
+    G.channel.replaceChildren(...channelList().map((c) => h('option', { value: c.id, selected: c.id === bugChannel }, chanLabel(c.id))));
+  }
   G.position.replaceChildren(seg([['bottom', 'Bottom'], ['top', 'Top'], ['center', 'Middle']], cfg.layout.position, (v) => scoreboard({ layout: { position: v } })));
   if (document.activeElement !== G.scale) G.scale.value = cfg.layout.scale;
 
@@ -595,7 +609,7 @@ function updateGame() {
 
 let drafts = []; // { feed, dirty, isNew, errors, el }
 
-/** Which of the show's layers an output's graphics include (all when none are picked). */
+/** An output's graphics: which channel, and which of its layers (all when none are picked). */
 function graphicsLayers(l, touch) {
   const all = ((S && S.show && S.show.layers) || []);
   const only = l.only || [];
@@ -607,9 +621,18 @@ function graphicsLayers(l, touch) {
     touch();
     buildOutputs();
   };
+  const channel = h('select', { class: 'chan-pick', title: 'Which channel’s graphics this output shows. Each graphic goes to a channel (Show tab).', onchange: (e) => { l.channel = Number(e.target.value); touch(); } },
+    channelList().map((c) => h('option', { value: c.id, selected: c.id === Number(l.channel || 1) }, c.name)));
   return h('div', { class: 'row wrap', style: { gap: '4px 12px' } },
+    channel,
     h('span', { class: 'faint small' }, only.length ? 'Shows' : 'Shows all of'),
     all.map((x) => h('label', { class: 'check small' }, h('input', { type: 'checkbox', checked: !only.length || only.includes(x.id), onchange: (e) => pick(x.id, e.target.checked) }), x.name)));
+}
+
+/** A channel this output doesn't show yet (for another Graphics item), if there is one. */
+function nextChannelFor(f) {
+  const shown = new Set(f.layers.filter((l) => l.kind !== 'web').map((l) => Number(l.channel || 1)));
+  return (channelList().find((c) => !shown.has(c.id)) || {}).id;
 }
 
 function newFeed() {
@@ -617,7 +640,7 @@ function newFeed() {
   const id = Math.random().toString(16).slice(2, 14);
   return {
     id, name: `Feed ${n}`, width: 1920, height: 1080, fps: '29.97',
-    layers: [{ id: Math.random().toString(16).slice(2, 14), kind: 'graphics', name: '', url: '', visible: true, only: [] }],
+    layers: [{ id: Math.random().toString(16).slice(2, 14), kind: 'graphics', name: '', url: '', visible: true, only: [], channel: 1 }],
     ndi: true, ndiGroups: '', srt: false, srtPort: 9000 + n - 1, srtLatency: 120, srtPassphrase: '', rtmp: false, rtmpKey: '',
     display: false, displayScreen: '', keyScreen: '', background: '#000000', ndiBackground: false, bitrate: 0,
   };
@@ -632,7 +655,7 @@ function buildOutputs() {
   page.replaceChildren(h('div', { class: 'feeds' },
     winNote('Outputs'),
     h('div', { class: 'row', style: { marginBottom: '12px' } },
-      h('div', {}, h('h2', { style: { margin: 0 } }, 'Outputs'), h('div', { class: 'dim small' }, 'Each output is a picture (the show’s graphics and any web overlays) sent to NDI, SRT, RTMP or a display.')),
+      h('div', {}, h('h2', { style: { margin: 0 } }, 'Outputs'), h('div', { class: 'dim small' }, 'Each output is a picture (a channel of the show’s graphics, and any web overlays) sent to NDI, SRT, RTMP or a display.')),
       h('span', { class: 'grow' }),
       h('button', { class: 'btn primary', onclick: () => { drafts.push({ feed: newFeed(), dirty: true, isNew: true, errors: {} }); buildOutputs(); } }, '+ New output')),
     drafts.map(feedCard)));
@@ -697,7 +720,7 @@ function feedCard(d) {
     h('button', { class: 'btn icon danger', title: 'Remove', onclick: () => { f.layers.splice(i, 1); touch(); buildOutputs(); } }, '×'))),
     h('div', { class: 'row', style: { marginTop: '8px' } },
       h('button', { class: 'btn', onclick: () => { f.layers.push({ id: Math.random().toString(16).slice(2, 14), kind: 'web', name: '', url: '', visible: true }); touch(); buildOutputs(); } }, '+ Web overlay'),
-      !f.layers.some((l) => l.kind !== 'web') && h('button', { class: 'btn', onclick: () => { f.layers.push({ id: Math.random().toString(16).slice(2, 14), kind: 'graphics', name: '', url: '', visible: true, only: [] }); touch(); buildOutputs(); } }, '+ Graphics'),
+      nextChannelFor(f) && h('button', { class: 'btn', title: 'The show’s graphics from a channel this output doesn’t show yet', onclick: () => { f.layers.push({ id: Math.random().toString(16).slice(2, 14), kind: 'graphics', name: '', url: '', visible: true, only: [], channel: nextChannelFor(f) }); touch(); buildOutputs(); } }, '+ Graphics'),
       h('span', { class: 'faint small' }, 'Lower in the list is in front.')),
     err('layers'));
 

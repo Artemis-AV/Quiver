@@ -4,8 +4,8 @@ a Mac before anything is published.
 
   1. Outputs: one feed with a web overlay (a local test page with transparency
      and both script- and CSS-driven animation) under the show's graphics
-     (the scorebug, then a lower third taken and cleared), sent to NDI, SRT
-     and RTMP. A real NDI receiver, ffmpeg and an SRT receiver check sizes,
+     (the scorebug, then a lower third taken and cleared, and one on CG 2
+     that this output, on CG 1, doesn't show), sent to NDI, SRT and RTMP. A real NDI receiver, ffmpeg and an SRT receiver check sizes,
      colors, straight alpha on NDI, the background elsewhere, and that both
      animations move.
   2. Phone control: the API needs the key, changes the score and runs the show.
@@ -280,7 +280,8 @@ def outputs_test():
     check("Web overlay: the page loads", bool(web), json.dumps(app.state()["feeds"][0]["status"]["layers"]))
     gfx = wait_for(lambda: layer(2) == "Showing", 30)
     check("Graphics: the page loads", bool(gfx), json.dumps(app.state()["feeds"][0]["status"]["layers"]))
-    check("Graphics: the scorebug is on air", (app.state().get("show") or {}).get("live", {}).get("scorebug", {}).get("template") == "basketball-bold",
+    # What's on air is by channel, then layer; outputs show CG 1 unless told otherwise.
+    check("Graphics: the scorebug is on air", (app.state().get("show") or {}).get("live", {}).get("1", {}).get("scorebug", {}).get("template") == "basketball-bold",
           json.dumps((app.state().get("show") or {}).get("live")))
     missing = wait_for(lambda: next((l for f in app.state()["feeds"] for l in f["status"]["layers"] if "404" in l["status"]), None), 30)
     check("Web overlay: an error page stays off air and is tried again", bool(missing), json.dumps(app.state()["feeds"][0]["status"]["layers"]))
@@ -377,6 +378,14 @@ def outputs_test():
         time.sleep(1.5)
         f = grab(srt, 1280, 720)
         check("Graphics: cleared", near(px(f, 1280, 600, 527), [0, 255, 0], 30), px(f, 1280, 600, 527))
+        # Channels: a lower third on CG 2 goes on air there, not on this output (which shows CG 1).
+        app.show({"type": "save", "item": dict(item, id="smoke-cg2", channel=2), "list": "rundown"})
+        app.show({"type": "take", "item": "smoke-cg2"})
+        time.sleep(1.5)
+        on2 = app.state()["show"]["live"].get("2", {}).get("lower-third", {}).get("id")
+        f = grab(srt, 1280, 720)
+        check("Channels: a CG 2 graphic is on air on CG 2 only", on2 == "smoke-cg2" and near(px(f, 1280, 600, 527), [0, 255, 0], 30), f"{on2}, {px(f, 1280, 600, 527)}")
+        app.show({"type": "clear-all", "channel": 2})
     except Exception as e:  # noqa: BLE001
         check("Graphics: take and clear a lower third", False, str(e)[:300])
 

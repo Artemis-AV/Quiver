@@ -490,12 +490,17 @@ impl GfxServer {
         format!("http://127.0.0.1:{}", self.port)
     }
 
-    /// The page an output captures: the show's graphics at its size, only
-    /// the given layers (all when empty).
-    pub fn program_url(&self, only: &[String]) -> String {
-        let layers = if only.is_empty() { String::new() } else { format!("&layers={}", only.join(",")) };
-        format!("{}/gfx/program.html?t={}{layers}", self.base(), self.token)
+    /// The page an output captures: one channel of the show's graphics,
+    /// only the given layers (all when empty).
+    pub fn program_url(&self, channel: u32, only: &[String]) -> String {
+        program_page(&self.base(), &self.token, channel, only)
     }
+}
+
+/// The address of the graphics page for one channel (and some of its layers).
+pub fn program_page(base: &str, token: &str, channel: u32, only: &[String]) -> String {
+    let layers = if only.is_empty() { String::new() } else { format!("&layers={}", only.join(",")) };
+    format!("{base}/gfx/program.html?t={token}&channel={channel}{layers}")
 }
 
 fn page(kind: &'static str, body: &'static [u8]) -> Response {

@@ -7,7 +7,7 @@ The **Show** tab is where you put graphics on air and take them off. It works li
 From top to bottom:
 
 - **Preview** (left) shows the graphic that **Take** puts on air next. Above it, *Next:* shows its Take ID and name.
-- **Program** (right) shows what's on air: exactly what the outputs are sending.
+- **Program** (right) shows what's on air: exactly what the outputs are sending. With more than one [channel](#channels) in use, it has a tab for each.
 - The **show bar**: the **Take** button, **Clear all**, the Take ID box, **⌨ Keys**, and a light for each layer showing what's on air.
 - The **Rundown** (left) and the **Buttons** (right): the graphics you've prepared.
 
@@ -28,6 +28,30 @@ The lights on the right of the show bar are the layers. A red light means someth
 
 Each template has a layer it normally goes on (a lower third goes on the Lower third layer), but you can change it for each graphic (see [Adding a graphic](#adding-a-graphic)). Putting a sponsor bug on the Second bug layer, for example, lets it stay up next to a LIVE bug on the Corner bug layer.
 
+## Channels
+
+Some games need two sets of graphics at once: the broadcast's graphics on the stream, and different ones on the gym's videoboard, say. Each set is a **channel**. There are four, **CG 1** to **CG 4**, named the way XPression names them (*CG* is short for *character generator*, the old name for a graphics machine).
+
+- **Each channel has its own six layers.** CG 1 and CG 2 can each have a lower third on air at the same time, and clearing one doesn't touch the other.
+- **Each graphic goes to one channel**: **CG 1** unless you pick another under **Channel** when you add or change it (see [Adding a graphic](#adding-a-graphic)). The scorebug's channel is on the [Game tab](02-game-day.md#on-the-scorebug).
+- **Each output shows a channel.** You pick it on the [Outputs](04-outputs.md#whats-in-the-picture) tab, at the start of the output's **Graphics**. Several outputs can show the same channel, and one output can show two (CG 1's scorebug behind CG 2's graphics, say).
+
+Everything starts on CG 1. While it's the only channel in use, the Show tab looks just as it does in the pictures above.
+
+To set up a second channel:
+
+1. On the **Outputs** tab, add an output for the second place (say, *Videoboard*), and pick **CG 2** in the menu at the start of its **Graphics**. Click **Add output**.
+2. On the **Show** tab, add graphics with **Channel** set to **CG 2**. A new graphic starts on the channel the Program monitor is showing, so click Program's **CG 2** tab first and you won't have to change it each time.
+
+With more than one channel in use, the Show tab shows where everything goes:
+
+- Each rundown row and button has a colored tag for its channel: **CG 1** blue, **CG 2** purple, **CG 3** teal, **CG 4** orange. *Next:* above Preview has the cued graphic's tag too.
+- **Program** has a tab for each channel. A red light on a tab means something's on air on that channel, and next to the tabs are the outputs that show the channel you're looking at. Click a tab to look at another channel. Taking a graphic switches Program to its channel, so you always see what you just put on air.
+- The layer lights get a row for each channel. Click a channel's name to see it on Program, its **×** to take everything on that channel off air, and a layer's **×** to clear just that layer on that channel.
+- **Clear all** (and **Shift −**) clear every channel.
+
+![The Show tab with graphics on CG 1 and CG 2](images/show-channels.png)
+
 ## The rundown
 
 The rundown is the list of graphics you'll take during the game, in the order you'll take them: the matchup before tip-off, the starting lineups, a coach's name, the halftime score, and so on.
@@ -36,7 +60,7 @@ One row is highlighted in green: the **cued** graphic, the one **Take** puts on 
 
 - Its **Take ID** (the number on the left; see [Take IDs and the keyboard](#take-ids-and-the-keyboard)).
 - Its name, and the template it's made from.
-- Its layer, or **ON AIR** while it's on air.
+- Its layer, or **ON AIR** while it's on air. With more than one [channel](#channels) in use, its channel's tag is next to it.
 - **↑** and **↓** to move it up and down the list, **✎** to edit it, and **Take** (or **Clear**, when it's on air).
 
 With the mouse:
@@ -89,6 +113,7 @@ The boxes in the editor:
   
   Boxes that say *From the game* fill in by themselves (with the team names, say). Type something to use your own text instead.
 - Under **On air**:
+  - **Channel**: which [channel](#channels) it goes to, and which outputs show that channel. If no output shows the channel you pick, it says so.
   - **Layer**: which layer it goes on.
   - **Clears itself after**: a number of seconds after which it takes itself off air. 0 means it stays on until you clear it.
   - **Moved**: moves the whole graphic across (right) and down by that many pixels. Negative numbers move it left and up. The picture is 1920 pixels across and 1080 down.
@@ -120,7 +145,7 @@ The whole show runs from the keyboard (a number pad is handy). These work on the
 | **Enter** | Take the cued graphic, and stay on it |
 | **+** or **Space** | Take the cued graphic and move down the rundown |
 | **−** | Take the cued graphic off air |
-| **Shift −** | Take everything off air |
+| **Shift −** | Take everything off air (on every channel) |
 | **↑** **↓** | Move the cue up and down the rundown |
 | **Home** **End** | Cue the first or last graphic in the rundown |
 | **E** | Edit the cued graphic |

@@ -460,6 +460,30 @@ def pictures_show(browser):
     report(page)
 
 
+def pictures_channels(browser):
+    """Two channels: the broadcast on CG 1, the gym's videoboard on CG 2."""
+    st = invoke("state")
+    board = dict(st["settings"]["feeds"][0], id="f2board", name="Videoboard", srt=False, srtPort=9001,
+                 layers=[{"id": "l2", "kind": "graphics", "name": "", "url": "", "visible": True, "only": [], "channel": 2}])
+    invoke("save_feed", {"feed": board})
+    starters = next(g for g in st["show"]["rundown"] if g["take"] == 103)
+    show(type="save", item=dict(starters, channel=2), list="rundown")
+    show(type="save", item=dict(graphic(305, "fullscreen-sponsors", {}, "Board sponsors"), channel=2), list="buttons")
+    show(type="take", item="305")
+    try:
+        page = open_app(browser)
+        tab(page, "show")
+        page.wait_for_timeout(1500)
+        save(shot_png(page.screenshot()), "show-channels.png", colors=256)
+        report(page)
+    finally:
+        # Back to the one channel the other pictures show.
+        show(type="clear-all", channel=2)
+        show(type="remove", item="305")
+        show(type="save", item=dict(starters, channel=1), list="rundown")
+        invoke("remove_feed", {"id": "f2board"})
+
+
 def use_scorebug(template):
     bug = invoke("state")["show"]["scorebug"]
     if bug["template"] != template:
@@ -529,14 +553,15 @@ def set_basketball():
 def scorebug_only(fn):
     """Just the scorebug on air, for a picture of it."""
     st = invoke("state")
-    live = {k: v["id"] for k, v in st["show"]["live"].items()}
-    for layer in live:
+    # What's on air, by channel and then layer.
+    live = [(int(c), layer, v["id"]) for c, layers in st["show"]["live"].items() for layer, v in layers.items()]
+    for c, layer, _ in live:
         if layer != "scorebug":
-            show(type="clear", layer=layer)
+            show(type="clear", layer=layer, channel=c)
     try:
         return fn()
     finally:
-        for layer, item in live.items():
+        for _, layer, item in live:
             if layer != "scorebug":
                 show(type="take", item=item)
 
@@ -1019,6 +1044,7 @@ def pictures_looks(browser):
 GROUPS = {
     "frame": pictures_frame,
     "show": pictures_show,
+    "channels": pictures_channels,
     "game": pictures_game,
     "phone": pictures_phone,
     "outputs": pictures_outputs,

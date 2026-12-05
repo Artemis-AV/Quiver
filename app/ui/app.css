@@ -200,7 +200,7 @@ label.check { display: inline-flex; gap: 7px; align-items: center; }
 .lchip { display: inline-flex; gap: 6px; align-items: center; padding: 3px 4px 3px 9px; border-radius: 20px; background: #1a1d22; border: 1px solid var(--line); font-size: 12px; color: var(--faint); min-height: 26px; }
 .lchip.on { color: var(--text); border-color: #6b2a2e; background: #2a1719; }
 .lchip:not(.on) { padding-right: 9px; }
-.lchip .x, .pic .x { border: 0; background: #3a2226; color: #ffb3b5; width: 20px; height: 20px; border-radius: 50%; padding: 0; line-height: 18px; }
+.lchip .x, .pic .x, .lchan .x { border: 0; background: #3a2226; color: #ffb3b5; width: 20px; height: 20px; border-radius: 50%; padding: 0; line-height: 18px; }
 .show-lists { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .rundown { display: flex; flex-direction: column; gap: 2px; }
 .rrow { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: default; }
@@ -408,3 +408,23 @@ input.d-num.wide { width: 100%; }
 /* Windows: no traffic lights to leave room for. */
 .win .topbar { padding-left: 14px; }
 .win-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 9px; background: #1b2a42; border: 1px solid #2a4570; color: var(--text); }
+
+/* Channels: CG 1 to CG 4, each in its own color. */
+.c1 { --chan: #6cb2ff; }
+.c2 { --chan: #c99bff; }
+.c3 { --chan: #4fd1c5; }
+.c4 { --chan: #ffb662; }
+.chan { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 14px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--chan); color: var(--chan); white-space: nowrap; }
+.gbutton.on .chan { color: #fff; border-color: rgba(255,255,255,.65); }
+.rwhere { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.gtop { display: flex; gap: 6px; align-items: center; }
+.mon-label .chan { margin-left: 8px; vertical-align: 1px; }
+.chan-tabs button { display: inline-flex; gap: 6px; align-items: center; }
+.chan-tabs button.on { color: var(--chan, var(--text)); }
+.mon-outs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.onair-strip.multi { flex-direction: column; align-items: flex-end; gap: 6px; }
+.lrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.lchan { display: inline-flex; gap: 4px; align-items: center; min-width: 60px; }
+.lchan-name { border: 1px solid var(--line2); background: #1d2126; color: var(--chan); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 6px; min-height: 26px; }
+.lchan.sel .lchan-name { background: #262c34; border-color: var(--chan); }
+.chan-pick { min-width: 74px; }

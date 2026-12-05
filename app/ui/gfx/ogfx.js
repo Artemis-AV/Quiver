@@ -951,6 +951,9 @@
       this.width = opts.width || 1920;
       this.height = opts.height || 1080;
       this.only = opts.layers && opts.layers.length ? new Set(opts.layers) : null;
+      // Which of the program's channels this stage shows (CG 1 unless told).
+      this.channel = Number(opts.channel) || 1;
+      this.program = null;
       this.mediaUrl = opts.media || ((n) => n);
       this.context = opts.context || {};
       this.templates = {};
@@ -1013,13 +1016,16 @@
 
     /**
      * Show what's live: { layers: [...], live: { layerId: { serial, template,
-     * fields, x, y, scale } } }. A new serial on a layer takes the old graphic
-     * off and the new one on; the same serial updates in place.
+     * fields, x, y, scale } } }, or the app's whole program with each
+     * channel's graphics, { layers, channels: { 1: { layerId: ... }, ... } },
+     * of which this stage shows its channel. A new serial on a layer takes
+     * the old graphic off and the new one on; the same serial updates in place.
      */
     setProgram(program, opts) {
       opts = opts || {};
+      this.program = program;
       if (program.layers) this.setLayers(program.layers);
-      const live = program.live || {};
+      const live = (program.channels ? program.channels[this.channel] : program.live) || {};
       for (const id of this.order) {
         if (this.only && !this.only.has(id)) continue;
         const want = live[id];
@@ -1050,6 +1056,15 @@
         this.live.set(id, g);
         g.animateIn();
       }
+    }
+
+    /** Show another channel of the program: its graphics straight away, without animating. */
+    setChannel(channel) {
+      channel = Number(channel) || 1;
+      if (channel === this.channel) return;
+      this.channel = channel;
+      this.clear();
+      if (this.program) this.setProgram(this.program, { instant: true });
     }
 
     /** The same graphic, drawn from a changed template, in place of `cur`. */

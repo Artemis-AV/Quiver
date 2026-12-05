@@ -77,8 +77,8 @@ pub struct FeedEnv {
     pub platform: Arc<dyn Platform>,
     pub previews: Arc<PreviewHub>,
     pub rtmp: Option<Arc<RtmpServer>>,
-    /// The show's graphics page, by which of its layers to show.
-    pub graphics: Arc<dyn Fn(&[String]) -> Option<String> + Send + Sync>,
+    /// The show's graphics page, by channel and which of its layers to show.
+    pub graphics: Arc<dyn Fn(u32, &[String]) -> Option<String> + Send + Sync>,
     pub ndi_lib: String,
 }
 
@@ -172,7 +172,7 @@ fn run(cfg: Feed, env: FeedEnv, shared: Arc<FeedShared>) {
     for l in &cfg.layers {
         let url = match l.kind {
             LayerKind::Web => Some(l.url.clone()),
-            LayerKind::Graphics => (env.graphics)(&l.only),
+            LayerKind::Graphics => (env.graphics)(l.channel, &l.only),
         };
         let opened = url.ok_or_else(|| "The graphics aren't running.".to_string()).and_then(|u| env.platform.web_layer(&u, w, h, fps));
         match opened {
