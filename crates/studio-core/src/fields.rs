@@ -1,6 +1,6 @@
-//! The basketball scorebug's live fields, and how raw readings (from the
-//! scoreboard reader or a ScoreSight-style feed) are cleaned up before they go
-//! on air. A reading that doesn't look like a valid value is ignored, so the
+//! The scorebug's live fields (basketball, football, baseball and softball),
+//! and how raw readings (from the scoreboard reader or a ScoreSight-style
+//! feed) are cleaned up before they go on air. A reading that doesn't look like a valid value is ignored, so the
 //! graphic keeps the last good one instead of flashing garbage.
 
 use regex::Regex;
@@ -17,6 +17,17 @@ pub enum Field {
     ShotClock,
     HomeFouls,
     AwayFouls,
+    // Football
+    Down,
+    ToGo,
+    BallOn,
+    HomeTimeouts,
+    AwayTimeouts,
+    // Baseball and softball
+    Inning,
+    Balls,
+    Strikes,
+    Outs,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,10 +37,18 @@ pub enum Kind {
     Period,
     Shot,
     Count,
+    /// One digit: timeouts left, balls, strikes, outs.
+    Digit,
+    /// Football's down: 1 to 4, shown as 1st to 4th.
+    Down,
+    /// Yards: to go (or Goal, Inches) and the ball's yard line.
+    Yards,
+    /// Baseball's inning, shown as 1st, 2nd and so on.
+    Inning,
 }
 
 impl Field {
-    pub const ALL: [Field; 7] = [
+    pub const ALL: [Field; 16] = [
         Field::HomeScore,
         Field::AwayScore,
         Field::Clock,
@@ -37,6 +56,15 @@ impl Field {
         Field::ShotClock,
         Field::HomeFouls,
         Field::AwayFouls,
+        Field::Down,
+        Field::ToGo,
+        Field::BallOn,
+        Field::HomeTimeouts,
+        Field::AwayTimeouts,
+        Field::Inning,
+        Field::Balls,
+        Field::Strikes,
+        Field::Outs,
     ];
 
     pub fn kind(self) -> Kind {
@@ -46,6 +74,10 @@ impl Field {
             Field::Period => Kind::Period,
             Field::ShotClock => Kind::Shot,
             Field::HomeFouls | Field::AwayFouls => Kind::Count,
+            Field::Down => Kind::Down,
+            Field::ToGo | Field::BallOn => Kind::Yards,
+            Field::HomeTimeouts | Field::AwayTimeouts | Field::Balls | Field::Strikes | Field::Outs => Kind::Digit,
+            Field::Inning => Kind::Inning,
         }
     }
 
@@ -58,6 +90,15 @@ impl Field {
             Field::ShotClock => "shotClock",
             Field::HomeFouls => "homeFouls",
             Field::AwayFouls => "awayFouls",
+            Field::Down => "down",
+            Field::ToGo => "toGo",
+            Field::BallOn => "ballOn",
+            Field::HomeTimeouts => "homeTimeouts",
+            Field::AwayTimeouts => "awayTimeouts",
+            Field::Inning => "inning",
+            Field::Balls => "balls",
+            Field::Strikes => "strikes",
+            Field::Outs => "outs",
         }
     }
 
@@ -74,6 +115,15 @@ impl Field {
             Field::ShotClock => "Shot clock",
             Field::HomeFouls => "Home fouls",
             Field::AwayFouls => "Away fouls",
+            Field::Down => "Down",
+            Field::ToGo => "To go",
+            Field::BallOn => "Ball on",
+            Field::HomeTimeouts => "Home timeouts",
+            Field::AwayTimeouts => "Away timeouts",
+            Field::Inning => "Inning",
+            Field::Balls => "Balls",
+            Field::Strikes => "Strikes",
+            Field::Outs => "Outs",
         }
     }
 
@@ -87,6 +137,15 @@ impl Field {
             Field::ShotClock => "Shot Clock",
             Field::HomeFouls => "Home Fouls",
             Field::AwayFouls => "Away Fouls",
+            Field::Down => "Down",
+            Field::ToGo => "To Go",
+            Field::BallOn => "Ball On",
+            Field::HomeTimeouts => "Home Timeouts",
+            Field::AwayTimeouts => "Away Timeouts",
+            Field::Inning => "Inning",
+            Field::Balls => "Balls",
+            Field::Strikes => "Strikes",
+            Field::Outs => "Outs",
         }
     }
 
@@ -97,6 +156,8 @@ impl Field {
             Field::AwayScore => Field::HomeScore,
             Field::HomeFouls => Field::AwayFouls,
             Field::AwayFouls => Field::HomeFouls,
+            Field::HomeTimeouts => Field::AwayTimeouts,
+            Field::AwayTimeouts => Field::HomeTimeouts,
             other => other,
         }
     }
@@ -124,7 +185,59 @@ pub fn clean(kind: Kind, raw: &str) -> Option<String> {
         Kind::Clock => clean_clock(s),
         Kind::Period => clean_period(s),
         Kind::Shot => clean_shot(s),
+        Kind::Digit => {
+            let digits: String = s.chars().filter(|c| c.is_ascii_digit()).collect();
+            let others = s.chars().filter(|c| !c.is_ascii_digit() && !c.is_whitespace()).count();
+            (digits.len() == 1 && others == 0).then_some(digits)
+        }
+        Kind::Down => clean_down(s),
+        Kind::Yards => clean_yards(s),
+        Kind::Inning => clean_inning(s),
     }
+}
+
+/// 1st, 2nd, 3rd, 4th, 11th, 21st... for any number.
+pub fn ordinal_of(n: u32) -> String {
+    let suffix = match (n % 10, n % 100) {
+        (_, 11..=13) => "th",
+        (1, _) => "st",
+        (2, _) => "nd",
+        (3, _) => "rd",
+        _ => "th",
+    };
+    format!("{n}{suffix}")
+}
+
+/// A number written plainly or as an ordinal ("3", "3rd", "3RD").
+fn number_or_ordinal(s: &str) -> Option<u32> {
+    static ORD: OnceLock<Regex> = OnceLock::new();
+    let m = re(&ORD, r"(?i)^(\d{1,2})\s*(st|nd|rd|th)?$").captures(s.trim())?;
+    m[1].parse().ok()
+}
+
+fn clean_down(s: &str) -> Option<String> {
+    let n = number_or_ordinal(s)?;
+    (1..=4).contains(&n).then(|| ordinal_of(n))
+}
+
+fn clean_inning(s: &str) -> Option<String> {
+    let n = number_or_ordinal(s)?;
+    (1..=30).contains(&n).then(|| ordinal_of(n))
+}
+
+/// Yards to go or the ball's yard line: 1 to 99, or Goal or Inches to go.
+fn clean_yards(s: &str) -> Option<String> {
+    let t: String = s.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase();
+    match t.as_str() {
+        "g" | "gl" | "goal" => return Some("Goal".into()),
+        "in" | "inch" | "inches" => return Some("Inches".into()),
+        _ => {}
+    }
+    if (1..=2).contains(&t.len()) && t.chars().all(|c| c.is_ascii_digit()) {
+        let n: u32 = t.parse().ok()?;
+        return (n >= 1).then(|| n.to_string());
+    }
+    None
 }
 
 fn mss(min: Option<&str>, sec: u32) -> Option<String> {
@@ -269,6 +382,30 @@ mod tests {
         assert_eq!(clean(Kind::Shot, "07").as_deref(), Some("7"));
         assert_eq!(clean(Kind::Shot, "4.2").as_deref(), Some("4.2"));
         assert_eq!(clean(Kind::Shot, "x9"), None);
+    }
+
+    #[test]
+    fn football_and_baseball_readings() {
+        assert_eq!(clean(Kind::Digit, "3").as_deref(), Some("3"));
+        assert_eq!(clean(Kind::Digit, "12"), None);
+        assert_eq!(clean(Kind::Digit, "B"), None);
+        assert_eq!(clean(Kind::Down, "2").as_deref(), Some("2nd"));
+        assert_eq!(clean(Kind::Down, "3RD").as_deref(), Some("3rd"));
+        assert_eq!(clean(Kind::Down, "5"), None);
+        assert_eq!(clean(Kind::Down, "0"), None);
+        assert_eq!(clean(Kind::Yards, "10").as_deref(), Some("10"));
+        assert_eq!(clean(Kind::Yards, "07").as_deref(), Some("7"));
+        assert_eq!(clean(Kind::Yards, "goal").as_deref(), Some("Goal"));
+        assert_eq!(clean(Kind::Yards, "G").as_deref(), Some("Goal"));
+        assert_eq!(clean(Kind::Yards, "in").as_deref(), Some("Inches"));
+        assert_eq!(clean(Kind::Yards, "0"), None);
+        assert_eq!(clean(Kind::Yards, "100"), None);
+        assert_eq!(clean(Kind::Inning, "7").as_deref(), Some("7th"));
+        assert_eq!(clean(Kind::Inning, "11").as_deref(), Some("11th"));
+        assert_eq!(clean(Kind::Inning, "21").as_deref(), Some("21st"));
+        assert_eq!(clean(Kind::Inning, "2nd").as_deref(), Some("2nd"));
+        assert_eq!(ordinal_of(12), "12th");
+        assert_eq!(ordinal_of(23), "23rd");
     }
 
     #[test]

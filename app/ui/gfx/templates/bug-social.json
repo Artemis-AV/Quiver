@@ -1,0 +1,121 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "bug-social",
+ "name": "Social media",
+ "category": "bug",
+ "layer": "bug2",
+ "description": "Your accounts, one after another in a corner: \u201cplatform, @handle\u201d, one a line.",
+ "origin": [
+  300,
+  86
+ ],
+ "fields": [
+  {
+   "id": "accounts",
+   "label": "Accounts: platform, handle (one a line)",
+   "type": "textarea",
+   "default": "Instagram, @hornetsathletics\nFacebook, Hornets Athletics\nYouTube, Hornets Sports Network\nWebsite, hornets.example.com"
+  },
+  {
+   "id": "seconds",
+   "label": "Seconds each",
+   "type": "number",
+   "default": "6"
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 300
+ },
+ "elements": [
+  {
+   "id": "pill",
+   "type": "rect",
+   "x": 92,
+   "y": 58,
+   "w": 500,
+   "h": 56,
+   "radius": 28,
+   "fill": "rgba(12,14,18,.92)",
+   "shadow": {
+    "y": 8,
+    "blur": 24,
+    "color": "rgba(0,0,0,.35)"
+   },
+   "in": {
+    "preset": "wipe-right",
+    "duration": 500,
+    "delay": 200
+   }
+  },
+  {
+   "id": "accounts",
+   "type": "rotator",
+   "kind": "text",
+   "x": 140,
+   "y": 58,
+   "w": 436,
+   "h": 56,
+   "items": "{accounts|col:1}",
+   "captions": "{accounts|col:0}",
+   "seconds": "{seconds}",
+   "transition": "push-up",
+   "align": "left",
+   "weight": 800,
+   "size": 26,
+   "color": "#fff",
+   "captionSize": 15,
+   "captionColor": "{color|mix:#fff:0.45}",
+   "captionSpacing": 0.14,
+   "in": {
+    "preset": "fade",
+    "duration": 300,
+    "delay": 550
+   }
+  },
+  {
+   "id": "badge",
+   "type": "group",
+   "x": 60,
+   "y": 54,
+   "w": 64,
+   "h": 64,
+   "in": {
+    "preset": "pop",
+    "duration": 500
+   },
+   "children": [
+    {
+     "type": "shape",
+     "shape": "circle",
+     "x": 0,
+     "y": 0,
+     "w": 64,
+     "h": 64,
+     "fill": "{color}"
+    },
+    {
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "w": 64,
+     "h": 62,
+     "text": "@",
+     "weight": 900,
+     "size": 38,
+     "color": "{color|ink}"
+    }
+   ]
+  }
+ ]
+}

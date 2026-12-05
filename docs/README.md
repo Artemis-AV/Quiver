@@ -1,0 +1,47 @@
+# The Overlay Studio guide
+
+This guide explains everything in Overlay Studio, from putting a scorebug on air for the first time to designing graphics of your own. You don't need any experience with broadcast graphics. Each new word is explained the first time it comes up, and they're all in [Words to know](#words-to-know) below.
+
+![The Show tab, with the scorebug and a lower third on air](images/show-tab.png)
+
+## Where to start
+
+- **New to Overlay Studio?** Read [Getting started](01-getting-started.md), then [Game day](02-game-day.md) and [Running the show](03-running-the-show.md). That's enough to run a game.
+- **Getting the graphics into vMix, OBS, an ATEM or a stream?** [Outputs](04-outputs.md).
+- **Want the scorebug to follow the gym's scoreboard by itself?** [The scoreboard reader](05-scoreboard-reader.md).
+- **Making your own graphics?** Start with [Designing graphics](06-designing-graphics.md), a step-by-step course. The [designer reference](07-designer-reference.md) has every setting.
+
+## Contents
+
+1. [Getting started](01-getting-started.md): install the app, find your way around the window, put your first graphics on air.
+2. [Game day](02-game-day.md): teams, keeping score in basketball, football, baseball and softball, the scorebug, and keeping score from a phone or a Stream Deck.
+3. [Running the show](03-running-the-show.md): the rundown and buttons, taking graphics on and off air, layers, Take IDs and the keyboard, adding and changing graphics.
+4. [Outputs](04-outputs.md): sending the graphics out over NDI, SRT, RTMP or HDMI.
+5. [The scoreboard reader](05-scoreboard-reader.md): reading the score off the gym's scoreboard with a camera.
+6. [Designing graphics](06-designing-graphics.md): a step-by-step course, from an empty scene to a finished lower third, with live game data, fields to fill in and animation.
+7. [Designer reference](07-designer-reference.md): every tool, setting and shortcut in the designer, plus the game data, conditions and filters you can use.
+8. [Built-in templates](08-templates.md): every graphic that comes with the app, and what you fill in for each.
+9. [Settings and troubleshooting](09-settings-and-troubleshooting.md): phone control, NDI, updates, and what to do when something isn't working.
+
+## Words to know
+
+- **Graphic**: Anything you put over the video: the scorebug, a player's name, a halftime score, a sponsor's logo.
+- **Template** (or **scene**): The design a graphic is made from: where everything goes, the colors, the fonts, the animation. A template is filled in to make a graphic: the "Name and title" template becomes "Coach Dana Price" and "Jordan Smith, team captain". The Show tab says *template* and the Design tab says *scene* (as Ross XPression does). They're the same thing.
+- **Field**: A blank in a template that you fill in for each graphic, like a name and a title. The designer *publishes* a field to make it a blank.
+- **Game data**: Numbers and names the app fills in by itself from the Game tab: team names and colors, the score, the clock, the period. Graphics that show game data update on air as the game goes.
+- **Scorebug**: The bar with the teams, the score and the clock, usually along the bottom of the picture.
+- **Lower third**: Text in the lower part of the picture: a name and title, a headline, a score update.
+- **Full screen**: A graphic that fills the picture: a matchup before the game, the halftime score, a starting lineup.
+- **Bug** (or **corner bug**): A small graphic in a corner: a sponsor's logo, "LIVE", a clock.
+- **Ticker**: A line along the bottom of the picture with scores or news, crawling across or flipping from one line to the next.
+- **Layer**: One of six places a graphic goes: scorebug, corner bug, second bug, ticker, lower third and full screen. Each layer shows one graphic at a time, and higher layers are in front of lower ones.
+- **Rundown**: The list of graphics you plan to put on air during the game, in order.
+- **Cue** (the **cued** graphic): The graphic that **Take** puts on air next. It's highlighted in the rundown and shown in **Preview**.
+- **Take**: Put a graphic on air. **Clear** takes it off.
+- **On air** (or **program**): What the outputs are sending out right now.
+- **Take ID**: A number every graphic has. Type it and press Enter to cue that graphic (XPression calls this Fast Recall).
+- **Output**: A picture Overlay Studio sends out: over the network (NDI, SRT, RTMP) or to a display (HDMI).
+- **Transparency** (or **alpha**): The see-through parts of the graphics, where your video shows through. In the app, a gray checkerboard means "see-through".
+- **Key**: How a video switcher lays graphics over video. A switcher with a *fill and key* input gets the picture on one cable and a black-and-white "key" (white where the graphics are) on another.
+- **NDI, SRT, RTMP, HDMI**: Ways of sending video, explained in [Outputs](04-outputs.md).
+- **Binding**: Text in curly brackets, like `{game.home.score}`, that fills in with live data when the graphic is on air.

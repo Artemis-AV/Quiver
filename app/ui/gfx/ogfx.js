@@ -6,13 +6,14 @@
  *
  * A template is { id, name, category, layer, size, origin, fields, elements,
  * in, out }. Elements are positioned boxes (group, rect, text, image, shape,
- * ticker, rotator) whose properties may hold bindings: "{game.home.score}",
- * "{name|upper}". Each element can animate in and out (a preset name or
+ * ticker, rotator, timer) whose properties may hold bindings:
+ * "{game.home.score}", "{name|upper}". Each element can animate in and out (a preset name or
  * keyframes), show and hide with a binding ("show": "{game.showFouls}"), and
  * react when a bound value changes ("change": "pop").
  *
  * Animations use the Web Animations API, which the output page steps frame by
- * frame, so nothing here depends on timers except tickers and rotators.
+ * frame, so nothing here depends on timers except tickers, rotators and
+ * timers (clocks and countdowns, which follow the wall clock).
  */
 (function (global) {
   'use strict';
@@ -60,6 +61,63 @@
       .split(/\n|\|/)
       .map((s) => s.trim())
       .filter(Boolean);
+  }
+
+  /** The lines of a long text, without the empty ones. */
+  function lines(v) {
+    if (Array.isArray(v)) return v.map(String);
+    return String(v ?? '')
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  // ---- clocks and countdowns ---------------------------------------------------------------
+
+  /** 4:59, or 1:04:59 over an hour. */
+  function duration(ms, up) {
+    const total = Math.max(0, up ? Math.floor(ms / 1000) : Math.ceil(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const sec = String(total % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+  }
+
+  /** The time of day: "7:42" (12-hour), with "a" "7:42 PM", with "H" "19:42", with "ss" seconds too. */
+  function timeOfDay(now, format) {
+    const f = String(format || 'h:mm');
+    const d = new Date(now);
+    const h24 = d.getHours();
+    const h = /H/.test(f) ? String(h24).padStart(2, '0') : String(h24 % 12 || 12);
+    let t = `${h}:${String(d.getMinutes()).padStart(2, '0')}`;
+    if (/ss/.test(f)) t += `:${String(d.getSeconds()).padStart(2, '0')}`;
+    if (/a/i.test(f) && !/H/.test(f)) t += h24 < 12 ? ' AM' : ' PM';
+    return t;
+  }
+
+  /**
+   * Today's time for "7:00 PM", "7pm", "19:00" or "7:30". Without AM or PM,
+   * the next of the two (7:00 at 6:30 in the evening is 7:00 PM).
+   */
+  function timeToday(text, now) {
+    const m = /^\s*(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?\s*m?\.?\s*$/i.exec(String(text || ''));
+    if (!m) return null;
+    let h = parseInt(m[1], 10);
+    const min = parseInt(m[2] || '0', 10);
+    if (h > 23 || min > 59) return null;
+    const at = (hour) => {
+      const d = new Date(now);
+      d.setHours(hour, min, 0, 0);
+      return d.getTime();
+    };
+    if (m[3]) {
+      if (h > 12) return null;
+      h = (h % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0);
+      return at(h);
+    }
+    if (h >= 12) return at(h);
+    const morning = at(h);
+    return morning > now - 60000 ? morning : at(h + 12);
   }
 
   function parseColor(c) {
@@ -129,6 +187,26 @@
     ordinal: (v) => ordinal(v),
     first: (v) => toList(v)[0],
     count: (v) => toList(v).length,
+    // One of a list: nth counts items (lines or | separated), line counts
+    // lines only, so a line can hold parts ("23, Jordan Smith, Guard").
+    nth: (v, a) => toList(v)[parseInt(a[0], 10) || 0] ?? '',
+    line: (v, a) => lines(v)[parseInt(a[0], 10) || 0] ?? '',
+    part: (v, a) => String(v ?? '').split(a.length > 1 ? a.slice(1).join(':') : ',').map((x) => x.trim())[parseInt(a[0], 10) || 0] ?? '',
+    // The same part of every line, as a list (for a rotator: "{accounts|col:1}").
+    col: (v, a) => lines(v).map((l) => l.split(a.length > 1 ? a.slice(1).join(':') : ',').map((x) => x.trim())[parseInt(a[0], 10) || 0] ?? ''),
+    mul: (v, a) => {
+      const n = parseFloat(v);
+      return isNaN(n) ? v : n * parseFloat(a[0] ?? 1);
+    },
+    // No less than, no more than: {logos|count|min:6}.
+    max: (v, a) => {
+      const n = parseFloat(v);
+      return isNaN(n) ? v : Math.max(n, parseFloat(a[0] ?? 0));
+    },
+    min: (v, a) => {
+      const n = parseFloat(v);
+      return isNaN(n) ? v : Math.min(n, parseFloat(a[0] ?? 0));
+    },
     join: (v, a) => toList(v).join(a.length ? a.join(':') : ', '),
     initial: (v) => String(v ?? '').trim().charAt(0).toUpperCase(),
   };
@@ -291,6 +369,8 @@
     diamond: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)',
     chevron: 'polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%, 30% 50%)',
     slant: 'polygon(12% 0, 100% 0, 88% 100%, 0 100%)',
+    ellipse: 'ellipse(50% 50% at 50% 50%)',
+    football: 'polygon(0 50%, 8% 30%, 20% 14%, 35% 4%, 50% 0, 65% 4%, 80% 14%, 92% 30%, 100% 50%, 92% 70%, 80% 86%, 65% 96%, 50% 100%, 35% 96%, 20% 86%, 8% 70%)',
   };
 
   // ---- one graphic on air ------------------------------------------------------------------
@@ -310,6 +390,9 @@
       this.nodes = [];
       this.gone = false;
       this.id = ++uid;
+      // When it was drawn: timers count from here when the app doesn't say
+      // when it went on air.
+      this.born = Date.now();
       this.root = document.createElement('div');
       this.root.className = 'og-item';
       this.root.dataset.template = tpl.id || '';
@@ -412,6 +495,9 @@
         case 'rotator':
           this.buildRotator(node);
           break;
+        case 'timer':
+          this.buildTimer(node);
+          break;
         default:
           for (const k of spec.children || []) node.kids.push(this.build(k, el));
       }
@@ -454,7 +540,7 @@
       if (spec.textShadow) t.style.textShadow = typeof spec.textShadow === 'string' ? spec.textShadow : `${spec.textShadow.x || 0}px ${spec.textShadow.y || 0}px ${spec.textShadow.blur || 0}px ${spec.textShadow.color || 'rgba(0,0,0,.4)'}`;
     }
 
-    buildText(node) {
+    buildText(node, textOf) {
       const { spec, el } = node;
       el.style.justifyContent = { left: 'flex-start', right: 'flex-end' }[spec.align] || 'center';
       el.style.alignItems = { top: 'flex-start', bottom: 'flex-end' }[spec.valign] || 'center';
@@ -474,8 +560,11 @@
       if (bound(spec.color)) this.binders.push((s) => (t.style.color = fill(spec.color, s)));
       else if (spec.color) t.style.color = spec.color;
       let last = null;
-      this.binders.push((s, initial) => {
-        const v = fill(spec.text ?? '', s);
+      let scope = null;
+      const textFor = textOf || ((s) => fill(spec.text ?? '', s));
+      const run = (s, initial) => {
+        scope = s;
+        const v = textFor(s);
         const text = v === null || v === undefined ? '' : String(v);
         if (text === last) return;
         const before = last;
@@ -493,7 +582,44 @@
             if (spec.flash) this.flash(node);
           }
         }
-      });
+      };
+      this.binders.push(run);
+      // A timer redraws its text from the last data it was given.
+      node.retext = () => scope && run(scope, false);
+    }
+
+    /**
+     * A clock or countdown: text that follows the wall clock. "mode" is
+     * "down" (count down "minutes" from when it went on air), "until" (count
+     * down to the time of day in "to"), "up" (count up from when it went on
+     * air) or "clock" (the time of day, as "format" says). At zero it shows
+     * "done" (or 0:00).
+     */
+    buildTimer(node) {
+      const spec = node.spec;
+      this.buildText(node, (s) => this.timerText(spec, s));
+      if (this.instant) return;
+      const id = setInterval(() => node.retext && node.retext(), 200);
+      this.timers.push(() => clearInterval(id));
+    }
+
+    timerText(spec, s) {
+      const mode = String(fill(spec.mode ?? 'down', s) || 'down').toLowerCase();
+      const now = this.instant ? this.born : Date.now();
+      if (mode === 'clock') return timeOfDay(now, fill(spec.format, s));
+      const since = Number(this.item && this.item.since) || this.born;
+      let ms;
+      if (mode === 'up') return duration(now - since, true);
+      if (mode === 'until') {
+        const target = timeToday(fill(spec.to, s), this.born);
+        ms = target === null ? 0 : target - now;
+      } else {
+        const minutes = parseFloat(fill(spec.minutes ?? 5, s)) || 0;
+        ms = minutes * 60000 - (this.instant ? 0 : now - since);
+      }
+      if (ms > 0) return duration(ms, false);
+      const done = fill(spec.done ?? '', s);
+      return done === null || done === undefined || done === '' ? '0:00' : String(done);
     }
 
     /** Squeeze (narrow) or shrink text that doesn't fit its box. */
@@ -609,7 +735,10 @@
       let index = 0;
       let timer = null;
       const kind = spec.kind || 'image';
-      const make = (item) => {
+      // Text slides can have a small caption over them ("captions": a second list).
+      let captions = [];
+      let captionColor = '';
+      const make = (item, i) => {
         const d = document.createElement('div');
         d.className = 'og-slide';
         if (kind === 'image') {
@@ -619,13 +748,31 @@
           img.src = this.stage.media(typeof item === 'object' ? item.image || item.logo || '' : item);
           d.appendChild(img);
         } else {
-          d.style.justifyContent = { left: 'flex-start', right: 'flex-end' }[spec.align] || 'center';
+          const side = { left: 'flex-start', right: 'flex-end' }[spec.align] || 'center';
+          d.style.justifyContent = side;
           const t = document.createElement('span');
           t.className = 'og-t';
           t.textContent = typeof item === 'object' ? item.text || item.name || '' : item;
           this.textStyle(t, spec);
-          if (spec.color) t.style.color = spec.color;
-          d.appendChild(t);
+          if (spec.color) t.style.color = fill(spec.color, {});
+          const cap = captions[i];
+          if (cap) {
+            const pair = document.createElement('div');
+            pair.className = 'og-slide-pair';
+            pair.style.alignItems = side;
+            const c = document.createElement('span');
+            c.className = 'og-t';
+            c.textContent = cap;
+            this.textStyle(c, spec);
+            c.style.fontSize = px(spec.captionSize || Math.round((spec.size || 30) * 0.5));
+            c.style.letterSpacing = `${spec.captionSpacing ?? 0.1}em`;
+            c.style.textTransform = 'uppercase';
+            c.style.color = captionColor || t.style.color;
+            pair.append(c, t);
+            d.appendChild(pair);
+          } else {
+            d.appendChild(t);
+          }
         }
         return d;
       };
@@ -658,7 +805,9 @@
       this.binders.push((s) => {
         secs = Math.max(1, parseFloat(fill(spec.seconds ?? 6, s)) || 6);
         const items = toList(fill(spec.items ?? '', s));
-        const key = JSON.stringify(items);
+        captions = spec.captions ? toList(fill(spec.captions, s)).map(String) : [];
+        captionColor = spec.captionColor ? String(fill(spec.captionColor, s) || '') : '';
+        const key = JSON.stringify([items, captions, captionColor]);
         if (key === last) return;
         last = key;
         el.textContent = '';
@@ -964,5 +1113,5 @@
     return stage;
   }
 
-  global.OGFX = { Stage, Graphic, connect, still, fill, truthy, toList, mix, ink, EASE };
+  global.OGFX = { Stage, Graphic, connect, still, fill, truthy, toList, mix, ink, EASE, duration, timeOfDay, timeToday };
 })(typeof window !== 'undefined' ? window : globalThis);

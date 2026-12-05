@@ -236,7 +236,7 @@ impl Studio {
     /// Send what's on air and the game's numbers to the graphics.
     pub fn publish(&self) {
         let place = self.scorebug_place();
-        let program = self.playout.lock().unwrap().program(place);
+        let program = self.playout.lock().unwrap().program(place, clock::epoch_base());
         self.hub.set_program(program);
         let d = self.scoreboard.lock().unwrap().display(clock::now_ms());
         self.hub.set_context(game_context(&d));

@@ -23,7 +23,10 @@ const OBJECTS = {
   group: { label: 'Group', icon: '▣' },
   ticker: { label: 'Ticker', icon: '⇠' },
   rotator: { label: 'Rotator', icon: '⟳' },
+  timer: { label: 'Clock', icon: '◷' },
 };
+
+const TIMER_MODES = [['down', 'Count down minutes'], ['until', 'Count down to a time'], ['up', 'Count up'], ['clock', 'Time of day']];
 
 const SCENE_CATS = [
   ['scorebug', 'Scorebugs'],
@@ -85,13 +88,26 @@ const GAME_TEXT = [
   ['{game.home.name}', 'Home name'],
   ['{game.home.score}', 'Home score'],
   ['{game.home.fouls}', 'Home fouls'],
+  ['{game.home.timeouts}', 'Home timeouts left'],
   ['{game.away.name}', 'Away name'],
   ['{game.away.score}', 'Away score'],
   ['{game.away.fouls}', 'Away fouls'],
-  ['{game.period}', 'Period'],
+  ['{game.away.timeouts}', 'Away timeouts left'],
+  ['{game.period}', 'Period or quarter'],
   ['{game.clock}', 'Clock'],
   ['{game.shotClock}', 'Shot clock'],
   ['{game.caption}', 'Caption'],
+  ['{game.downDistance}', 'Football: down and distance (3rd & 7)'],
+  ['{game.down}', 'Football: down'],
+  ['{game.toGo}', 'Football: yards to go'],
+  ['{game.ballOn}', 'Football: ball on'],
+  ['{game.playClock}', 'Football: play clock'],
+  ['{game.inning}', 'Baseball: inning'],
+  ['{game.top|if:▲:▼}', 'Baseball: ▲ or ▼ (top or bottom)'],
+  ['{game.count}', 'Baseball: the count (2-1)'],
+  ['{game.balls}', 'Baseball: balls'],
+  ['{game.strikes}', 'Baseball: strikes'],
+  ['{game.outs}', 'Baseball: outs'],
 ];
 
 const SHOW_WHEN = [
@@ -100,6 +116,20 @@ const SHOW_WHEN = [
   ['{game.home.bonus}', 'Home is in the bonus'],
   ['{game.away.bonus}', 'Away is in the bonus'],
   ['{game.shotClock|ne:}', 'There’s a shot clock'],
+  ['{game.home.possession}', 'Home has the ball (or bats)'],
+  ['{game.away.possession}', 'Away has the ball (or bats)'],
+  ['{game.downDistance}', 'Football: there’s a down'],
+  ['{game.ballOn}', 'Football: the ball is on a yard line'],
+  ['{game.flag}', 'Football: a flag is down'],
+  ['{game.home.timeouts|gt:0}', 'Home has a timeout left'],
+  ['{game.away.timeouts|gt:0}', 'Away has a timeout left'],
+  ['{game.top}', 'Baseball: top of the inning'],
+  ['{game.top|not}', 'Baseball: bottom of the inning'],
+  ['{game.bases.first}', 'Baseball: runner on first'],
+  ['{game.bases.second}', 'Baseball: runner on second'],
+  ['{game.bases.third}', 'Baseball: runner on third'],
+  ['{game.outs|gt:0}', 'Baseball: one out or more'],
+  ['{game.outs|gt:1}', 'Baseball: two outs or more'],
   ['{game.home.logo}', 'Home has a logo'],
   ['{game.home.logo|not}', 'Home has no logo'],
   ['{game.away.logo}', 'Away has a logo'],
@@ -248,7 +278,7 @@ function buildDesign() {
   // Delete work on the new object straight away.
   const addMenu = h('select', { class: 'd-add', title: 'Add an object', onchange: (e) => { e.target.blur(); addObject(e.target.value); e.target.value = ''; } },
     h('option', { value: '' }, '+ Add'),
-    ['text', 'rect', 'shape', 'image', 'group', 'ticker', 'rotator'].map((t) => h('option', { value: t }, OBJECTS[t].label)));
+    ['text', 'rect', 'shape', 'image', 'group', 'ticker', 'rotator', 'timer'].map((t) => h('option', { value: t }, OBJECTS[t].label)));
   const zoomSel = h('select', { title: 'Zoom (⌘0 fits)', onchange: (e) => setZoom(e.target.value === 'fit' ? 'fit' : Number(e.target.value)) },
     [['fit', 'Fit'], ['0.25', '25%'], ['0.5', '50%'], ['0.75', '75%'], ['1', '100%'], ['1.5', '150%'], ['2', '200%']].map(([v, l]) => h('option', { value: v }, l)));
   const revertBtn = h('button', { class: 'btn', title: 'Put back what was last saved', disabled: true, onclick: () => revertScene() }, 'Revert');
@@ -678,15 +708,19 @@ const sizable = (el) => ['x', 'y'].every((k) => el[k] === undefined || typeof el
 
 // ---- picking and dragging on the canvas ------------------------------------------------------
 
-/** The front-most object at a stage point: groups only with Alt (or when they have a fill). */
-function pick(pt, groups) {
+/**
+ * The front-most object at a stage point. Groups are picked through what's in
+ * them (unless they have a fill of their own); with Alt, the group around it.
+ */
+function pick(pt, group) {
   let found = null;
   walk((el, path) => {
     if (el.locked || el.hidden) return;
-    if (isGroup(el) && !groups && el.fill === undefined) return;
+    if (isGroup(el) && el.fill === undefined) return;
     const b = D.boxes.get(pkey(path));
     if (b && pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) found = pkey(path);
   });
+  if (found && group && unkey(found).length > 1) return pkey(unkey(found).slice(0, -1));
   return found;
 }
 
@@ -758,13 +792,9 @@ function canvasDown(e) {
 function startMove(pt, copy) {
   const paths = topSelected().filter((p) => sizable(at(p)));
   if (!paths.length) return;
-  if (copy) {
-    // Alt-drag leaves a copy behind.
-    pushUndo();
-    duplicateSelection(false);
-  }
   D.drag = {
-    kind: 'move', start: pt, moved: false,
+    // Alt-drag leaves a copy behind, once it moves (an Alt-click alone copies nothing).
+    kind: 'move', start: pt, moved: false, copy,
     items: topSelected().map((p) => ({ path: p, x: num(at(p).x), y: num(at(p).y) })),
     box: union(topSelected().map((p) => D.boxes.get(pkey(p))).filter(Boolean)),
   };
@@ -838,6 +868,10 @@ function canvasDrag(e) {
   if (!d.moved) {
     pushUndo();
     d.moved = true;
+    if (d.copy) {
+      duplicateSelection(false);
+      d.items = topSelected().map((p) => ({ path: p, x: num(at(p).x), y: num(at(p).y) }));
+    }
   }
   const skip = d.kind === 'move' ? d.items.map((i) => pkey(i.path)) : [pkey(d.path)];
   const lines = e.metaKey ? { xs: [], ys: [] } : snapLines(skip);
@@ -982,6 +1016,8 @@ function newObject(type) {
       return { type: 'ticker', x: 0, y: 1032, w: W, h: 48, items: 'First item\nSecond item', size: 28, weight: 700, color: '#ffffff', fill: '#111111', speed: 140 };
     case 'rotator':
       return { type: 'rotator', kind: 'image', x: cx - 150, y: cy - 80, w: 300, h: 160, items: '/gfx/samples/sponsor-1.png\n/gfx/samples/sponsor-2.png', seconds: 6, transition: 'fade' };
+    case 'timer':
+      return { type: 'timer', x: cx - 200, y: cy - 50, w: 400, h: 100, mode: 'down', minutes: 5, done: '0:00', size: 72, weight: 800, tabular: true, color: '#ffffff' };
     default:
       return { type: 'group', x: 0, y: 0, w: W, h: H, children: [] };
   }
@@ -1499,7 +1535,7 @@ function publishedField(v) {
 }
 
 /** Make an object's value something the operator fills in (XPression's "publish"). */
-async function publish(el, key, type, suggested) {
+async function publish(el, key, type, suggested, options) {
   const label = await askText('What should the operator see this field as on the Show tab?', suggested || '', { ok: 'Publish' });
   if (!label) return;
   let id = slug(label).replace(/-/g, '_') || 'field';
@@ -1508,6 +1544,7 @@ async function publish(el, key, type, suggested) {
   edit(() => {
     const cur = el[key];
     const field = { id, label, type };
+    if (options) field.options = options.map((o) => (Array.isArray(o) ? o.slice() : o));
     if (cur !== undefined && !String(cur).includes('{')) field.default = String(cur);
     else if (cur !== undefined) field.default = String(cur);
     D.tpl.fields = (D.tpl.fields || []).concat(field);
@@ -1524,11 +1561,11 @@ function unpublish(el, key, f) {
   });
 }
 
-function publishRow(el, key, type, suggested) {
+function publishRow(el, key, type, suggested, options) {
   const f = publishedField(el[key]);
   return f
     ? row('Published', h('span', { class: 'd-pub' }, `“${f.label || f.id}”`), h('button', { class: 'btn small', title: 'Make it fixed again', onclick: () => unpublish(el, key, f) }, 'Unpublish'))
-    : row('', h('button', { class: 'btn small', title: 'Let the operator fill this in, on the Show tab', onclick: () => publish(el, key, type, suggested) }, 'Publish as a field…'));
+    : row('', h('button', { class: 'btn small', title: 'Let the operator fill this in, on the Show tab', onclick: () => publish(el, key, type, suggested, options) }, 'Publish as a field…'));
 }
 
 let macFonts = null;
@@ -1598,11 +1635,33 @@ function imageSection(el) {
       }
     } }, 'Choose…')),
     publishRow(el, 'src', 'image', el.id || 'Picture'),
-    row('Fit', pickBox(el, 'fit', [['', 'Whole picture'], ['cover', 'Fill the box'], ['fill', 'Stretch']])));
+    row('Fit', pickBox(el, 'fit', [['', 'Whole picture'], ['cover', 'Fill the box'], ['fill', 'Stretch']], { same: { contain: '' } })));
 }
 
 function shapeSection(el) {
-  return section('Shape', row('Shape', pickBox(el, 'shape', [['circle', 'Circle'], ['triangle-up', 'Triangle up'], ['triangle-down', 'Triangle down'], ['triangle-left', 'Triangle left'], ['triangle-right', 'Triangle right'], ['diamond', 'Diamond'], ['chevron', 'Chevron'], ['slant', 'Slanted bar'], ['', 'Rectangle']])));
+  return section('Shape', row('Shape', pickBox(el, 'shape', [['circle', 'Circle'], ['ellipse', 'Oval'], ['triangle-up', 'Triangle up'], ['triangle-down', 'Triangle down'], ['triangle-left', 'Triangle left'], ['triangle-right', 'Triangle right'], ['diamond', 'Diamond'], ['chevron', 'Chevron'], ['slant', 'Slanted bar'], ['football', 'Football'], ['', 'Rectangle']])));
+}
+
+/** A clock or countdown: what it counts, then how its text looks. */
+function timerSection(el) {
+  const mode = el.mode || 'down';
+  const choice = TIMER_MODES.some(([v]) => v === mode) ? mode : '';
+  return section('Clock',
+    row('Shows', h('select', { onchange: (e) => { setProp(el, 'mode', e.target.value || mode); renderInspector(); } },
+      TIMER_MODES.map(([v, l]) => h('option', { value: v, selected: v === choice }, l)),
+      !choice && h('option', { value: '', selected: true }, `From a field: ${mode}`))),
+    publishRow(el, 'mode', 'select', 'Shows', TIMER_MODES),
+    (mode === 'down' || !choice) && row('Minutes', numBox(el, 'minutes', { min: 0, step: 0.5, placeholder: '5' }), unit('from when it goes on air')),
+    (mode === 'down' || !choice) && publishRow(el, 'minutes', 'number', 'Minutes'),
+    (mode === 'until' || !choice) && row('Until', textBox(el, 'to', { placeholder: '7:00 PM' })),
+    (mode === 'until' || !choice) && publishRow(el, 'to', 'text', 'Until'),
+    mode !== 'clock' && mode !== 'up' && row('At zero', textBox(el, 'done', { placeholder: '0:00' })),
+    mode === 'clock' && row('Format', pickBox(el, 'format', [['', '7:42'], ['h:mm a', '7:42 PM'], ['HH:mm', '19:42'], ['h:mm:ss', '7:42:05']])),
+    row('Font', fontBox(el), pickBox(el, 'weight', [[400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']], { dflt: '700', number: true })),
+    row('Size', pair(numBox(el, 'size', { min: 4, placeholder: '16' }), unit('px')), pair(unit('spacing'), numBox(el, 'spacing', { step: 0.01, placeholder: '0' }))),
+    row('Color', colorCtl(el.color ?? '#ffffff', (v) => setProp(el, 'color', v, 'color'))),
+    row('Align', pickBox(el, 'align', [['left', 'Left'], ['', 'Center'], ['right', 'Right']], { same: { center: '' } }), checkBox(el, 'tabular', 'Even digits')),
+    shadowRow(el, 'textShadow', 'Text shadow'));
 }
 
 function tickerSection(el) {
@@ -1619,12 +1678,18 @@ function tickerSection(el) {
 
 function rotatorSection(el) {
   const box = h('textarea', { rows: 3, value: el.items ?? '', oninput: (e) => setProp(el, 'items', e.target.value, 'items') });
+  const caps = el.kind === 'text' && h('textarea', { rows: 2, value: el.captions ?? '', placeholder: 'Optional', oninput: (e) => setProp(el, 'captions', e.target.value || undefined, 'captions') });
   return section('Rotator',
     row('Shows', pickBox(el, 'kind', [['', 'Pictures'], ['text', 'Text']], { dflt: 'image', rerender: true })),
     row('Items', h('div', { class: 'd-col' }, box, h('span', { class: 'faint small' }, 'One per line, or a field'))),
-    publishRow(el, 'items', el.kind === 'text' ? 'textarea' : 'images', 'Sponsors'),
+    publishRow(el, 'items', el.kind === 'text' ? 'textarea' : 'images', el.kind === 'text' ? 'Lines' : 'Sponsors'),
+    caps && row('Captions', h('div', { class: 'd-col' }, caps, h('span', { class: 'faint small' }, 'Small text over each item, one per line in the same order'))),
     row('Each for', numBox(el, 'seconds', { min: 1, placeholder: '6' }), h('span', { class: 'faint small' }, 'seconds')),
-    row('Change', pickBox(el, 'transition', PRESETS.filter(([v]) => v), { dflt: 'fade' })));
+    row('Change', pickBox(el, 'transition', PRESETS.filter(([v]) => v), { dflt: 'fade' })),
+    el.kind === 'text' && row('Font', fontBox(el), pickBox(el, 'weight', [[400, 'Regular'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']], { dflt: '700', number: true })),
+    el.kind === 'text' && row('Size', numBox(el, 'size', { min: 4, placeholder: '16' }), pickBox(el, 'case', [['', 'As typed'], ['upper', 'UPPERCASE']])),
+    el.kind === 'text' && row('Color', colorCtl(el.color ?? '#ffffff', (v) => setProp(el, 'color', v, 'color'))),
+    el.kind === 'text' && row('Align', pickBox(el, 'align', [['left', 'Left'], ['', 'Center'], ['right', 'Right']], { same: { center: '' } })));
 }
 
 /** In, out and looping animation. */
@@ -1632,8 +1697,10 @@ function animSection(el, isScene) {
   const animRow = (key, label) => {
     const a = el[key];
     const spec = typeof a === 'string' ? { preset: a } : a || {};
+    // From what it is now: a box changed a moment ago (the time, then the wait) has already changed it.
     const set = (patch) => {
-      const next = Object.assign({}, spec, patch);
+      const now = el[key];
+      const next = Object.assign({}, typeof now === 'string' ? { preset: now } : now || {}, patch);
       if (!next.preset && !next.keyframes && !next.from) return setProp(el, key, undefined, `anim:${key}`);
       for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === '') delete next[k];
       setProp(el, key, next, `anim:${key}`);
@@ -1804,6 +1871,7 @@ function renderInspector() {
   if (type === 'shape') parts.push(shapeSection(el));
   if (type === 'ticker') parts.push(tickerSection(el));
   if (type === 'rotator') parts.push(rotatorSection(el));
+  if (type === 'timer') parts.push(timerSection(el));
   if (type !== 'image' && type !== 'rotator') parts.push(fillSection(el));
   parts.push(animSection(el, false));
   D.insp.replaceChildren(...parts);

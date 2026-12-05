@@ -1,0 +1,328 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "lower-third-duo",
+ "name": "Two people",
+ "category": "lower-third",
+ "layer": "lower-third",
+ "description": "Two names side by side: your broadcast crew, two coaches, two captains.",
+ "origin": [
+  960,
+  800
+ ],
+ "fields": [
+  {
+   "id": "name1",
+   "label": "First name",
+   "type": "text",
+   "default": "Chris Lane"
+  },
+  {
+   "id": "role1",
+   "label": "First role",
+   "type": "text",
+   "default": "Play-by-play"
+  },
+  {
+   "id": "name2",
+   "label": "Second name",
+   "type": "text",
+   "default": "Sam Ortiz"
+  },
+  {
+   "id": "role2",
+   "label": "Second role",
+   "type": "text",
+   "default": "Analyst"
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "elements": [
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "out": {
+    "preset": "wipe-right",
+    "duration": 350,
+    "delay": 0
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 160,
+     "y": 744,
+     "w": 760,
+     "h": 70,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#ffffff"
+       ],
+       [
+        0.55,
+        "#f3f3f3"
+       ],
+       [
+        1,
+        "#dcdcdc"
+       ]
+      ]
+     },
+     "shadow": {
+      "y": 8,
+      "blur": 24,
+      "color": "rgba(0,0,0,.35)"
+     },
+     "in": {
+      "preset": "wipe-right",
+      "duration": 500,
+      "delay": 120
+     }
+    },
+    {
+     "id": "name1",
+     "type": "text",
+     "x": 160,
+     "y": 744,
+     "w": 760,
+     "h": 70,
+     "text": "{name1}",
+     "align": "left",
+     "padding": 26,
+     "weight": 900,
+     "size": 46,
+     "case": "upper",
+     "color": "#111",
+     "in": {
+      "preset": "slide-right",
+      "distance": 24,
+      "duration": 450,
+      "delay": 320
+     }
+    },
+    {
+     "type": "rect",
+     "x": 160,
+     "y": 814,
+     "w": 760,
+     "h": 42,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#2a2a2a"
+       ],
+       [
+        0.04,
+        "#2d2f2c"
+       ],
+       [
+        0.94,
+        "#2d2f2c"
+       ],
+       [
+        1,
+        "#313330"
+       ]
+      ]
+     },
+     "show": "{role1}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 260
+     }
+    },
+    {
+     "id": "role1",
+     "type": "text",
+     "x": 160,
+     "y": 814,
+     "w": 760,
+     "h": 42,
+     "text": "{role1}",
+     "show": "{role1}",
+     "align": "left",
+     "padding": 26,
+     "weight": 700,
+     "size": 25,
+     "spacing": 0.07,
+     "case": "upper",
+     "color": "#fff",
+     "in": {
+      "preset": "fade",
+      "duration": 350,
+      "delay": 450
+     }
+    },
+    {
+     "type": "rect",
+     "x": 150,
+     "y": 744,
+     "w": 10,
+     "h": 112,
+     "fill": "{color}",
+     "in": {
+      "preset": "grow-y",
+      "duration": 350,
+      "delay": 0,
+      "origin": "50% 100%"
+     }
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "out": {
+    "preset": "wipe-right",
+    "duration": 350,
+    "delay": 110
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 1010,
+     "y": 744,
+     "w": 760,
+     "h": 70,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#ffffff"
+       ],
+       [
+        0.55,
+        "#f3f3f3"
+       ],
+       [
+        1,
+        "#dcdcdc"
+       ]
+      ]
+     },
+     "shadow": {
+      "y": 8,
+      "blur": 24,
+      "color": "rgba(0,0,0,.35)"
+     },
+     "in": {
+      "preset": "wipe-right",
+      "duration": 500,
+      "delay": 340
+     }
+    },
+    {
+     "id": "name2",
+     "type": "text",
+     "x": 1010,
+     "y": 744,
+     "w": 760,
+     "h": 70,
+     "text": "{name2}",
+     "align": "left",
+     "padding": 26,
+     "weight": 900,
+     "size": 46,
+     "case": "upper",
+     "color": "#111",
+     "in": {
+      "preset": "slide-right",
+      "distance": 24,
+      "duration": 450,
+      "delay": 540
+     }
+    },
+    {
+     "type": "rect",
+     "x": 1010,
+     "y": 814,
+     "w": 760,
+     "h": 42,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "#2a2a2a"
+       ],
+       [
+        0.04,
+        "#2d2f2c"
+       ],
+       [
+        0.94,
+        "#2d2f2c"
+       ],
+       [
+        1,
+        "#313330"
+       ]
+      ]
+     },
+     "show": "{role2}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 480
+     }
+    },
+    {
+     "id": "role2",
+     "type": "text",
+     "x": 1010,
+     "y": 814,
+     "w": 760,
+     "h": 42,
+     "text": "{role2}",
+     "show": "{role2}",
+     "align": "left",
+     "padding": 26,
+     "weight": 700,
+     "size": 25,
+     "spacing": 0.07,
+     "case": "upper",
+     "color": "#fff",
+     "in": {
+      "preset": "fade",
+      "duration": 350,
+      "delay": 670
+     }
+    },
+    {
+     "type": "rect",
+     "x": 1000,
+     "y": 744,
+     "w": 10,
+     "h": 112,
+     "fill": "{color}",
+     "in": {
+      "preset": "grow-y",
+      "duration": 350,
+      "delay": 220,
+      "origin": "50% 100%"
+     }
+    }
+   ]
+  }
+ ]
+}

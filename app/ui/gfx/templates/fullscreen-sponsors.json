@@ -1,0 +1,395 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "fullscreen-sponsors",
+ "name": "Sponsor board",
+ "category": "fullscreen",
+ "layer": "fullscreen",
+ "description": "Thank your sponsors: up to six logos on one screen, with a line for anyone who'd like to join them.",
+ "origin": [
+  960,
+  540
+ ],
+ "fields": [
+  {
+   "id": "title",
+   "label": "Title",
+   "type": "text",
+   "default": "Thank you to our sponsors"
+  },
+  {
+   "id": "logos",
+   "label": "Logos",
+   "type": "images",
+   "default": "/gfx/samples/sponsor-1.png\n/gfx/samples/sponsor-2.png\n/gfx/samples/sponsor-3.png\n/gfx/samples/sponsor-4.png"
+  },
+  {
+   "id": "note",
+   "label": "Line at the bottom",
+   "type": "text",
+   "default": "Want to sponsor the Hornets? Talk to the athletic office"
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 350
+ },
+ "elements": [
+  {
+   "type": "group",
+   "x": 0,
+   "y": "{logos|count|gt:3|if:0:115}",
+   "w": 1920,
+   "h": 1080,
+   "id": "board",
+   "children": [
+    {
+     "id": "card",
+     "type": "rect",
+     "x": 340,
+     "y": 150,
+     "w": 1240,
+     "h": "{logos|count|gt:3|if:230:0|add:570}",
+     "fill": "rgba(10,12,16,.86)",
+     "shadow": {
+      "y": 14,
+      "blur": 40,
+      "color": "rgba(0,0,0,.45)"
+     },
+     "in": {
+      "preset": "fade",
+      "duration": 400
+     }
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "header",
+     "in": {
+      "preset": "wipe-center",
+      "duration": 550,
+      "delay": 150
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 340,
+       "y": 150,
+       "w": 1240,
+       "h": 130,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{color}"
+         ],
+         [
+          0.82,
+          "{color}"
+         ],
+         [
+          0.95,
+          "{color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "id": "title",
+       "type": "text",
+       "x": 340,
+       "y": 150,
+       "w": 1240,
+       "h": 130,
+       "text": "{title}",
+       "weight": 900,
+       "size": 60,
+       "spacing": 0.05,
+       "case": "upper",
+       "color": "{color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       },
+       "padding": 40
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": "{logos|count|mul:-195|add:585|max:0}",
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "logo-1",
+     "show": "{logos|nth:0}",
+     "in": {
+      "preset": "pop",
+      "duration": 500,
+      "delay": 450
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 390,
+       "y": 330,
+       "w": 360,
+       "h": 200,
+       "fill": "#ffffff",
+       "radius": 6,
+       "shadow": {
+        "y": 8,
+        "blur": 24,
+        "color": "rgba(0,0,0,.35)"
+       }
+      },
+      {
+       "type": "image",
+       "x": 414,
+       "y": 354,
+       "w": 312,
+       "h": 152,
+       "src": "{logos|nth:0}"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": "{logos|count|mul:-195|add:585|max:0}",
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "logo-2",
+     "show": "{logos|nth:1}",
+     "in": {
+      "preset": "pop",
+      "duration": 500,
+      "delay": 560
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 780,
+       "y": 330,
+       "w": 360,
+       "h": 200,
+       "fill": "#ffffff",
+       "radius": 6,
+       "shadow": {
+        "y": 8,
+        "blur": 24,
+        "color": "rgba(0,0,0,.35)"
+       }
+      },
+      {
+       "type": "image",
+       "x": 804,
+       "y": 354,
+       "w": 312,
+       "h": 152,
+       "src": "{logos|nth:1}"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": "{logos|count|mul:-195|add:585|max:0}",
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "logo-3",
+     "show": "{logos|nth:2}",
+     "in": {
+      "preset": "pop",
+      "duration": 500,
+      "delay": 670
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 1170,
+       "y": 330,
+       "w": 360,
+       "h": 200,
+       "fill": "#ffffff",
+       "radius": 6,
+       "shadow": {
+        "y": 8,
+        "blur": 24,
+        "color": "rgba(0,0,0,.35)"
+       }
+      },
+      {
+       "type": "image",
+       "x": 1194,
+       "y": 354,
+       "w": 312,
+       "h": 152,
+       "src": "{logos|nth:2}"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": "{logos|count|mul:-195|add:1170|max:0}",
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "logo-4",
+     "show": "{logos|nth:3}",
+     "in": {
+      "preset": "pop",
+      "duration": 500,
+      "delay": 780
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 390,
+       "y": 560,
+       "w": 360,
+       "h": 200,
+       "fill": "#ffffff",
+       "radius": 6,
+       "shadow": {
+        "y": 8,
+        "blur": 24,
+        "color": "rgba(0,0,0,.35)"
+       }
+      },
+      {
+       "type": "image",
+       "x": 414,
+       "y": 584,
+       "w": 312,
+       "h": 152,
+       "src": "{logos|nth:3}"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": "{logos|count|mul:-195|add:1170|max:0}",
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "logo-5",
+     "show": "{logos|nth:4}",
+     "in": {
+      "preset": "pop",
+      "duration": 500,
+      "delay": 890
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 780,
+       "y": 560,
+       "w": 360,
+       "h": 200,
+       "fill": "#ffffff",
+       "radius": 6,
+       "shadow": {
+        "y": 8,
+        "blur": 24,
+        "color": "rgba(0,0,0,.35)"
+       }
+      },
+      {
+       "type": "image",
+       "x": 804,
+       "y": 584,
+       "w": 312,
+       "h": 152,
+       "src": "{logos|nth:4}"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": "{logos|count|mul:-195|add:1170|max:0}",
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "logo-6",
+     "show": "{logos|nth:5}",
+     "in": {
+      "preset": "pop",
+      "duration": 500,
+      "delay": 1000
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 1170,
+       "y": 560,
+       "w": 360,
+       "h": 200,
+       "fill": "#ffffff",
+       "radius": 6,
+       "shadow": {
+        "y": 8,
+        "blur": 24,
+        "color": "rgba(0,0,0,.35)"
+       }
+      },
+      {
+       "type": "image",
+       "x": 1194,
+       "y": 584,
+       "w": 312,
+       "h": 152,
+       "src": "{logos|nth:5}"
+      }
+     ]
+    },
+    {
+     "id": "note",
+     "type": "text",
+     "x": 340,
+     "y": "{logos|count|gt:3|if:230:0|add:600}",
+     "w": 1240,
+     "h": 90,
+     "text": "{note}",
+     "show": "{note}",
+     "weight": 700,
+     "size": 30,
+     "spacing": 0.04,
+     "color": "rgba(255,255,255,.8)",
+     "padding": 40,
+     "in": {
+      "preset": "fade",
+      "duration": 450,
+      "delay": 1100
+     }
+    }
+   ]
+  }
+ ]
+}

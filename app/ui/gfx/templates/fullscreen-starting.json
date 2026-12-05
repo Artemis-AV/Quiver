@@ -1,0 +1,466 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "fullscreen-starting",
+ "name": "Starting soon",
+ "category": "fullscreen",
+ "layer": "fullscreen",
+ "description": "A full screen before you start (or for a break): both teams, a heading and a countdown. Covers the whole picture.",
+ "origin": [
+  960,
+  540
+ ],
+ "fields": [
+  {
+   "id": "heading",
+   "label": "Heading",
+   "type": "text",
+   "default": "Starting soon"
+  },
+  {
+   "id": "subtitle",
+   "label": "Line under it",
+   "type": "text",
+   "default": "{game.home.name} vs {game.away.name}"
+  },
+  {
+   "id": "countdown",
+   "label": "Countdown",
+   "type": "select",
+   "default": "down",
+   "options": [
+    [
+     "down",
+     "Count down minutes"
+    ],
+    [
+     "until",
+     "Count down to a time"
+    ],
+    [
+     "off",
+     "No countdown"
+    ]
+   ]
+  },
+  {
+   "id": "minutes",
+   "label": "Minutes",
+   "type": "number",
+   "default": "5"
+  },
+  {
+   "id": "until",
+   "label": "Until (like 7:00 PM)",
+   "type": "text",
+   "default": "7:00 PM"
+  },
+  {
+   "id": "done",
+   "label": "When it reaches zero",
+   "type": "text",
+   "default": "Starting now"
+  },
+  {
+   "id": "logos",
+   "label": "Sponsor logos",
+   "type": "images",
+   "default": ""
+  }
+ ],
+ "in": {
+  "preset": "fade",
+  "duration": 500
+ },
+ "out": {
+  "preset": "fade",
+  "duration": 500
+ },
+ "elements": [
+  {
+   "id": "background",
+   "type": "rect",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "fill": {
+    "angle": 125,
+    "stops": [
+     [
+      0,
+      "{game.home.color|mix:#000:0.42}"
+     ],
+     [
+      0.5,
+      "#0b0d12"
+     ],
+     [
+      1,
+      "{game.away.color|mix:#000:0.42}"
+     ]
+    ]
+   }
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "stripes",
+   "clip": true,
+   "children": [
+    {
+     "type": "rect",
+     "x": 260,
+     "y": -400,
+     "w": 300,
+     "h": 1900,
+     "rotate": 24,
+     "fill": "rgba(255,255,255,.035)",
+     "loop": {
+      "keyframes": [
+       {
+        "translate": "-160px 0"
+       },
+       {
+        "translate": "160px 0"
+       }
+      ],
+      "duration": 14000,
+      "ease": "inout",
+      "alternate": true
+     }
+    },
+    {
+     "type": "rect",
+     "x": 980,
+     "y": -400,
+     "w": 300,
+     "h": 1900,
+     "rotate": 24,
+     "fill": "rgba(255,255,255,.035)",
+     "loop": {
+      "keyframes": [
+       {
+        "translate": "-160px 0"
+       },
+       {
+        "translate": "160px 0"
+       }
+      ],
+      "duration": 17000,
+      "ease": "inout",
+      "alternate": true
+     }
+    },
+    {
+     "type": "rect",
+     "x": 1640,
+     "y": -400,
+     "w": 300,
+     "h": 1900,
+     "rotate": 24,
+     "fill": "rgba(255,255,255,.035)",
+     "loop": {
+      "keyframes": [
+       {
+        "translate": "-160px 0"
+       },
+       {
+        "translate": "160px 0"
+       }
+      ],
+      "duration": 12000,
+      "ease": "inout",
+      "alternate": true
+     }
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "in": {
+    "preset": "pop",
+    "duration": 600,
+    "delay": 250
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 560,
+     "y": 230,
+     "w": 220,
+     "h": 220,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "{game.home.color|mix:#fff:0.8}"
+       ],
+       [
+        0.12,
+        "{game.home.color}"
+       ],
+       [
+        1,
+        "{game.home.color|mix:#000:0.6}"
+       ]
+      ]
+     },
+     "shadow": {
+      "y": 14,
+      "blur": 40,
+      "color": "rgba(0,0,0,.45)"
+     }
+    },
+    {
+     "type": "image",
+     "x": 582,
+     "y": 252,
+     "w": 176,
+     "h": 176,
+     "src": "{game.home.logo}",
+     "show": "{game.home.logo}",
+     "dropShadow": "0 6px 8px rgba(0,0,0,.35)"
+    },
+    {
+     "type": "text",
+     "x": 560,
+     "y": 230,
+     "w": 220,
+     "h": 220,
+     "text": "{game.home.name|initial}",
+     "show": "{game.home.logo|not}",
+     "weight": 900,
+     "size": 136,
+     "color": "{game.home.color|ink}",
+     "opacity": 0.9
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "in": {
+    "preset": "pop",
+    "duration": 600,
+    "delay": 350
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 1140,
+     "y": 230,
+     "w": 220,
+     "h": 220,
+     "fill": {
+      "angle": 180,
+      "stops": [
+       [
+        0,
+        "{game.away.color|mix:#fff:0.8}"
+       ],
+       [
+        0.12,
+        "{game.away.color}"
+       ],
+       [
+        1,
+        "{game.away.color|mix:#000:0.6}"
+       ]
+      ]
+     },
+     "shadow": {
+      "y": 14,
+      "blur": 40,
+      "color": "rgba(0,0,0,.45)"
+     }
+    },
+    {
+     "type": "image",
+     "x": 1162,
+     "y": 252,
+     "w": 176,
+     "h": 176,
+     "src": "{game.away.logo}",
+     "show": "{game.away.logo}",
+     "dropShadow": "0 6px 8px rgba(0,0,0,.35)"
+    },
+    {
+     "type": "text",
+     "x": 1140,
+     "y": 230,
+     "w": 220,
+     "h": 220,
+     "text": "{game.away.name|initial}",
+     "show": "{game.away.logo|not}",
+     "weight": 900,
+     "size": 136,
+     "color": "{game.away.color|ink}",
+     "opacity": 0.9
+    }
+   ]
+  },
+  {
+   "id": "vs",
+   "type": "group",
+   "x": 900,
+   "y": 280,
+   "w": 120,
+   "h": 120,
+   "in": {
+    "preset": "pop",
+    "duration": 500,
+    "delay": 550
+   },
+   "children": [
+    {
+     "type": "shape",
+     "shape": "circle",
+     "x": 0,
+     "y": 0,
+     "w": 120,
+     "h": 120,
+     "fill": "#0a0a0a"
+    },
+    {
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "w": 120,
+     "h": 120,
+     "text": "VS",
+     "weight": 900,
+     "size": 48,
+     "color": "#ffc629"
+    }
+   ]
+  },
+  {
+   "id": "heading",
+   "type": "text",
+   "x": 160,
+   "y": 520,
+   "w": 1600,
+   "h": 130,
+   "text": "{heading}",
+   "weight": 900,
+   "size": 112,
+   "spacing": 0.05,
+   "case": "upper",
+   "color": "#fff",
+   "textShadow": {
+    "y": 6,
+    "blur": 18,
+    "color": "rgba(0,0,0,.45)"
+   },
+   "in": {
+    "preset": "slide-up",
+    "distance": 40,
+    "duration": 600,
+    "delay": 400
+   }
+  },
+  {
+   "id": "subtitle",
+   "type": "text",
+   "x": 160,
+   "y": 650,
+   "w": 1600,
+   "h": 56,
+   "text": "{subtitle}",
+   "show": "{subtitle}",
+   "weight": 700,
+   "size": 36,
+   "spacing": 0.1,
+   "case": "upper",
+   "color": "rgba(255,255,255,.78)",
+   "in": {
+    "preset": "fade",
+    "duration": 500,
+    "delay": 650
+   }
+  },
+  {
+   "id": "countdown",
+   "type": "timer",
+   "x": 560,
+   "y": 730,
+   "w": 800,
+   "h": 130,
+   "mode": "{countdown}",
+   "minutes": "{minutes}",
+   "to": "{until}",
+   "done": "{done}",
+   "show": "{countdown|ne:off}",
+   "weight": 800,
+   "size": 110,
+   "tabular": true,
+   "color": "#ffc629",
+   "textShadow": {
+    "y": 4,
+    "blur": 14,
+    "color": "rgba(0,0,0,.4)"
+   },
+   "in": {
+    "preset": "zoom",
+    "duration": 500,
+    "delay": 800
+   }
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "sponsors",
+   "show": "{logos}",
+   "in": {
+    "preset": "wipe-up",
+    "duration": 450,
+    "delay": 900
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 780,
+     "y": 920,
+     "w": 360,
+     "h": 110,
+     "fill": "#ffffff",
+     "radius": 6,
+     "shadow": {
+      "y": 8,
+      "blur": 24,
+      "color": "rgba(0,0,0,.35)"
+     }
+    },
+    {
+     "type": "rotator",
+     "x": 796,
+     "y": 930,
+     "w": 328,
+     "h": 90,
+     "items": "{logos}",
+     "seconds": 6,
+     "kind": "image",
+     "transition": "fade"
+    }
+   ]
+  }
+ ]
+}

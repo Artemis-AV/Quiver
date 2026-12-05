@@ -1,6 +1,6 @@
 # Overlay Studio
 
-A Mac app for live sports graphics, in the spirit of Ross XPression and NewBlue Captivate: graphics made from templates (a basketball scorebug in the style of overlays.uno's "Bold" scorebug, lower thirds, score cards, a ticker, sponsor and corner bugs), run from a rundown and buttons with preview and program monitors. It also renders web overlays (like a [Singular.live](https://www.singular.live) or overlays.uno output link), stacks everything into a picture, and sends that out:
+A Mac app for live sports graphics, in the spirit of Ross XPression and NewBlue Captivate: graphics made from templates (basketball, football and baseball scorebugs in the style of overlays.uno's "Bold" scorebug, lower thirds, full screens, tickers, sponsor and corner bugs), run from a rundown and buttons with preview and program monitors. It also renders web overlays (like a [Singular.live](https://www.singular.live) or overlays.uno output link), stacks everything into a picture, and sends that out:
 
 - **NDI with alpha**, for vMix, OBS, TriCaster and other NDI apps. See-through parts stay see-through.
 - **HDMI into a switcher**: full screen on a display connected to an ATEM or another switcher, over chroma green or any color, with an optional second display carrying the key.
@@ -9,6 +9,8 @@ A Mac app for live sports graphics, in the spirit of Ross XPression and NewBlue 
 It reads the score itself: point a camera or capture card at the gym's scoreboard (or use an NDI source, a recording, or ScoreSight's feed), draw a box around each number, and the scorebug follows the board. Buttons in the app, or on any phone on the network, keep score when there's no board to read.
 
 Overlay Studio 2 is a native Mac app written in Rust. Up to version 1.2 it was an Electron app, called Overlay Relay up to 1.1.
+
+**New to it?** [The guide](docs/README.md) explains everything step by step, from putting the first scorebug on air to designing your own graphics, for someone who's never done either.
 
 ## Install
 
@@ -34,20 +36,20 @@ The **Show** tab runs the graphics:
 
 Graphics sit on six layers, bottom to top: scorebug, corner bug, second bug, ticker, lower third and full screen. Each layer shows one graphic at a time, so taking a lower third replaces the one that was on. Graphics on air stay on air when the app restarts.
 
-Templates fill in from the game: team names, colors and logos, the score and the clock (a lower third's stripe follows the home team's color unless you pick one). The first templates are:
+Templates fill in from the game: team names, colors and logos, the score and the clock (a lower third's stripe follows the home team's color unless you pick one). The templates that come with the app ([all of them, with pictures](docs/08-templates.md)):
 
-- **Basketball scorebug**: the scorebug from the Game tab.
-- **Name and title** and **Player** lower thirds.
-- **Score card** (halftime, end of a period, final) and **Matchup** (before the game).
-- **Ticker**: a crawl along the bottom with a label.
-- **Sponsor bug** (logos in a corner, one after another) and **Text bug** (LIVE, REPLAY).
+- **Scorebugs** for basketball, football, and baseball and softball, picked and placed on the Game tab.
+- **Lower thirds**: Name and title, Clean, Player, Two people, Headline, Score update, Sponsor.
+- **Full screens**: Matchup, Starting soon (with a countdown), Starting lineup, Player spotlight, Team stats, Talking points, Score card, Sponsor board.
+- **Tickers**: a crawl, and a headline flipper that shows one item at a time.
+- **Corner bugs**: Sponsor bug (logos one after another), Text bug (LIVE, REPLAY), Social media, and Clock and countdown.
 
 ## Designing graphics
 
-The **Design** tab makes and changes templates (it calls them scenes). Every template that comes with the app was made with it.
+The **Design** tab makes and changes templates (it calls them scenes). Every template that comes with the app was made with it, and [the guide](docs/06-designing-graphics.md) teaches it from scratch.
 
 - **Scenes**: every scene, by type. **New** starts an empty one and **Duplicate** copies the open one. A built-in scene you change keeps your version, and **Go back to the original** undoes it.
-- **Objects**: text, rectangles and shapes, pictures, tickers, rotators and groups, on the 1920 × 1080 frame. Drag them to move and resize them; the inspector on the right has every setting, from fonts (any installed on the Mac) and colors to the game data a text shows, like `{game.home.score}`.
+- **Objects**: text, rectangles and shapes, pictures, tickers, rotators, clocks and countdowns, and groups, on the 1920 × 1080 frame. Drag them to move and resize them; the inspector on the right has every setting, from fonts (any installed on the Mac) and colors to the game data a text shows, like `{game.home.score}`.
 - **Published fields**: the blanks the Show tab fills in for each graphic, like a name and a title.
 - **Animation**: how each object comes on and goes off (fades, wipes, slides, pushes, zooms and more), timed on the **scene director** along the bottom: drag the bars, then play the scene on and off.
 - **Undo and redo**, safe areas, and **Export…** and **Import…** to share a scene as a file, pictures included.
@@ -56,16 +58,19 @@ The **Design** tab makes and changes templates (it calls them scenes). Every tem
 
 ## Game day
 
-The **Game** tab has everything for the game itself:
+The **Game** tab has everything for the game itself ([the guide](docs/02-game-day.md) has every button):
 
+- **Sport**: basketball, football, baseball or softball. Each has its own buttons and scorebug; the phone page and the reader follow the sport.
 - **Teams**: names, colors and logos (click the square to choose an image; right-click it to remove the logo). Names shrink to fit.
-- **Score and fouls**: +1, +2, +3 and −1, fouls up and down (with a BONUS flag from the 5th team foul), and **Set score…** for corrections.
-- **Clock**: start and stop, ±1 second, set and reset, and the period. The **shot clock** has 30, 24, 14 and off.
-- **On the scorebug**: a caption line, whether fouls and the shot clock show, and where the scorebug sits (bottom, top or middle) and its size.
+- **Basketball**: +1, +2, +3 and −1, fouls up and down (with a BONUS flag from the 5th team foul), the shot clock (30, 24, 14 and off), and **Set score…** for corrections.
+- **Football**: +6, +3, +2, +1 and −1, timeouts, who has the ball, the down and distance (with Goal and 1st & 10), the ball's yard line, a flag, and the play clock (40, 25 and off).
+- **Baseball and softball**: runs, the inning and half, balls, strikes and fouls (the count resets for each batter, and a walk or a strikeout ends the at-bat), outs (the third ends the half-inning) and runners on base.
+- **Clock**: start and stop, ±1 second, set and reset, and the period or quarter.
+- **On the scorebug**: its look, a caption line, whether fouls and the shot or play clock show, and where the scorebug sits (bottom, top or middle) and its size.
 - **Put the scorebug on air** wipes it in; click again to take it off (the same as the scorebug's button on the Show tab). The output preview shows exactly what's being sent.
 - **Score from a phone**: scan the code with a phone or tablet on the same Wi-Fi for the same buttons there. Only people with the link can change the score; **Settings → Phone control → New link** cuts off old ones.
-- **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`; name a graphic by its Take ID with `{"type":"take","item":"12"}`, `{"type":"off","item":"12"}` or `{"type":"cue","item":"12"}`, and move the cue with `{"type":"cue-next"}` and `{"type":"cue-previous"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck.
-- **New game** resets scores, fouls, the period and the clock. **Swap sides** swaps the teams (and the reader's boxes) at halftime.
+- **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`; name a graphic by its Take ID with `{"type":"take","item":"12"}`, `{"type":"off","item":"12"}` or `{"type":"cue","item":"12"}`, and move the cue with `{"type":"cue-next"}` and `{"type":"cue-previous"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`, `{"type":"pitch","result":"strike"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck. [The guide](docs/02-game-day.md#stream-deck-companion-and-scripts) lists them all.
+- **New game** resets the scores, fouls, timeouts, downs, the inning, the count, the period and the clock. **Swap sides** swaps the teams (and the reader's boxes) when they were set up the wrong way round.
 
 Closing the window keeps everything running; **⌘Q** quits and stops the outputs.
 
@@ -91,7 +96,7 @@ While any output or the reader is running, the Mac doesn't sleep and its display
 The **Scoreboard reader** tab reads the score off the gym's scoreboard:
 
 1. Pick where the video comes from: a **camera or capture card**, an **NDI** source, or a **video file** (handy for setting up before the game). Then turn the reader on.
-2. Click a number in the list (home score, away score, game clock, period, shot clock, fouls), then drag a box around it on the video. Move or resize boxes any time.
+2. Click a number in the list (the scores, the clock and the rest of the sport's numbers: fouls, downs, the count...), then drag a box around it on the video. Move or resize boxes any time.
 3. Seven-segment boards (LED or bulb, red, amber or white) are read segment by segment. For printed numbers, LED matrices or video boards, set a box's digits to **Printed or matrix**, which uses Apple's text recognition. Slanted digits are straightened automatically; **Detect** measures the lean again.
 
 Each number shows what the reader sees and what goes on air. A changed score, foul count or period must read the same twice before it goes on air, which filters out misreads. On the **Game** tab, **Where the numbers come from** switches any number between **Auto** (the scoreboard when it has a reading, your buttons otherwise) and **Buttons** only.
@@ -144,7 +149,9 @@ python3 scripts/smoke_test.py "target/release/bundle/macos/Overlay Studio.app"  
 
 The streaming tests need `ffmpeg` and `srt-live-transmit` (`brew install ffmpeg srt`); they skip what isn't installed. Everything but the app itself also builds and tests on Linux.
 
-The window also builds for Windows 11 (x64), to try the interface there: the Show, Design and Game tabs and the monitors work, while outputs, cameras and the reader say they aren't on Windows yet. Settings live in `%APPDATA%\Overlay Studio`. It cross-builds with MinGW: `cargo build --release -p overlay-studio --target x86_64-pc-windows-gnu`, with `x86_64-w64-mingw32-gcc` as the linker.
+The window also runs in an ordinary browser against the real engine, with no Mac needed: `cargo run --release -p studio-engine --example ui_server`, then open http://127.0.0.1:18700/. The guide's pictures are made from it: `python3 scripts/docs_pictures.py` (it needs Playwright; see the script).
+
+It also builds for Windows 11 (x64), to try the interface there: the Show, Design and Game tabs and the monitors work, while outputs, cameras and the reader say they aren't on Windows yet. Settings live in `%APPDATA%\Overlay Studio`. It cross-builds with MinGW: `cargo build --release -p overlay-studio --target x86_64-pc-windows-gnu`, with `x86_64-w64-mingw32-gcc` as the linker.
 
 ## How it works
 

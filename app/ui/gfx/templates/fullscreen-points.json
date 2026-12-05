@@ -1,0 +1,447 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "fullscreen-points",
+ "name": "Talking points",
+ "category": "fullscreen",
+ "layer": "fullscreen",
+ "description": "A numbered list on the right that builds one point at a time: keys to the game, notes, a schedule (up to 6).",
+ "origin": [
+  1420,
+  540
+ ],
+ "fields": [
+  {
+   "id": "title",
+   "label": "Title",
+   "type": "text",
+   "default": "Keys to the game"
+  },
+  {
+   "id": "points",
+   "label": "Points, one a line",
+   "type": "textarea",
+   "default": "Win the rebounding battle\nLimit turnovers\nKnock down open threes"
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "out": {
+  "preset": "wipe-right",
+  "duration": 400
+ },
+ "elements": [
+  {
+   "type": "group",
+   "x": 0,
+   "y": "{points|count|mul:-59|add:295}",
+   "w": 1920,
+   "h": 1080,
+   "id": "list",
+   "children": [
+    {
+     "id": "panel",
+     "type": "rect",
+     "x": 1060,
+     "y": 160,
+     "w": 720,
+     "h": "{points|count|mul:118|add:170}",
+     "fill": "rgba(12,14,18,.92)",
+     "shadow": {
+      "y": 14,
+      "blur": 40,
+      "color": "rgba(0,0,0,.45)"
+     },
+     "in": {
+      "preset": "wipe-left",
+      "duration": 500
+     }
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "header",
+     "in": {
+      "preset": "wipe-down",
+      "duration": 450,
+      "delay": 250
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 1060,
+       "y": 160,
+       "w": 720,
+       "h": 110,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{color}"
+         ],
+         [
+          0.82,
+          "{color}"
+         ],
+         [
+          0.95,
+          "{color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "id": "title",
+       "type": "text",
+       "x": 1060,
+       "y": 160,
+       "w": 720,
+       "h": 110,
+       "text": "{title}",
+       "align": "left",
+       "padding": 40,
+       "weight": 900,
+       "size": 52,
+       "case": "upper",
+       "color": "{color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "point-1",
+     "show": "{points|line:0}",
+     "in": {
+      "preset": "slide-right",
+      "distance": 40,
+      "duration": 450,
+      "delay": 500
+     },
+     "children": [
+      {
+       "type": "shape",
+       "shape": "circle",
+       "x": 1094,
+       "y": 324,
+       "w": 62,
+       "h": 62,
+       "fill": "{color}"
+      },
+      {
+       "type": "text",
+       "x": 1094,
+       "y": 324,
+       "w": 62,
+       "h": 62,
+       "text": "1",
+       "weight": 900,
+       "size": 34,
+       "color": "{color|ink}"
+      },
+      {
+       "type": "text",
+       "x": 1180,
+       "y": 310,
+       "w": 570,
+       "h": 92,
+       "text": "{points|line:0}",
+       "align": "left",
+       "lines": true,
+       "leading": 1.12,
+       "weight": 700,
+       "size": 34,
+       "color": "#fff"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "point-2",
+     "show": "{points|line:1}",
+     "in": {
+      "preset": "slide-right",
+      "distance": 40,
+      "duration": 450,
+      "delay": 750
+     },
+     "children": [
+      {
+       "type": "shape",
+       "shape": "circle",
+       "x": 1094,
+       "y": 442,
+       "w": 62,
+       "h": 62,
+       "fill": "{color}"
+      },
+      {
+       "type": "text",
+       "x": 1094,
+       "y": 442,
+       "w": 62,
+       "h": 62,
+       "text": "2",
+       "weight": 900,
+       "size": 34,
+       "color": "{color|ink}"
+      },
+      {
+       "type": "text",
+       "x": 1180,
+       "y": 428,
+       "w": 570,
+       "h": 92,
+       "text": "{points|line:1}",
+       "align": "left",
+       "lines": true,
+       "leading": 1.12,
+       "weight": 700,
+       "size": 34,
+       "color": "#fff"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "point-3",
+     "show": "{points|line:2}",
+     "in": {
+      "preset": "slide-right",
+      "distance": 40,
+      "duration": 450,
+      "delay": 1000
+     },
+     "children": [
+      {
+       "type": "shape",
+       "shape": "circle",
+       "x": 1094,
+       "y": 560,
+       "w": 62,
+       "h": 62,
+       "fill": "{color}"
+      },
+      {
+       "type": "text",
+       "x": 1094,
+       "y": 560,
+       "w": 62,
+       "h": 62,
+       "text": "3",
+       "weight": 900,
+       "size": 34,
+       "color": "{color|ink}"
+      },
+      {
+       "type": "text",
+       "x": 1180,
+       "y": 546,
+       "w": 570,
+       "h": 92,
+       "text": "{points|line:2}",
+       "align": "left",
+       "lines": true,
+       "leading": 1.12,
+       "weight": 700,
+       "size": 34,
+       "color": "#fff"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "point-4",
+     "show": "{points|line:3}",
+     "in": {
+      "preset": "slide-right",
+      "distance": 40,
+      "duration": 450,
+      "delay": 1250
+     },
+     "children": [
+      {
+       "type": "shape",
+       "shape": "circle",
+       "x": 1094,
+       "y": 678,
+       "w": 62,
+       "h": 62,
+       "fill": "{color}"
+      },
+      {
+       "type": "text",
+       "x": 1094,
+       "y": 678,
+       "w": 62,
+       "h": 62,
+       "text": "4",
+       "weight": 900,
+       "size": 34,
+       "color": "{color|ink}"
+      },
+      {
+       "type": "text",
+       "x": 1180,
+       "y": 664,
+       "w": 570,
+       "h": 92,
+       "text": "{points|line:3}",
+       "align": "left",
+       "lines": true,
+       "leading": 1.12,
+       "weight": 700,
+       "size": 34,
+       "color": "#fff"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "point-5",
+     "show": "{points|line:4}",
+     "in": {
+      "preset": "slide-right",
+      "distance": 40,
+      "duration": 450,
+      "delay": 1500
+     },
+     "children": [
+      {
+       "type": "shape",
+       "shape": "circle",
+       "x": 1094,
+       "y": 796,
+       "w": 62,
+       "h": 62,
+       "fill": "{color}"
+      },
+      {
+       "type": "text",
+       "x": 1094,
+       "y": 796,
+       "w": 62,
+       "h": 62,
+       "text": "5",
+       "weight": 900,
+       "size": 34,
+       "color": "{color|ink}"
+      },
+      {
+       "type": "text",
+       "x": 1180,
+       "y": 782,
+       "w": 570,
+       "h": 92,
+       "text": "{points|line:4}",
+       "align": "left",
+       "lines": true,
+       "leading": 1.12,
+       "weight": 700,
+       "size": 34,
+       "color": "#fff"
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "point-6",
+     "show": "{points|line:5}",
+     "in": {
+      "preset": "slide-right",
+      "distance": 40,
+      "duration": 450,
+      "delay": 1750
+     },
+     "children": [
+      {
+       "type": "shape",
+       "shape": "circle",
+       "x": 1094,
+       "y": 914,
+       "w": 62,
+       "h": 62,
+       "fill": "{color}"
+      },
+      {
+       "type": "text",
+       "x": 1094,
+       "y": 914,
+       "w": 62,
+       "h": 62,
+       "text": "6",
+       "weight": 900,
+       "size": 34,
+       "color": "{color|ink}"
+      },
+      {
+       "type": "text",
+       "x": 1180,
+       "y": 900,
+       "w": 570,
+       "h": 92,
+       "text": "{points|line:5}",
+       "align": "left",
+       "lines": true,
+       "leading": 1.12,
+       "weight": 700,
+       "size": 34,
+       "color": "#fff"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

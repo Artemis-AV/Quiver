@@ -31,7 +31,8 @@
   box-sizing: border-box;
 }
 
-.og-text {
+.og-text,
+.og-timer {
   display: flex;
   perspective: 600px;
   white-space: nowrap;
@@ -86,6 +87,12 @@
   display: flex;
   align-items: center;
   opacity: 0;
+}
+
+.og-slide-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .og-sheen {

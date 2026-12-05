@@ -1,0 +1,227 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "lower-third-sponsor",
+ "name": "Sponsor",
+ "category": "lower-third",
+ "layer": "lower-third",
+ "description": "A sponsor's logo with a message and their website: \u201cBrought to you by\u201d.",
+ "origin": [
+  620,
+  800
+ ],
+ "fields": [
+  {
+   "id": "label",
+   "label": "Label",
+   "type": "text",
+   "default": "Brought to you by"
+  },
+  {
+   "id": "logo",
+   "label": "Logo",
+   "type": "image",
+   "default": "/gfx/samples/sponsor-1.png"
+  },
+  {
+   "id": "message",
+   "label": "Message",
+   "type": "text",
+   "default": "Proud supporter of Hornets athletics"
+  },
+  {
+   "id": "web",
+   "label": "Website or phone",
+   "type": "text",
+   "default": "www.example.com"
+  },
+  {
+   "id": "color",
+   "label": "Color",
+   "type": "color",
+   "default": "{game.home.color}"
+  }
+ ],
+ "elements": [
+  {
+   "id": "message-panel",
+   "type": "rect",
+   "x": 440,
+   "y": 756,
+   "w": 660,
+   "h": 88,
+   "fill": {
+    "angle": 180,
+    "stops": [
+     [
+      0,
+      "{color|mix:#fff:0.62}"
+     ],
+     [
+      0.03,
+      "{color|mix:#fff:0.88}"
+     ],
+     [
+      0.09,
+      "{color}"
+     ],
+     [
+      0.82,
+      "{color}"
+     ],
+     [
+      0.95,
+      "{color|mix:#000:0.82}"
+     ],
+     [
+      1,
+      "{color|mix:#000:0.52}"
+     ]
+    ]
+   },
+   "shadow": {
+    "y": 8,
+    "blur": 24,
+    "color": "rgba(0,0,0,.35)"
+   },
+   "in": {
+    "preset": "wipe-right",
+    "duration": 500,
+    "delay": 350
+   },
+   "out": {
+    "preset": "wipe-left",
+    "duration": 350
+   }
+  },
+  {
+   "id": "message",
+   "type": "text",
+   "x": 440,
+   "y": 760,
+   "w": 660,
+   "h": 50,
+   "text": "{message}",
+   "align": "left",
+   "padding": 28,
+   "weight": 800,
+   "size": 33,
+   "color": "{color|ink}",
+   "textShadow": {
+    "y": 2,
+    "blur": 2,
+    "color": "rgba(0,0,0,.28)"
+   },
+   "in": {
+    "preset": "slide-right",
+    "distance": 24,
+    "duration": 400,
+    "delay": 600
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 150
+   }
+  },
+  {
+   "id": "web",
+   "type": "text",
+   "x": 440,
+   "y": 806,
+   "w": 660,
+   "h": 32,
+   "text": "{web}",
+   "show": "{web}",
+   "align": "left",
+   "padding": 28,
+   "weight": 700,
+   "size": 22,
+   "spacing": 0.04,
+   "color": "{color|ink}",
+   "opacity": 0.85,
+   "in": {
+    "preset": "fade",
+    "duration": 350,
+    "delay": 750
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 150
+   }
+  },
+  {
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "id": "logo-card",
+   "in": {
+    "preset": "pop",
+    "duration": 500,
+    "delay": 100
+   },
+   "out": {
+    "preset": "zoom",
+    "duration": 300,
+    "delay": 200
+   },
+   "children": [
+    {
+     "type": "rect",
+     "x": 150,
+     "y": 740,
+     "w": 300,
+     "h": 120,
+     "fill": "#ffffff",
+     "shadow": {
+      "y": 8,
+      "blur": 24,
+      "color": "rgba(0,0,0,.35)"
+     }
+    },
+    {
+     "id": "logo",
+     "type": "image",
+     "x": 166,
+     "y": 752,
+     "w": 268,
+     "h": 96,
+     "src": "{logo}"
+    }
+   ]
+  },
+  {
+   "id": "label",
+   "type": "text",
+   "x": 150,
+   "y": 704,
+   "h": 36,
+   "text": "{label}",
+   "show": "{label}",
+   "padding": [
+    16,
+    16
+   ],
+   "fill": "#0a0a0a",
+   "fit": "none",
+   "weight": 800,
+   "size": 20,
+   "spacing": 0.14,
+   "case": "upper",
+   "color": "#fff",
+   "in": {
+    "preset": "wipe-up",
+    "duration": 350,
+    "delay": 250
+   },
+   "out": {
+    "preset": "fade",
+    "duration": 200
+   }
+  }
+ ]
+}

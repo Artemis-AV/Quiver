@@ -1,0 +1,1946 @@
+{
+ "format": 1,
+ "size": [
+  1920,
+  1080
+ ],
+ "id": "fullscreen-lineup",
+ "name": "Starting lineup",
+ "category": "fullscreen",
+ "layer": "fullscreen",
+ "description": "A team's starters: number, name and position, one a line (up to 12).",
+ "origin": [
+  960,
+  540
+ ],
+ "fields": [
+  {
+   "id": "team",
+   "label": "Team",
+   "type": "team",
+   "default": "home"
+  },
+  {
+   "id": "title",
+   "label": "Title",
+   "type": "text",
+   "default": "Starting lineup"
+  },
+  {
+   "id": "players",
+   "label": "Players: number, name, position (one a line)",
+   "type": "textarea",
+   "default": "3, Jordan Smith, Guard\n11, Ty Moore, Guard\n23, Cam Ellis, Forward\n32, Drew Parker, Forward\n44, Luke Hart, Center"
+  }
+ ],
+ "out": {
+  "preset": "fade",
+  "duration": 350
+ },
+ "elements": [
+  {
+   "type": "group",
+   "x": 0,
+   "y": "{players|count|mul:-28|add:328}",
+   "w": 1920,
+   "h": 1080,
+   "id": "lineup",
+   "children": [
+    {
+     "id": "card",
+     "type": "rect",
+     "x": 490,
+     "y": 120,
+     "w": 940,
+     "h": "{players|count|mul:56|add:184}",
+     "fill": "rgba(10,12,16,.86)",
+     "shadow": {
+      "y": 14,
+      "blur": 40,
+      "color": "rgba(0,0,0,.45)"
+     },
+     "in": {
+      "preset": "fade",
+      "duration": 400
+     }
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "header",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 550,
+      "delay": 150
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 140,
+       "w": 130,
+       "h": 130,
+       "fill": "{team.color|mix:#000:0.68}"
+      },
+      {
+       "type": "image",
+       "x": 524,
+       "y": 154,
+       "w": 102,
+       "h": 102,
+       "src": "{team.logo}",
+       "show": "{team.logo}",
+       "dropShadow": "0 3px 3px rgba(0,0,0,.35)"
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 140,
+       "w": 130,
+       "h": 130,
+       "text": "{team.name|initial}",
+       "show": "{team.logo|not}",
+       "weight": 900,
+       "size": 78,
+       "color": "{team.color|ink}",
+       "opacity": 0.9,
+       "textShadow": {
+        "y": 2,
+        "blur": 3,
+        "color": "rgba(0,0,0,.3)"
+       }
+      },
+      {
+       "type": "rect",
+       "x": 640,
+       "y": 140,
+       "w": 770,
+       "h": 130,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "id": "team-name",
+       "type": "text",
+       "x": 640,
+       "y": 150,
+       "w": 770,
+       "h": 74,
+       "text": "{team.name}",
+       "align": "left",
+       "padding": 36,
+       "weight": 900,
+       "size": 62,
+       "case": "upper",
+       "color": "{team.color|ink}",
+       "textShadow": {
+        "y": 2,
+        "blur": 2,
+        "color": "rgba(0,0,0,.28)"
+       }
+      },
+      {
+       "id": "title",
+       "type": "text",
+       "x": 640,
+       "y": 222,
+       "w": 770,
+       "h": 40,
+       "text": "{title}",
+       "align": "left",
+       "padding": 36,
+       "weight": 800,
+       "size": 26,
+       "spacing": 0.14,
+       "case": "upper",
+       "color": "{team.color|ink}",
+       "opacity": 0.85
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-1",
+     "show": "{players|line:0}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 420
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 284,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 284,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:0|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 284,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 284,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:0|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 284,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 284,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:0|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-2",
+     "show": "{players|line:1}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 490
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 340,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 340,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:1|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 340,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 340,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:1|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 340,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 340,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:1|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-3",
+     "show": "{players|line:2}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 560
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 396,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 396,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:2|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 396,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 396,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:2|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 396,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 396,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:2|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-4",
+     "show": "{players|line:3}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 630
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 452,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 452,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:3|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 452,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 452,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:3|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 452,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 452,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:3|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-5",
+     "show": "{players|line:4}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 700
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 508,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 508,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:4|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 508,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 508,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:4|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 508,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 508,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:4|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-6",
+     "show": "{players|line:5}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 770
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 564,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 564,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:5|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 564,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 564,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:5|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 564,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 564,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:5|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-7",
+     "show": "{players|line:6}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 840
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 620,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 620,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:6|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 620,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 620,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:6|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 620,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 620,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:6|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-8",
+     "show": "{players|line:7}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 910
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 676,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 676,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:7|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 676,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 676,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:7|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 676,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 676,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:7|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-9",
+     "show": "{players|line:8}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 980
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 732,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 732,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:8|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 732,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 732,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:8|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 732,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 732,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:8|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-10",
+     "show": "{players|line:9}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 1050
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 788,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 788,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:9|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 788,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 788,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:9|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 788,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 788,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:9|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-11",
+     "show": "{players|line:10}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 1120
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 844,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 844,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:10|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 844,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 844,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:10|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 844,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 844,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:10|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "w": 1920,
+     "h": 1080,
+     "id": "row-12",
+     "show": "{players|line:11}",
+     "in": {
+      "preset": "wipe-right",
+      "duration": 450,
+      "delay": 1190
+     },
+     "children": [
+      {
+       "type": "rect",
+       "x": 510,
+       "y": 900,
+       "w": 96,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "{team.color|mix:#fff:0.62}"
+         ],
+         [
+          0.03,
+          "{team.color|mix:#fff:0.88}"
+         ],
+         [
+          0.09,
+          "{team.color}"
+         ],
+         [
+          0.82,
+          "{team.color}"
+         ],
+         [
+          0.95,
+          "{team.color|mix:#000:0.82}"
+         ],
+         [
+          1,
+          "{team.color|mix:#000:0.52}"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 510,
+       "y": 900,
+       "w": 96,
+       "h": 52,
+       "text": "{players|line:11|part:0}",
+       "weight": 900,
+       "size": 34,
+       "tabular": true,
+       "color": "{team.color|ink}",
+       "fit": "shrink",
+       "padding": 6
+      },
+      {
+       "type": "rect",
+       "x": 606,
+       "y": 900,
+       "w": 584,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#ffffff"
+         ],
+         [
+          0.55,
+          "#f3f3f3"
+         ],
+         [
+          1,
+          "#dcdcdc"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 606,
+       "y": 900,
+       "w": 584,
+       "h": 52,
+       "text": "{players|line:11|part:1}",
+       "align": "left",
+       "padding": 24,
+       "weight": 800,
+       "size": 32,
+       "case": "upper",
+       "color": "#111"
+      },
+      {
+       "type": "rect",
+       "x": 1190,
+       "y": 900,
+       "w": 220,
+       "h": 52,
+       "fill": {
+        "angle": 180,
+        "stops": [
+         [
+          0,
+          "#2a2a2a"
+         ],
+         [
+          0.04,
+          "#2d2f2c"
+         ],
+         [
+          0.94,
+          "#2d2f2c"
+         ],
+         [
+          1,
+          "#313330"
+         ]
+        ]
+       }
+      },
+      {
+       "type": "text",
+       "x": 1190,
+       "y": 900,
+       "w": 220,
+       "h": 52,
+       "text": "{players|line:11|part:2}",
+       "weight": 700,
+       "size": 23,
+       "spacing": 0.06,
+       "case": "upper",
+       "color": "#e6e6e6",
+       "padding": 12
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
