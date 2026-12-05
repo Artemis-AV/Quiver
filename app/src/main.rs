@@ -409,6 +409,12 @@ mod app {
             .plugin(tauri_plugin_dialog::init())
             .setup(move |app| {
                 let version = app.package_info().version.to_string();
+                // The output pages' WebView2 data goes with the window's, in
+                // the folder the uninstaller clears when asked to.
+                #[cfg(windows)]
+                if let Ok(local) = app.path().app_local_data_dir() {
+                    studio_win::web::set_data_folder(local.join("Output Pages"));
+                }
                 let studio = Studio::start(new_platform(), paths, &version);
                 app.manage(studio);
                 Ok(())

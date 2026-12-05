@@ -23,7 +23,7 @@ Requires an Apple Silicon Mac running macOS 13 or later.
 
 Already using Overlay Relay or Overlay Studio 1.x? It updates itself to version 2 like any other update (see [Updates](#updates)).
 
-**On Windows** (11, or 10 from version 1903; 64-bit), the test build is a folder with `Overlay Studio.exe` and `WebView2Loader.dll`: keep them together and run the exe. It does everything the Mac version does, but doesn't update itself yet. [Overlay Studio on Windows](docs/10-windows.md) has the details.
+**On Windows** (11, or 10 from version 1903; 64-bit), run `Overlay Studio_<version>_x64-setup.exe`. It installs for the current user without an administrator password, and adds a Start menu shortcut and an uninstaller. The Windows version does everything the Mac version does, but it isn't on the Releases page yet and doesn't update itself. [Overlay Studio on Windows](docs/10-windows.md) has the details.
 
 ## The show
 
@@ -156,7 +156,7 @@ The streaming tests need `ffmpeg` and `srt-live-transmit` (`brew install ffmpeg 
 
 The window also runs in an ordinary browser against the real engine, with no Mac needed: `cargo run --release -p studio-engine --example ui_server`, then open http://127.0.0.1:18700/. The guide's pictures are made from it: `python3 scripts/docs_pictures.py` (it needs Playwright; see the script).
 
-It also builds for Windows 11 and 10 (x64, tested on 11), where everything works: outputs (NDI, SRT, RTMP and displays), web overlays, the reader with cameras, capture cards and video files, and text recognition. Settings live in `%APPDATA%\Overlay Studio`. It cross-builds with MinGW: `cargo build --release -p overlay-studio --target x86_64-pc-windows-gnu`, with `x86_64-w64-mingw32-gcc` as the linker (and `x86_64-w64-mingw32-g++`, `-ar` and `-windres` for the C, C++ and resource parts). Ship `WebView2Loader.dll` from the same target folder next to the exe. The Windows code (`crates/studio-win`) only builds for Windows, apart from its plain helpers, which test everywhere.
+It also builds for Windows 11 and 10 (x64, tested on 11), where everything works: outputs (NDI, SRT, RTMP and displays), web overlays, the reader with cameras, capture cards and video files, and text recognition. Settings live in `%APPDATA%\Overlay Studio`. It cross-builds with MinGW: `cargo build --release -p overlay-studio --target x86_64-pc-windows-gnu`, with `x86_64-w64-mingw32-gcc` as the linker (and `x86_64-w64-mingw32-g++`, `-ar` and `-windres` for the C, C++ and resource parts). The installer is Tauri's (NSIS, set up in `app/tauri.windows.conf.json`, with Overlay Studio's additions in `app/windows/installer-hooks.nsh`): on Windows, `cd app && npx @tauri-apps/cli@2 build` makes `target/release/bundle/nsis/Overlay Studio_<version>_x64-setup.exe`. From Linux, with NSIS installed (`apt install nsis`) and the MinGW variables set, `npx @tauri-apps/cli@2 build --target x86_64-pc-windows-gnu` does the same under `target/x86_64-pc-windows-gnu/`; a GNU build needs `WebView2Loader.dll` next to the exe, and the installer puts it there. The Windows code (`crates/studio-win`) only builds for Windows, apart from its plain helpers, which test everywhere.
 
 ## How it works
 
