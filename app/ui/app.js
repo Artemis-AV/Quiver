@@ -505,6 +505,8 @@ function updateGame() {
     G.img.removeAttribute('src');
     G.img.dataset.src = '';
   }
+  // A picture that stopped loading shows a broken-image mark in WebView2; keep it out of sight.
+  G.img.style.visibility = running ? '' : 'hidden';
   G.empty.hidden = !!running;
   G.empty.textContent = !feeds.length ? 'Add an output on the Outputs tab.' : S.phoneError ? S.phoneError : 'Turn on an output for this feed (NDI, SRT, RTMP or a display) to see it here.';
   G.chips.replaceChildren(...chipsFor(feedStatus(previewFeed), previewFeed));
@@ -954,13 +956,15 @@ function updateReader() {
   const r = R.reader;
   const status = document.getElementById('readerStatus');
   if (status) {
-    status.textContent = !r.enabled ? '' : !st ? 'Starting…' : st.error ? st.error : st.width ? `${st.width}×${st.height}, ${st.rate.toFixed(1)} readings a second` : `${st.rate.toFixed(1)} readings a second`;
+    const waiting = r.kind !== 'feed' && !st?.width;
+    status.textContent = !r.enabled ? '' : !st ? 'Starting…' : st.error ? st.error : st.width ? `${st.width}×${st.height}, ${st.rate.toFixed(1)} readings a second` : waiting ? 'Waiting for video…' : `${st.rate.toFixed(1)} readings a second`;
     status.className = `small ${st && st.error ? 'err' : 'dim'}`;
   }
   const img = document.getElementById('readerImg');
   const empty = document.getElementById('readerEmpty');
   if (img) {
-    const live = r.enabled && st && st.running && !st.error;
+    // Only once a picture has come in: until then the preview has nothing to show.
+    const live = r.enabled && st && st.running && !st.error && st.width > 0;
     if (st && st.width && st.height) img.parentElement.style.aspectRatio = `${st.width} / ${st.height}`;
     const src = local('/preview/reader');
     if (live && img.dataset.src !== src) {
@@ -971,6 +975,7 @@ function updateReader() {
       img.removeAttribute('src');
       img.dataset.src = '';
     }
+    img.style.visibility = live ? '' : 'hidden';
     empty.hidden = !!live;
     empty.textContent = !r.enabled ? 'Turn the reader on to see the video.' : (st && st.error) || 'Waiting for video…';
   }
