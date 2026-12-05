@@ -23,7 +23,7 @@ Requires an Apple Silicon Mac running macOS 13 or later.
 
 Already using Overlay Relay or Overlay Studio 1.x? It updates itself to version 2 like any other update (see [Updates](#updates)).
 
-**On Windows** (11, or 10 from version 1903; 64-bit), run `Overlay Studio_<version>_x64-setup.exe`. It installs for the current user without an administrator password, and adds a Start menu shortcut and an uninstaller. The Windows version does everything the Mac version does, but it isn't on the Releases page yet and doesn't update itself. [Overlay Studio on Windows](docs/10-windows.md) has the details.
+**On Windows** (11, or 10 from version 1903; 64-bit), run `Overlay Studio_<version>_x64-setup.exe`. It installs for the current user without an administrator password, and adds a Start menu shortcut and an uninstaller. The Windows version does everything the Mac version does, and updates itself the same way, from releases that carry its installer. [Overlay Studio on Windows](docs/10-windows.md) has the details.
 
 ## The show
 
@@ -116,19 +116,23 @@ Web overlays are rendered by the Mac's own web engine, in a hidden window behind
 
 The app checks this repository's releases when it opens and every six hours, and offers the update at the top of the window; you can also check from **Settings → Updates**. Installing downloads the release, checks its checksum, bundle ID, version and code signature, swaps the app in place and reopens it.
 
+On Windows, it downloads the release's `Overlay-Studio-<version>-windows-x64-setup.exe`, checks it against its `.sha256`, and as the app quits runs it with a progress bar and no questions (`/P /R /UPDATE`), which installs over the old copy and reopens the app. Windows only sees releases that carry the installer, so the Mac-only releases before it don't show up there.
+
+To try an update without publishing one, set `updates.repo` in `settings.json` to the full path of a folder holding a `releases.json` (a list in GitHub's format, whose download links can be file names in that folder) and the files it names.
+
 **From Overlay Relay or Overlay Studio 1.x**: version 2 arrives as a normal update. On its first launch it renames itself to Overlay Studio in Applications (if it was still called Overlay Relay) and brings over your outputs, scoreboard, teams, logos and phone link. Outputs that showed the old scorebug page now use the built-in scorebug. If ScoreSight was feeding the old scoreboard, the reader keeps reading its feed. The bundle ID stays `com.artemis-av.overlay-relay`, so macOS permissions carry over.
 
 If macOS blocks the swap, turn on Overlay Studio under **System Settings → Privacy & Security → App Management** and update again.
 
 ## Changes and releases
 
-Changes arrive as pull requests. Every pull request and every merge into `main` is built and tested on a Mac: the engine and streaming tests, then the built app end to end (a real NDI receiver checks straight alpha, ffmpeg and SRT's own tools pull SRT and RTMP, a screenshot checks the display output, the reader reads a recorded scoreboard, and Overlay Relay 1.2.0's updater checks are run against the new build before it renames itself and imports the old settings). Merging never publishes anything.
+Changes arrive as pull requests. Every pull request and every merge into `main` is built and tested on a Mac: the engine and streaming tests, then the built app end to end (a real NDI receiver checks straight alpha, ffmpeg and SRT's own tools pull SRT and RTMP, a screenshot checks the display output, the reader reads a recorded scoreboard, and Overlay Relay 1.2.0's updater checks are run against the new build before it renames itself and imports the old settings). The Windows installer is built too, and installed, to check that the app it puts in place reports the right version. Merging never publishes anything.
 
 ### Publishing a release
 
 1. Merge the pull requests that should go out.
 2. Double-click **Publish Release.command** in `~/Developer/Overlay Studio` (it's kept on your Mac, not in this repository). It shows what's on `main` and the latest release, and asks which version this is: the next fix, the next feature release, or a big change (press Return for the first choice). Then type `y`.
-3. GitHub builds that version on a Mac, runs every test, and publishes the release only if they all pass. The window follows along (about 15 minutes) and ends with the release link. You can close it early; the release still goes out.
+3. GitHub builds that version on a Mac and on Windows, runs every test, and publishes the release, with the Mac app and the Windows installer, only if they all pass. The window follows along (about 15 minutes) and ends with the release link. You can close it early; the release still goes out.
 
 Installed copies offer the update within six hours, or right away from **Settings → Updates → Check now**.
 

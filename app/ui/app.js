@@ -1013,11 +1013,7 @@ function buildSettings() {
       h('h2', {}, 'RTMP server'),
       h('div', { class: 'field' }, h('label', {}, 'Port'), h('input', { type: 'number', value: s.rtmpPort, min: 1, max: 65535, onchange: (e) => general({ rtmpPort: Number(e.target.value) }) })),
       S.rtmpError && h('div', { class: 'err' }, S.rtmpError)),
-    IS_WINDOWS ? h('div', { class: 'card' },
-      h('h2', {}, 'Updates'),
-      h('div', {}, `This is Overlay Studio ${S.version}.`),
-      h('div', { class: 'dim small', style: { marginTop: '6px' } }, 'The Windows version doesn’t update itself yet: to update, replace it with the new build.'))
-    : h('div', { class: 'card' },
+    h('div', { class: 'card' },
       h('h2', {}, 'Updates'),
       h('div', {}, `This is Overlay Studio ${S.version}.`),
       h('div', { class: 'row', style: { marginTop: '8px' } }, h('label', { class: 'check' }, sw(s.updates.auto, (on) => general({ updates: { auto: on } })), 'Check for updates automatically')),

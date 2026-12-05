@@ -20,7 +20,7 @@
 
 ## Updates
 
-Overlay Studio checks for a new version when it opens and every six hours after that. When there is one, a bar at the top of the window says so, with **What's new** and **Install and restart**. Installing downloads the new version, checks that it's genuine, swaps it in and reopens the app. The outputs come back by themselves, and so does whatever was on air.
+Overlay Studio checks for a new version when it opens and every six hours after that. When there is one, a bar at the top of the window says so, with **What's new** and **Install and restart**. Installing downloads the new version, checks that it's genuine, swaps it in and reopens the app. (On Windows it runs the new installer, which shows its progress and then reopens the app.) The outputs come back by themselves, and so does whatever was on air.
 
 Don't update in the middle of a game: the outputs stop for the few seconds the app takes to restart.
 

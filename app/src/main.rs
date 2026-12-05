@@ -349,18 +349,13 @@ mod app {
         Ok(())
     }
 
-    #[cfg(target_os = "macos")]
+    /// Download and check the update, then quit: on the Mac a script swaps
+    /// in the new app, and on Windows the installer runs as the app quits.
     #[tauri::command]
     async fn install_update(app: tauri::AppHandle, studio: S<'_>) -> Result<(), String> {
         let u = studio.updater.clone();
         std::thread::spawn(move || u.install(move || app.exit(0)));
         Ok(())
-    }
-
-    #[cfg(windows)]
-    #[tauri::command]
-    async fn install_update() -> Result<(), String> {
-        Err("Updates aren't on Windows yet: download the new test build.".into())
     }
 
     /// Open a link or a folder the way the system does.
@@ -478,6 +473,9 @@ mod app {
                 let studio = handle.state::<Arc<Studio>>().inner().clone();
                 std::thread::spawn(move || {
                     studio.shutdown();
+                    // An update waiting to install (Windows) starts now, with
+                    // everything stopped and saved.
+                    studio.updater.run_pending();
                     std::process::exit(0);
                 });
             }

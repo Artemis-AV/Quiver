@@ -2,7 +2,7 @@
 
 Overlay Studio also runs on 64-bit Windows 11, and on Windows 10 from version 1903 (it's been tested on Windows 11). Everything in this guide works the same there: the show, the designer, the game, all four kinds of output and the scoreboard reader. This page covers what's different.
 
-The Windows version is in testing for now: it isn't on the Releases page yet, and it doesn't update itself.
+The Windows version is new: releases carry its installer from the first one published after it, and from then on it updates itself the way the Mac version does.
 
 ## What you need
 
@@ -16,7 +16,7 @@ The Windows version is in testing for now: it isn't on the Releases page yet, an
 2. Click through the installer. It installs just for you (no administrator password), into `%LOCALAPPDATA%\Overlay Studio`, and adds Overlay Studio to the Start menu (and to the desktop, if you tick that at the end). If the PC is missing WebView2, the installer downloads it.
 3. The first time an output or the phone page starts, Windows Defender Firewall asks whether Overlay Studio may use the network. Allow it on **private networks**, or phones, SRT receivers and RTMP players on other computers can't reach it.
 
-To update, run a newer installer: it closes Overlay Studio if it's open and keeps everything you've set up. To uninstall, use **Settings → Apps → Installed apps → Overlay Studio → Uninstall**. Your settings, scenes and pictures stay for next time unless you tick **Delete the application data**.
+Overlay Studio keeps itself up to date: when there's a new version, a bar at the top of the window offers **Install and restart**. It downloads the new installer, checks that it's genuine, closes the app, installs with a progress bar and reopens it, with everything you've set up. (You can also run a newer installer yourself.) To uninstall, use **Settings → Apps → Installed apps → Overlay Studio → Uninstall**. Your settings, scenes and pictures stay for next time unless you tick **Delete the application data**.
 
 Test builds can also come as a zip with **Overlay Studio.exe** and **WebView2Loader.dll**, which run from any folder without installing. Keep the two files together.
 
