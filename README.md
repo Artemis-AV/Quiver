@@ -49,8 +49,8 @@ Templates fill in from the game: team names, colors and logos, the score and the
 
 The **Design** tab makes and changes templates (it calls them scenes). Every template that comes with the app was made with it, and [the guide](docs/06-designing-graphics.md) teaches it from scratch.
 
-- **Scenes**: every scene, by type. **New** starts an empty one and **Duplicate** copies the open one. A built-in scene you change keeps your version, and **Go back to the original** undoes it.
-- **Objects**: text, rectangles and shapes, pictures, tickers, rotators, clocks and countdowns, and groups, on the 1920 × 1080 frame. Drag them to move and resize them; the inspector on the right has every setting, from fonts (any installed on the Mac) and colors to the game data a text shows, like `{game.home.score}`.
+- **Scenes**: every scene, by type; the two menus above the list show only one type or one look. **New** starts an empty one and **Duplicate** copies the open one. A built-in scene you change keeps your version, and **Go back to the original** undoes it.
+- **Objects**: text, rectangles and shapes, pictures, tickers, rotators, clocks and countdowns, and groups, on the 1920 × 1080 frame. Drag them to move and resize them; the inspector on the right has every setting, from fonts (the five that come with the app, or any installed on the Mac) and colors to the game data a text shows, like `{game.home.score}`.
 - **Published fields**: the blanks the Show tab fills in for each graphic, like a name and a title.
 - **Animation**: how each object comes on and goes off (fades, wipes, slides, pushes, zooms and more), timed on the **scene director** along the bottom: drag the bars, then play the scene on and off.
 - **Undo and redo**, safe areas, and **Export…** and **Import…** to share a scene as a file, pictures included.
