@@ -15,7 +15,7 @@ This guide explains everything in Overlay Studio, from putting a scorebug on air
 
 1. [Getting started](01-getting-started.md): install the app, find your way around the window, put your first graphics on air.
 2. [Game day](02-game-day.md): teams, keeping score in basketball, football, baseball and softball, the scorebug, and keeping score from a phone or a Stream Deck.
-3. [Running the show](03-running-the-show.md): the rundown and buttons, taking graphics on and off air, layers, Take IDs and the keyboard, adding and changing graphics.
+3. [Running the show](03-running-the-show.md): the rundown and buttons, taking graphics on and off air, layers and channels, Take IDs and the keyboard, adding and changing graphics.
 4. [Outputs](04-outputs.md): sending the graphics out over NDI, SRT, RTMP or HDMI.
 5. [The scoreboard reader](05-scoreboard-reader.md): reading the score off the gym's scoreboard with a camera.
 6. [Designing graphics](06-designing-graphics.md): a step-by-step course, from an empty scene to a finished lower third, with live game data, fields to fill in and animation.
@@ -35,6 +35,7 @@ This guide explains everything in Overlay Studio, from putting a scorebug on air
 - **Bug** (or **corner bug**): A small graphic in a corner: a sponsor's logo, "LIVE", a clock.
 - **Ticker**: A line along the bottom of the picture with scores or news, crawling across or flipping from one line to the next.
 - **Layer**: One of six places a graphic goes: scorebug, corner bug, second bug, ticker, lower third and full screen. Each layer shows one graphic at a time, and higher layers are in front of lower ones.
+- **Channel**: One of four separate sets of layers, **CG 1** to **CG 4**. Each graphic goes to a channel, and each output shows one, so the stream and a videoboard can show different graphics at the same time. Everything is on CG 1 unless you use more.
 - **Rundown**: The list of graphics you plan to put on air during the game, in order.
 - **Cue** (the **cued** graphic): The graphic that **Take** puts on air next. It's highlighted in the rundown and shown in **Preview**.
 - **Take**: Put a graphic on air. **Clear** takes it off.

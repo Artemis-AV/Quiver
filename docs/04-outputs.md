@@ -7,7 +7,7 @@ An **output** is a picture Overlay Studio sends out: the show's graphics (and an
 - **RTMP**: a video stream players and encoders pull from the Mac.
 - **Display**: full screen on a display connected to the Mac: an HDMI cable into an ATEM or another video switcher.
 
-One output can do all four at once, and you can have as many outputs as you like: say, one with every graphic for the broadcast, and one with only the scorebug for a TV in the lobby.
+One output can do all four at once, and you can have as many outputs as you like: say, one with every graphic for the broadcast, one with only the scorebug for a TV in the lobby, and one for the gym's videoboard with graphics of its own (on another [channel](03-running-the-show.md#channels)).
 
 ![An output](images/outputs.png)
 
@@ -27,7 +27,10 @@ To change an output later, change what you like and click **Save changes** (or *
 
 Under **Graphics** is what the output shows, as a list:
 
-- **Graphics** (the show's graphics) is usually all you need. Its tick boxes choose which [layers](03-running-the-show.md#layers) this output shows: untick everything but **Scorebug** for an output that only ever shows the scorebug.
+- **Graphics** (the show's graphics) is usually all you need.
+  - Its menu (**CG 1**) picks which [channel](03-running-the-show.md#channels) it shows. Leave it on CG 1 unless you're sending different graphics to different places: then give each place's output its own channel, like **CG 2** for a videoboard.
+  - Its tick boxes choose which [layers](03-running-the-show.md#layers) this output shows: untick everything but **Scorebug** for an output that only ever shows the scorebug.
+- **+ Graphics** adds another channel's graphics, for an output that shows two: say, a videoboard showing CG 2's graphics in front of CG 1's scorebug (tick only **Scorebug** on the CG 1 item). It's there while the output doesn't show every channel.
 - **+ Web overlay** adds a web page, such as an overlay's output link from Singular.live or overlays.uno. Paste the link into the box. The page is drawn with its transparency, animations and all.
 - Lower in the list is in front. **↑** and **↓** move an item, and **×** removes it.
 - The switch on each item shows or hides it on this output, straight away, without saving.

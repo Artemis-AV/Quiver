@@ -39,6 +39,7 @@ To share just a scene, use **Export…** and **Import…** in the designer inste
 - Is anything on air? The layer lights on the Show tab are red for each layer with something on air, and the Program monitor shows exactly what's going out.
 - On the **Outputs** tab, is the output sending (is **NDI**, **SRT**, **RTMP** or **Display** on)? Its status lights should show it working.
 - Under the output's **Graphics**, are the layers you want ticked? An output that only shows the scorebug won't show a lower third.
+- Is the graphic on the [channel](03-running-the-show.md#channels) the output shows? With more than one channel in use, each rundown row and button shows its channel's tag, and the menu at the start of the output's **Graphics** shows which channel the output shows.
 - Is the **Graphics** item's switch on?
 
 ### vMix or OBS can't see the NDI output

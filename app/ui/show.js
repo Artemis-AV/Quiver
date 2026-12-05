@@ -103,7 +103,7 @@ let pendingActs = 0;
 let cueOverride = null;
 
 const showState = () => {
-  const st = (S && S.show) || { rundown: [], buttons: [], live: {}, layers: [], cue: '' };
+  const st = (S && S.show) || { rundown: [], buttons: [], live: {}, layers: [], channels: [], cue: '' };
   return cueOverride === null ? st : Object.assign({}, st, { cue: cueOverride });
 };
 const tplName = (id) => (TPL && TPL[id] && TPL[id].name) || id;
@@ -111,6 +111,7 @@ const layerName = (id) => (showState().layers.find((l) => l.id === id) || {}).na
 const layerIds = () => showState().layers.map((l) => l.id);
 /** Run a show action; `cue` is where it leaves the cue, when it moves it. */
 function showAct(action, cue) {
+  followTake(action);
   if (cue !== undefined) cueOverride = cue;
   pendingActs++;
   showQueue = showQueue
@@ -166,7 +167,76 @@ function itemLabel(g) {
 
 const allItems = () => [showState().scorebug, ...showState().rundown, ...showState().buttons].filter(Boolean);
 const findItem = (id) => allItems().find((g) => g.id === id);
-const liveOn = (id) => Object.entries(showState().live).find(([, l]) => l.id === id)?.[0];
+
+/** Where a graphic is on air, as { channel, layer }, if it is. */
+function liveOn(id) {
+  for (const [c, layers] of Object.entries(showState().live || {})) {
+    for (const [layer, l] of Object.entries(layers || {})) if (l.id === id) return { channel: Number(c), layer };
+  }
+  return undefined;
+}
+
+// ---- channels: CG 1, CG 2... --------------------------------------------------------------
+//
+// Each channel has its own set of layers, like XPression's framebuffers:
+// outputs choose which channel they show, and each graphic goes to one. While
+// only CG 1 is in use, the Show tab looks as it did before channels.
+
+let pgmChannel = 1; // the channel the Program monitor shows
+
+const channelList = () => (showState().channels && showState().channels.length ? showState().channels : [{ id: 1, name: 'CG 1' }]);
+const chanName = (c) => (channelList().find((x) => x.id === Number(c)) || { name: `CG ${c}` }).name;
+const chanOf = (g) => Number((g && g.channel) || 1);
+const liveOnChannel = (c) => ((showState().live || {})[c]) || {};
+
+/** The names of the outputs that show a channel. */
+function outputsOn(c) {
+  const feeds = (S && S.settings && S.settings.feeds) || [];
+  return feeds.filter((f) => (f.layers || []).some((l) => l.kind !== 'web' && Number(l.channel || 1) === Number(c))).map((f) => f.name);
+}
+
+/** A channel and where it goes: "CG 2 · Videoboard", or that nothing shows it yet. */
+function chanLabel(c) {
+  const outs = outputsOn(c);
+  return `${chanName(c)} · ${outs.length ? outs.join(', ') : 'no output shows it yet'}`;
+}
+
+/** The channels in use: CG 1, and any an output shows, a graphic goes to or something's on air on. */
+function channelsInUse() {
+  const used = new Set([1]);
+  for (const f of (S && S.settings && S.settings.feeds) || []) for (const l of f.layers || []) if (l.kind !== 'web') used.add(Number(l.channel || 1));
+  for (const g of allItems()) used.add(chanOf(g));
+  for (const c of Object.keys(showState().live || {})) if (Object.keys(liveOnChannel(c)).length) used.add(Number(c));
+  return [...used].filter((c) => channelList().some((x) => x.id === c)).sort((a, b) => a - b);
+}
+const multiChannel = () => channelsInUse().length > 1;
+
+/** A small tag naming a graphic's channel. */
+function chanTag(c) {
+  const outs = outputsOn(c);
+  return h('span', { class: `chan c${c}`, title: `${chanName(c)}: ${outs.length ? `on ${outs.join(', ')}` : 'no output shows it yet (Outputs tab)'}` }, chanName(c));
+}
+
+/** Show a channel on the Program monitor. */
+function viewChannel(c) {
+  c = Number(c) || 1;
+  if (c === pgmChannel) return;
+  pgmChannel = c;
+  if (!SH) return;
+  SH.pgm.setChannel(c);
+  renderPgmHead();
+  renderStrip();
+}
+
+/** Taking a graphic shows its channel on the Program monitor, so you see what you just did. */
+function followTake(action) {
+  if (!['take', 'next', 'toggle'].includes(action.type)) return;
+  const st = showState();
+  const ref = action.type === 'next' || !action.item ? st.cue : String(action.item);
+  const g = findItem(ref) || allItems().find((x) => String(x.take) === ref.replace(/^#/, ''));
+  if (!g || (action.type === 'toggle' && liveOn(g.id))) return;
+  viewChannel(chanOf(g));
+}
 
 // ---- the tab ----------------------------------------------------------------------------
 
@@ -175,6 +245,7 @@ function buildShow() {
   const pvwBox = h('div', { class: 'monitor' });
   const pgmBox = h('div', { class: 'monitor' });
   const pvwLabel = h('div', { class: 'mon-label' });
+  const pgmHead = h('div', { class: 'mon-head' });
   const take = h('button', { class: 'btn take', title: 'Take the cued graphic and move down (Space or +). Enter takes it and stays on it.', onclick: () => showAct({ type: 'next' }, cueAfterTake(showState().cue)) }, 'Take');
   const recallBox = h('div', { class: 'recall', title: 'Fast Recall: type a Take ID, then Enter' });
   const keysBtn = h('button', { class: 'btn', title: 'Keyboard shortcuts (?)', onclick: () => toggleKeys() }, '⌨ Keys');
@@ -186,10 +257,10 @@ function buildShow() {
     h('div', { class: 'show' },
       h('div', { class: 'monitors' },
         h('div', { class: 'mon' }, h('div', { class: 'mon-head' }, h('span', { class: 'mon-tag pvw' }, 'Preview'), pvwLabel), pvwBox),
-        h('div', { class: 'mon' }, h('div', { class: 'mon-head' }, h('span', { class: 'mon-tag pgm' }, 'Program'), h('span', { class: 'faint small' }, 'What the outputs show')), pgmBox)),
+        h('div', { class: 'mon' }, pgmHead, pgmBox)),
       // The keys float over the lists, so the rundown stays where it is.
       h('div', { class: 'show-bar' }, take,
-        h('button', { class: 'btn', title: 'Take every graphic off air (Shift −)', onclick: () => showAct({ type: 'clear-all' }) }, 'Clear all'),
+        h('button', { class: 'btn', title: 'Take every graphic off air, on every channel (Shift −)', onclick: () => showAct({ type: 'clear-all' }) }, 'Clear all'),
         recallBox, keysBtn,
         strip,
         keysPanel),
@@ -202,9 +273,9 @@ function buildShow() {
           h('div', { class: 'row', style: { marginBottom: '8px' } }, h('h2', { style: { margin: 0 } }, 'Buttons'), h('span', { class: 'faint small' }, 'On and off with a click.'), h('span', { class: 'grow' }),
             h('button', { class: 'btn', onclick: () => openEditor(null, 'buttons') }, '+ Add')),
           buttons))));
-  const pgm = new OGFX.Stage(pgmBox, { media: mediaUrl });
+  const pgm = new OGFX.Stage(pgmBox, { media: mediaUrl, channel: pgmChannel });
   const pvw = new OGFX.Stage(pvwBox, { media: mediaUrl });
-  SH = { pvwBox, pgmBox, pvwLabel, take, recallBox, keysPanel, strip, rundown, buttons, pgm, pvw };
+  SH = { pvwBox, pgmBox, pvwLabel, pgmHead, take, recallBox, keysPanel, strip, rundown, buttons, pgm, pvw };
   SHOW_SIG = {};
   renderRecall();
   renderKeys();
@@ -249,10 +320,14 @@ function updateShow() {
     SHOW_SIG[k] = s;
     return true;
   };
-  if (sig('preview', [st.cue, findItem(st.cue)])) renderPreview();
-  if (sig('rundown', [st.rundown, st.cue, st.live])) renderRundown();
-  if (sig('buttons', [st.scorebug, st.buttons, st.live, st.cue])) renderButtons();
-  if (sig('strip', [st.live, st.layers])) renderStrip();
+  // Which channels are in use, and where they go, change how most of the tab looks.
+  const chans = channelsInUse().map((c) => [c, outputsOn(c)]);
+  if (!chans.some(([c]) => c === pgmChannel)) viewChannel(1);
+  if (sig('preview', [st.cue, findItem(st.cue), chans])) renderPreview();
+  if (sig('rundown', [st.rundown, st.cue, st.live, chans])) renderRundown();
+  if (sig('buttons', [st.scorebug, st.buttons, st.live, st.cue, chans])) renderButtons();
+  if (sig('strip', [st.live, st.layers, chans, pgmChannel])) renderStrip();
+  if (sig('pgm', [st.live, chans, pgmChannel])) renderPgmHead();
   SH.take.disabled = !st.cue;
 }
 
@@ -261,14 +336,15 @@ function renderPreview() {
   const g = findItem(st.cue);
   SH.pvw.templates = TPL;
   SH.pvw.context = gfxContext;
-  SH.pvwLabel.replaceChildren(g
-    ? h('span', { class: 'small' }, 'Next: ', h('b', { class: 'take-id' }, String(g.take || '')), ` ${itemLabel(g)}`)
-    : h('span', { class: 'faint small' }, 'The rundown is empty'));
+  SH.pvwLabel.replaceChildren(...(g
+    ? [h('span', { class: 'small' }, 'Next: ', h('b', { class: 'take-id' }, String(g.take || '')), ` ${itemLabel(g)}`), multiChannel() && chanTag(chanOf(g))]
+    : [h('span', { class: 'faint small' }, 'The rundown is empty')]).filter(Boolean));
   SH.pvw.setProgram({ layers: layerIds(), live: g ? { [g.layer]: Object.assign({}, g, { serial: `${g.id}:${g.template}:${g.layer}` }) } : {} }, { instant: true });
 }
 
 function renderRundown() {
   const st = showState();
+  const multi = multiChannel();
   let cueRow = null;
   const rows = st.rundown.map((g, i) => {
     const on = liveOn(g.id);
@@ -280,13 +356,13 @@ function renderRundown() {
     },
     h('span', { class: 'rnum take-id', title: `Take ID ${g.take}: type it and press Enter to recall it` }, String(g.take || i + 1)),
     h('span', { class: 'rname' }, itemLabel(g), h('span', { class: 'faint small' }, ` ${tplName(g.template)}`)),
-    on ? h('span', { class: 'badge live' }, 'ON AIR') : h('span', { class: 'faint small' }, layerName(g.layer)),
+    h('span', { class: 'rwhere' }, multi && chanTag(chanOf(g)), on ? h('span', { class: 'badge live' }, 'ON AIR') : h('span', { class: 'faint small' }, layerName(g.layer))),
     h('span', { class: 'ractions' },
       h('button', { class: 'btn icon', title: 'Up', disabled: i === 0, onclick: (e) => { e.stopPropagation(); showAct({ type: 'move', item: g.id, to: i - 1 }); } }, '↑'),
       h('button', { class: 'btn icon', title: 'Down', disabled: i === st.rundown.length - 1, onclick: (e) => { e.stopPropagation(); showAct({ type: 'move', item: g.id, to: i + 1 }); } }, '↓'),
       h('button', { class: 'btn icon', title: 'Edit', onclick: (e) => { e.stopPropagation(); openEditor(g, 'rundown'); } }, '✎'),
       on
-        ? h('button', { class: 'btn', onclick: (e) => { e.stopPropagation(); showAct({ type: 'clear', layer: on }); } }, 'Clear')
+        ? h('button', { class: 'btn', onclick: (e) => { e.stopPropagation(); showAct({ type: 'off', item: g.id }); } }, 'Clear')
         : h('button', { class: 'btn', onclick: (e) => { e.stopPropagation(); showAct({ type: 'take', item: g.id }, cueAfterTake(g.id)); } }, 'Take')));
     if (g.id === st.cue) cueRow = row;
     return row;
@@ -298,11 +374,12 @@ function renderRundown() {
 
 function renderButtons() {
   const st = showState();
+  const multi = multiChannel();
   const button = (g, editable) => {
     const on = !!liveOn(g.id);
     return h('div', { class: `gbutton${on ? ' on' : ''}${g.id === st.cue ? ' cue' : ''}` },
       h('button', { class: 'gmain', onclick: () => showAct({ type: 'toggle', item: g.id }), title: on ? 'On air: click to take it off' : 'Click to put it on air' },
-        h('span', { class: 'gtake take-id', title: `Take ID ${g.take}` }, String(g.take || '')),
+        h('span', { class: 'gtop' }, h('span', { class: 'gtake take-id', title: `Take ID ${g.take}` }, String(g.take || '')), multi && chanTag(chanOf(g))),
         h('span', { class: 'glabel' }, itemLabel(g)),
         h('span', { class: 'gsub' }, on ? 'On air' : tplName(g.template))),
       editable
@@ -312,16 +389,43 @@ function renderButtons() {
   SH.buttons.replaceChildren(button(st.scorebug, false), ...st.buttons.map((g) => button(g, true)));
 }
 
+/** The lights for what's on air: each layer, and with more than one channel in use, a row for each channel. */
 function renderStrip() {
   const st = showState();
-  SH.strip.replaceChildren(...st.layers.map((l) => {
-    const live = st.live[l.id];
+  const used = channelsInUse();
+  const multi = used.length > 1;
+  const on = multi ? (c) => ` on ${chanName(c)}` : () => '';
+  const chips = (c) => st.layers.map((l) => {
+    const live = liveOnChannel(c)[l.id];
     const g = live && findItem(live.id);
-    return h('span', { class: `lchip${live ? ' on' : ''}`, title: live ? `${l.name}: ${g ? itemLabel(g) : tplName(live.template)}` : `${l.name}: nothing on air` },
+    return h('span', { class: `lchip${live ? ' on' : ''}`, title: live ? `${l.name}${on(c)}: ${g ? itemLabel(g) : tplName(live.template)}` : `${l.name}${on(c)}: nothing on air` },
       h('span', { class: `dot ${live ? 'live' : ''}` }),
       h('span', {}, l.name),
-      live && h('button', { class: 'x', title: `Clear the ${l.name.toLowerCase()}`, onclick: () => showAct({ type: 'clear', layer: l.id }) }, '×'));
+      live && h('button', { class: 'x', title: `Clear the ${l.name.toLowerCase()}${on(c)}`, onclick: () => showAct({ type: 'clear', layer: l.id, channel: c }) }, '×'));
+  });
+  SH.strip.classList.toggle('multi', multi);
+  if (!multi) return SH.strip.replaceChildren(...chips(1));
+  SH.strip.replaceChildren(...used.map((c) => {
+    const any = Object.keys(liveOnChannel(c)).length > 0;
+    return h('div', { class: 'lrow' },
+      h('span', { class: `lchan c${c}${c === pgmChannel ? ' sel' : ''}${any ? ' on' : ''}` },
+        h('button', { class: 'lchan-name', title: `Show ${chanName(c)} on Program`, onclick: () => viewChannel(c) }, chanName(c)),
+        any && h('button', { class: 'x', title: `Take everything on ${chanName(c)} off air`, onclick: () => showAct({ type: 'clear-all', channel: c }) }, '×')),
+      ...chips(c));
   }));
+}
+
+/** The Program monitor's heading: with more than one channel in use, which one it shows, and where that goes. */
+function renderPgmHead() {
+  const used = channelsInUse();
+  const tag = h('span', { class: 'mon-tag pgm' }, 'Program');
+  if (used.length < 2) return SH.pgmHead.replaceChildren(tag, h('span', { class: 'faint small' }, 'What the outputs show'));
+  const outs = outputsOn(pgmChannel);
+  SH.pgmHead.replaceChildren(tag,
+    h('div', { class: 'seg chan-tabs' }, used.map((c) => h('button', {
+      class: `c${c}${c === pgmChannel ? ' on' : ''}`, title: chanLabel(c), onclick: () => viewChannel(c),
+    }, Object.keys(liveOnChannel(c)).length ? h('span', { class: 'dot live' }) : null, chanName(c)))),
+    h('span', { class: 'faint small mon-outs', title: outs.join(', ') }, outs.length ? `${outs.length > 1 ? 'Outputs' : 'Output'}: ${outs.join(', ')}` : `No output shows ${chanName(pgmChannel)} yet`));
 }
 
 // ---- the keyboard, XPression style ----------------------------------------------------------
@@ -334,7 +438,7 @@ const KEYS = [
   ['Enter', 'Take the cued graphic, and stay on it'],
   ['+  or  Space', 'Take the cued graphic and move down the rundown'],
   ['−', 'Take the cued graphic off air'],
-  ['Shift −', 'Take everything off air'],
+  ['Shift −', 'Take everything off air (on every channel)'],
   ['↑  ↓', 'Move the cue up and down the rundown'],
   ['Home  End', 'Cue the first or last graphic'],
   ['E', 'Edit the cued graphic'],
@@ -455,7 +559,8 @@ function defaultsFor(t) {
 function openEditor(item, list) {
   closeEditor();
   const isNew = !item;
-  const g = item ? structuredClone(item) : { id: newId(), name: '', template: '', layer: 'lower-third', fields: {}, hold: 0, x: 0, y: 0, scale: 100 };
+  // A new graphic goes to the channel on the Program monitor (CG 1 until there's more than one).
+  const g = item ? structuredClone(item) : { id: newId(), name: '', template: '', channel: pgmChannel, layer: 'lower-third', fields: {}, hold: 0, x: 0, y: 0, scale: 100 };
   const overlay = h('div', { class: 'modal', onclick: (e) => { if (e.target === overlay) closeEditor(); } });
   const box = h('div', { class: 'modal-box editor' });
   overlay.append(box);
@@ -504,7 +609,10 @@ function renderEditor() {
   const save = async (andTake) => {
     try {
       await invoke('show', { action: { type: 'save', item: g, list: ed.list } });
-      if (andTake && !live) await invoke('show', { action: { type: 'take', item: g.id } });
+      if (andTake && !live) {
+        await invoke('show', { action: { type: 'take', item: g.id } });
+        viewChannel(chanOf(g));
+      }
       closeEditor();
       refresh();
     } catch (e) {
@@ -528,6 +636,7 @@ function renderEditor() {
         h('span', { class: 'faint small' }, 'Type it on the Show tab and press Enter to cue it'))),
     ...(t.fields || []).map((f) => fieldInput(f, g, changed)),
     h('h3', {}, 'On air'),
+    channelField(g),
     h('div', { class: 'field' }, h('label', {}, 'Layer'),
       h('select', { onchange: (e) => { g.layer = e.target.value; changed(); } }, showState().layers.map((l) => h('option', { value: l.id, selected: l.id === g.layer }, l.name)))),
     h('div', { class: 'field' }, h('label', {}, 'Clears itself after'),
@@ -572,6 +681,22 @@ function renderEditor() {
       !live && h('button', { class: 'btn', onclick: () => save(true) }, ed.isNew ? 'Add and take' : 'Save and take'),
       h('button', { class: 'btn primary', title: live ? 'It changes on air straight away' : undefined, onclick: () => save(false) }, ed.isNew ? 'Add' : live ? 'Save (changes it on air)' : 'Save')));
   renderEditorPreview();
+}
+
+/** The editor's Channel: which channel the graphic goes on air on, and which outputs show it. */
+function channelField(g) {
+  const help = h('div', { class: 'help' });
+  const say = () => {
+    const c = chanOf(g);
+    help.textContent = outputsOn(c).length ? '' : `No output shows ${chanName(c)} yet: pick it for an output on the Outputs tab.`;
+    help.hidden = !help.textContent;
+  };
+  say();
+  return h('div', { class: 'field' }, h('label', {}, 'Channel'),
+    h('div', {},
+      h('select', { style: { width: '100%' }, title: 'Which outputs it goes to: the ones showing this channel', onchange: (e) => { g.channel = Number(e.target.value); say(); } },
+        channelList().map((c) => h('option', { value: c.id, selected: c.id === chanOf(g) }, chanLabel(c.id)))),
+      help));
 }
 
 // What the template picker was last narrowed to, for the next time it opens.

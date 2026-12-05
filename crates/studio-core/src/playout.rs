@@ -1,5 +1,5 @@
 //! The show: graphics prepared in a rundown or on buttons, and what's on air
-//! on each layer.
+//! on each channel and layer.
 //!
 //! A graphic is a template plus the values for its fields. Taking one puts it
 //! on its layer (replacing what was there); each layer holds one graphic at a
@@ -7,6 +7,10 @@
 //! next; taking the cued rundown graphic moves the cue down the list (unless
 //! asked to stay, like XPression's Read). A graphic can clear itself after a
 //! number of seconds.
+//!
+//! There are [`CHANNELS`] channels, CG 1 to CG 4 (XPression's framebuffers):
+//! each has its own set of layers, and each graphic goes to one of them.
+//! Outputs choose which channel they show.
 //!
 //! Every graphic has a Take ID, a number the operator can type to recall it
 //! (XPression's Fast Recall), unique across the scorebug, rundown and buttons.
@@ -38,8 +42,40 @@ pub const SCOREBUG_TEMPLATE: &str = "basketball-bold";
 /// The highest Take ID (five digits).
 pub const MAX_TAKE: u32 = 99_999;
 
+/// How many channels there are: CG 1 to CG 4.
+pub const CHANNELS: u32 = 4;
+
 pub fn is_layer(id: &str) -> bool {
     LAYERS.iter().any(|(l, _)| *l == id)
+}
+
+pub fn is_channel(n: u32) -> bool {
+    (1..=CHANNELS).contains(&n)
+}
+
+/// What a channel is called: "CG 1".
+pub fn channel_name(n: u32) -> String {
+    format!("CG {n}")
+}
+
+/// The key a channel's layer is kept under in [`Playout::live`]: CG 1's are
+/// the layer alone (as before there were channels, so settings read either
+/// way), the others "2:lower-third".
+pub fn slot(channel: u32, layer: &str) -> String {
+    if channel <= 1 {
+        layer.to_string()
+    } else {
+        format!("{channel}:{layer}")
+    }
+}
+
+/// The channel and layer a key names, if it names a real one.
+pub fn parse_slot(key: &str) -> Option<(u32, &str)> {
+    let (channel, layer) = match key.split_once(':') {
+        Some((c, l)) => (c.parse().ok()?, l),
+        None => (1, key),
+    };
+    (is_channel(channel) && is_layer(layer)).then_some((channel, layer))
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -55,6 +91,9 @@ pub struct Graphic {
     pub name: String,
     #[serde(deserialize_with = "lenient")]
     pub template: String,
+    /// The channel it goes on air on (1 to [`CHANNELS`]).
+    #[serde(deserialize_with = "lenient")]
+    pub channel: u32,
     #[serde(deserialize_with = "lenient")]
     pub layer: String,
     /// Values for the template's fields; missing ones use the template's defaults.
@@ -79,6 +118,7 @@ impl Default for Graphic {
             take: 0,
             name: String::new(),
             template: String::new(),
+            channel: 1,
             layer: "lower-third".into(),
             fields: BTreeMap::new(),
             hold: 0,
@@ -97,6 +137,15 @@ fn next_free(used: &std::collections::BTreeSet<u32>) -> u32 {
         return next;
     }
     (1..=MAX_TAKE).find(|t| !used.contains(t)).unwrap_or(MAX_TAKE)
+}
+
+/// A channel an action names: 0 (every channel) or a real one.
+fn check_channel(n: u32) -> Result<(), String> {
+    if n == 0 || is_channel(n) {
+        Ok(())
+    } else {
+        Err(format!("There's no {} (the channels are {} to {}).", channel_name(n), channel_name(1), channel_name(CHANNELS)))
+    }
 }
 
 /// Text from the app or a phone: no control characters but line breaks, and not too long.
@@ -122,6 +171,9 @@ impl Graphic {
         }
         self.name = clean_text(&self.name, 80);
         self.template = clean_text(&self.template, 80);
+        if !is_channel(self.channel) {
+            self.channel = 1;
+        }
         if !is_layer(&self.layer) {
             self.layer = Graphic::default().layer;
         }
@@ -174,7 +226,7 @@ pub struct Playout {
     /// The rundown graphic Take puts on air next.
     #[serde(deserialize_with = "lenient")]
     pub cue: String,
-    /// On air, by layer.
+    /// On air, by channel and layer (keyed by [`slot`]).
     #[serde(deserialize_with = "lenient")]
     pub live: BTreeMap<String, Live>,
     #[serde(deserialize_with = "lenient")]
@@ -203,8 +255,17 @@ pub enum PlayoutAction {
     },
     /// On air if it isn't, off if it is (buttons).
     Toggle { item: String },
-    Clear { layer: String },
-    ClearAll,
+    /// Clear a layer on one channel, or on every channel (channel 0).
+    Clear {
+        layer: String,
+        #[serde(default)]
+        channel: u32,
+    },
+    /// Clear one channel, or every channel (channel 0).
+    ClearAll {
+        #[serde(default)]
+        channel: u32,
+    },
     /// Make a graphic the one Take puts on air next (any graphic, by id or Take ID).
     Cue { item: String },
     /// Move the cue down or up the rundown.
@@ -250,11 +311,17 @@ impl Playout {
             }
         }
         self.assign_takes();
-        self.live.retain(|layer, l| is_layer(layer) && !l.graphic.template.is_empty());
-        for (layer, l) in self.live.iter_mut() {
+        // Each graphic on air knows its channel and layer from where it's kept.
+        for (key, mut l) in std::mem::take(&mut self.live) {
+            let Some((channel, layer)) = parse_slot(&key) else { continue };
+            if l.graphic.template.is_empty() {
+                continue;
+            }
             l.graphic.normalize();
-            l.graphic.layer = layer.clone();
+            l.graphic.channel = channel;
+            l.graphic.layer = layer.to_string();
             self.serial = self.serial.max(l.serial);
+            self.live.insert(slot(channel, layer), l);
         }
         if self.find(&self.cue).is_none() {
             self.cue = self.rundown.first().map(|g| g.id.clone()).unwrap_or_default();
@@ -347,13 +414,13 @@ impl Playout {
         self.cue = self.rundown[i].id.clone();
     }
 
-    /// The layer a graphic is on air on, if it is.
-    pub fn live_layer(&self, id: &str) -> Option<&str> {
+    /// Where a graphic is on air (its [`slot`]), if it is.
+    pub fn live_slot(&self, id: &str) -> Option<&str> {
         self.live.iter().find(|(_, l)| l.graphic.id == id).map(|(k, _)| k.as_str())
     }
 
     pub fn is_live(&self, id: &str) -> bool {
-        self.live_layer(id).is_some()
+        self.live_slot(id).is_some()
     }
 
     /// Put a graphic on air. Taking the cued rundown graphic moves the cue to
@@ -362,7 +429,7 @@ impl Playout {
         let (list, g) = self.find(id).ok_or("That graphic isn't in the show any more.")?;
         let g = g.clone();
         self.serial += 1;
-        self.live.insert(g.layer.clone(), Live { graphic: g.clone(), serial: self.serial, since: now });
+        self.live.insert(slot(g.channel, &g.layer), Live { graphic: g.clone(), serial: self.serial, since: now });
         if !stay && list == List::Rundown && self.cue == g.id {
             let i = self.rundown.iter().position(|x| x.id == g.id).unwrap_or(0);
             if let Some(next) = self.rundown.get(i + 1) {
@@ -384,24 +451,29 @@ impl Playout {
             }
             PlayoutAction::Off { item } => {
                 let id = self.named(item)?;
-                if let Some(layer) = self.live_layer(&id).map(str::to_string) {
-                    self.live.remove(&layer);
+                if let Some(key) = self.live_slot(&id).map(str::to_string) {
+                    self.live.remove(&key);
                 }
             }
             PlayoutAction::Toggle { item } => {
                 let id = self.named(item)?;
-                match self.live_layer(&id) {
-                    Some(layer) => {
-                        let layer = layer.to_string();
-                        self.live.remove(&layer);
+                match self.live_slot(&id) {
+                    Some(key) => {
+                        let key = key.to_string();
+                        self.live.remove(&key);
                     }
                     None => self.take(&id, true, now)?,
                 }
             }
-            PlayoutAction::Clear { layer } => {
-                self.live.remove(layer);
+            PlayoutAction::Clear { layer, channel } => {
+                check_channel(*channel)?;
+                let on = |c: u32| *channel == 0 || c == *channel;
+                self.live.retain(|key, _| !parse_slot(key).is_some_and(|(c, l)| l == layer && on(c)));
             }
-            PlayoutAction::ClearAll => self.live.clear(),
+            PlayoutAction::ClearAll { channel } => {
+                check_channel(*channel)?;
+                self.live.retain(|key, _| *channel != 0 && !parse_slot(key).is_some_and(|(c, _)| c == *channel));
+            }
             PlayoutAction::Cue { item } => {
                 if item.trim().is_empty() {
                     return Err("Say which graphic to cue.".into());
@@ -447,14 +519,15 @@ impl Playout {
                         }
                     }
                 }
-                // On air: change it in place, or move it if its layer changed.
-                if let Some(layer) = self.live_layer(&g.id).map(str::to_string) {
-                    let l = self.live.remove(&layer).unwrap_or_default();
-                    let serial = if layer == g.layer { l.serial } else {
+                // On air: change it in place, or move it if its channel or layer changed.
+                if let Some(key) = self.live_slot(&g.id).map(str::to_string) {
+                    let l = self.live.remove(&key).unwrap_or_default();
+                    let to = slot(g.channel, &g.layer);
+                    let serial = if key == to { l.serial } else {
                         self.serial += 1;
                         self.serial
                     };
-                    self.live.insert(g.layer.clone(), Live { graphic: g, serial, since: l.since });
+                    self.live.insert(to, Live { graphic: g, serial, since: l.since });
                 }
             }
             PlayoutAction::Remove { item } => {
@@ -500,26 +573,40 @@ impl Playout {
         self.live.len() != before
     }
 
-    /// What's on air, for the graphics runtime. `scorebug_place` moves and
-    /// scales the scorebug (its position from the score controls).
-    /// `epoch_base` turns the times graphics went on air into wall-clock
-    /// times (ms since 1970), for countdowns that started when they were taken.
+    /// What's on air, for the graphics runtime: each channel's graphics by
+    /// layer, `{ "channels": { "1": { "lower-third": {...} }, "2": {} ... } }`.
+    /// `scorebug_place` moves and scales the scorebug (its position from the
+    /// score controls). `epoch_base` turns the times graphics went on air
+    /// into wall-clock times (ms since 1970), for countdowns that started
+    /// when they were taken.
     pub fn program(&self, scorebug_place: (i32, i32, u32), epoch_base: u64) -> Value {
         let layers: Vec<Value> = LAYERS.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
-        let mut live = serde_json::Map::new();
-        for (layer, l) in &self.live {
+        let mut channels: BTreeMap<u32, serde_json::Map<String, Value>> = (1..=CHANNELS).map(|c| (c, serde_json::Map::new())).collect();
+        for (key, l) in &self.live {
+            let Some((channel, layer)) = parse_slot(key) else { continue };
             let g = &l.graphic;
             let (x, y, scale) = if g.id == SCOREBUG {
                 (g.x + scorebug_place.0, g.y + scorebug_place.1, (g.scale as u64 * scorebug_place.2 as u64 / 100) as u32)
             } else {
                 (g.x, g.y, g.scale)
             };
-            live.insert(
-                layer.clone(),
+            channels.entry(channel).or_default().insert(
+                layer.to_string(),
                 json!({ "id": g.id, "serial": l.serial, "template": g.template, "fields": g.fields, "x": x, "y": y, "scale": scale, "since": epoch_base + l.since }),
             );
         }
-        json!({ "layers": layers, "live": live })
+        let channels: serde_json::Map<String, Value> = channels.into_iter().map(|(c, live)| (c.to_string(), Value::Object(live))).collect();
+        json!({ "layers": layers, "channels": channels })
+    }
+
+    /// What's on air, for the app: each channel's graphics by layer.
+    pub fn on_air(&self) -> Value {
+        let mut channels: serde_json::Map<String, Value> = (1..=CHANNELS).map(|c| (c.to_string(), json!({}))).collect();
+        for (key, l) in &self.live {
+            let Some((channel, layer)) = parse_slot(key) else { continue };
+            channels[&channel.to_string()][layer] = json!({ "id": l.graphic.id, "serial": l.serial, "template": l.graphic.template });
+        }
+        Value::Object(channels)
     }
 }
 
@@ -568,9 +655,9 @@ mod tests {
         assert!(!p.is_live("btn"));
         p.act(&PlayoutAction::Take { item: "a".into(), stay: false }, 0).unwrap();
         p.act(&PlayoutAction::Take { item: "c".into(), stay: false }, 0).unwrap();
-        p.act(&PlayoutAction::Clear { layer: "fullscreen".into() }, 0).unwrap();
+        p.act(&PlayoutAction::Clear { layer: "fullscreen".into(), channel: 0 }, 0).unwrap();
         assert!(p.is_live("a") && !p.is_live("c"));
-        p.act(&PlayoutAction::ClearAll, 0).unwrap();
+        p.act(&PlayoutAction::ClearAll { channel: 0 }, 0).unwrap();
         assert!(p.live.is_empty());
         assert!(p.act(&PlayoutAction::Take { item: "nope".into(), stay: false }, 0).is_err());
     }
@@ -640,9 +727,10 @@ mod tests {
         let mut p = show();
         p.act(&PlayoutAction::Take { item: SCOREBUG.into(), stay: false }, 0).unwrap();
         let prog = p.program((10, -808, 80), 1_000_000);
-        assert_eq!(prog["live"]["scorebug"]["template"], SCOREBUG_TEMPLATE);
-        assert_eq!(prog["live"]["scorebug"]["y"], -808);
-        assert_eq!(prog["live"]["scorebug"]["scale"], 80);
+        assert_eq!(prog["channels"]["1"]["scorebug"]["template"], SCOREBUG_TEMPLATE);
+        assert_eq!(prog["channels"]["1"]["scorebug"]["y"], -808);
+        assert_eq!(prog["channels"]["1"]["scorebug"]["scale"], 80);
+        assert_eq!(prog["channels"]["2"], json!({}), "every channel is there, empty or not");
         assert_eq!(prog["layers"].as_array().unwrap().len(), LAYERS.len());
     }
 
@@ -712,6 +800,83 @@ mod tests {
         let e = p.act(&PlayoutAction::Cue { item: "77".into() }, 0).unwrap_err();
         assert_eq!(e, "There's no Take ID 77.");
         assert!(p.act(&PlayoutAction::Remove { item: String::new() }, 0).is_err(), "removing needs a graphic named");
+    }
+
+    #[test]
+    fn each_channel_has_its_own_layers() {
+        let mut p = show();
+        let mut b = g("b", "lower-third");
+        b.channel = 2;
+        p.act(&PlayoutAction::Save { item: b, list: String::new() }, 0).unwrap();
+        // A lower third on CG 1 and another on CG 2, on air together.
+        p.act(&PlayoutAction::Take { item: "a".into(), stay: false }, 0).unwrap();
+        p.act(&PlayoutAction::Take { item: "b".into(), stay: false }, 0).unwrap();
+        assert_eq!(p.live["lower-third"].graphic.id, "a", "CG 1 is kept as before channels");
+        assert_eq!(p.live["2:lower-third"].graphic.id, "b");
+        let prog = p.program((0, 0, 100), 0);
+        assert_eq!(prog["channels"]["1"]["lower-third"]["id"], "a");
+        assert_eq!(prog["channels"]["2"]["lower-third"]["id"], "b");
+        assert_eq!(p.on_air()["2"]["lower-third"]["id"], "b");
+        // Clearing a layer on one channel leaves the other.
+        p.act(&PlayoutAction::Clear { layer: "lower-third".into(), channel: 2 }, 0).unwrap();
+        assert!(p.is_live("a") && !p.is_live("b"));
+        // A channel clears on its own; with no channel, everything clears.
+        p.act(&PlayoutAction::Take { item: "b".into(), stay: false }, 0).unwrap();
+        p.act(&PlayoutAction::Take { item: "c".into(), stay: false }, 0).unwrap();
+        p.act(&PlayoutAction::ClearAll { channel: 1 }, 0).unwrap();
+        assert!(!p.is_live("a") && !p.is_live("c") && p.is_live("b"));
+        p.act(&PlayoutAction::Take { item: "a".into(), stay: false }, 0).unwrap();
+        p.act(&PlayoutAction::Clear { layer: "lower-third".into(), channel: 0 }, 0).unwrap();
+        assert!(p.live.is_empty(), "a layer with no channel clears on every channel");
+        let e = p.act(&PlayoutAction::ClearAll { channel: 7 }, 0).unwrap_err();
+        assert_eq!(e, "There's no CG 7 (the channels are CG 1 to CG 4).");
+        // Buttons and Off work on whichever channel a graphic is on.
+        p.act(&PlayoutAction::Toggle { item: "b".into() }, 0).unwrap();
+        assert!(p.live.contains_key("2:lower-third"));
+        p.act(&PlayoutAction::Off { item: "b".into() }, 0).unwrap();
+        assert!(p.live.is_empty());
+    }
+
+    #[test]
+    fn saving_moves_a_live_graphic_to_its_new_channel() {
+        let mut p = show();
+        p.act(&PlayoutAction::Take { item: "a".into(), stay: false }, 0).unwrap();
+        let serial = p.live["lower-third"].serial;
+        let mut a = p.rundown[0].clone();
+        a.channel = 3;
+        p.act(&PlayoutAction::Save { item: a.clone(), list: String::new() }, 0).unwrap();
+        assert!(!p.live.contains_key("lower-third"));
+        assert!(p.live["3:lower-third"].serial > serial, "off one channel and on the other");
+        assert_eq!(p.live["3:lower-third"].graphic.channel, 3);
+        // A channel that doesn't exist is CG 1.
+        a.channel = 9;
+        p.act(&PlayoutAction::Save { item: a, list: String::new() }, 0).unwrap();
+        assert_eq!(p.rundown[0].channel, 1);
+        assert!(p.live.contains_key("lower-third"));
+    }
+
+    #[test]
+    fn channels_read_from_settings() {
+        let mut p: Playout = serde_json::from_value(json!({
+            "rundown": [{ "id": "a", "template": "t", "channel": 2 }, { "id": "b", "template": "t", "channel": "two" }, { "id": "c", "template": "t", "channel": 5 }],
+            "live": {
+                "lower-third": { "graphic": { "id": "x", "template": "t", "channel": 3 }, "serial": 2 },
+                "3:fullscreen": { "graphic": { "id": "y", "template": "t" }, "serial": 9 },
+                "1:bug": { "graphic": { "id": "z", "template": "t" } },
+                "9:bug": { "graphic": { "id": "w", "template": "t" } },
+                "2:nowhere": { "graphic": { "id": "v", "template": "t" } },
+            },
+        }))
+        .unwrap();
+        p.normalize();
+        assert_eq!(p.rundown.iter().map(|g| g.channel).collect::<Vec<_>>(), vec![2, 1, 1]);
+        // Where a graphic is kept says its channel; CG 1's keys are the layer alone.
+        assert_eq!(p.live.keys().collect::<Vec<_>>(), vec!["3:fullscreen", "bug", "lower-third"]);
+        assert_eq!((p.live["lower-third"].graphic.channel, p.live["3:fullscreen"].graphic.channel), (1, 3));
+        assert_eq!(p.serial, 9);
+        assert_eq!(parse_slot("4:ticker"), Some((4, "ticker")));
+        assert_eq!(parse_slot("0:ticker"), None);
+        assert_eq!(slot(1, "ticker"), "ticker");
     }
 
     #[test]

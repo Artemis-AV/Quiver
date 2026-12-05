@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 use studio_core::migrate::from_overlay_relay;
-use studio_core::playout::{Playout, PlayoutAction, SCOREBUG};
+use studio_core::playout::{channel_name, Playout, PlayoutAction, CHANNELS, SCOREBUG};
 use studio_core::scoreboard::{is_logo_name, Position};
 use studio_core::settings::{Feed, FeedErrors, Settings};
 use studio_core::{Action, Scoreboard, Side};
@@ -193,12 +193,7 @@ impl Studio {
             platform: self.platform.clone(),
             previews: self.previews.clone(),
             rtmp: self.rtmp.lock().unwrap().clone(),
-            graphics: Arc::new(move |only: &[String]| {
-                program.as_ref().map(|(base, token)| {
-                    let layers = if only.is_empty() { String::new() } else { format!("&layers={}", only.join(",")) };
-                    format!("{base}/gfx/program.html?t={token}{layers}")
-                })
-            }),
+            graphics: Arc::new(move |channel: u32, only: &[String]| program.as_ref().map(|(base, token)| crate::gfx::program_page(base, token, channel, only))),
             ndi_lib: s.ndi_lib_path.clone(),
         }
     }
@@ -528,15 +523,15 @@ impl Studio {
         drop(sb);
         let feeds: Vec<Value> = self.feed_statuses().into_iter().map(|(id, st)| json!({ "id": id, "status": st })).collect();
         let p = self.playout.lock().unwrap();
-        let live: serde_json::Map<String, Value> =
-            p.live.iter().map(|(layer, l)| (layer.clone(), json!({ "id": l.graphic.id, "serial": l.serial, "template": l.graphic.template }))).collect();
         let show = json!({
             "rundown": p.rundown,
             "buttons": p.buttons,
             "scorebug": p.scorebug,
             "cue": p.cue,
-            "live": live,
+            // On air, by channel and then layer.
+            "live": p.on_air(),
             "layers": studio_core::playout::LAYERS.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
+            "channels": (1..=CHANNELS).map(|c| json!({ "id": c, "name": channel_name(c) })).collect::<Vec<_>>(),
         });
         drop(p);
         let graphics = self.graphics_link().map(|(base, token)| json!({ "base": base, "token": token }));

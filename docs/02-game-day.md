@@ -78,6 +78,7 @@ Under a minute, the clock shows tenths of a second (*59.8*), the way gym clocks 
 The **On the scorebug** card changes what the scorebug shows and where it is:
 
 - **Look**: which scorebug design to use: the standard one, or the Slate, Glass, Edge or Ivory look ([pictures of them all](08-templates.md#looks)). The current sport's designs come first, and the other sports' are under **Other sports**. When you change the sport, the scorebug changes to the new sport's design in the same look. Designs you make yourself in the [designer](06-designing-graphics.md) show up here too.
+- **Channel** (once you use more than one [channel](03-running-the-show.md#channels)): which channel the scorebug goes to, so which outputs show it.
 - **Caption**: a line of text above the scorebug, like *Timeout Hornets*, *Senior night* or *Live from Valley Center*. Turn on **Show the caption** to put it on air. It slides up from behind the scorebug.
 - **Fouls** (basketball) and **Shot clock** or **Play clock**: whether the scorebug shows them.
 - **Bottom**, **Top**, **Middle**: where the scorebug sits in the picture.
@@ -85,7 +86,7 @@ The **On the scorebug** card changes what the scorebug shows and where it is:
 
 ## Putting the scorebug on air
 
-The big button on the right puts the scorebug on air: **Put the scorebug on air**. It wipes in on every output, and the button turns red: **ON AIR — click to take it off**. The **Scorebug** button on the Show tab is the same switch, so you can use either.
+The big button on the right puts the scorebug on air: **Put the scorebug on air**. It wipes in on the outputs, and the button turns red: **ON AIR — click to take it off**. The **Scorebug** button on the Show tab is the same switch, so you can use either.
 
 Above it, **Output** shows exactly what the first output is sending (pick another output in the menu next to the heading, if you have several). It only shows a picture while that output is on (sending NDI, SRT, RTMP or to a display). Under the picture are the output's status lights: how many receivers are watching, and the frame rate going out.
 
@@ -156,8 +157,8 @@ http://<your Mac's address>:18120/api/action?key=<the key from the phone link>
 | Take a graphic off air | `{"type":"off","item":"12"}` |
 | On if it's off, off if it's on | `{"type":"toggle","item":"5"}` |
 | Cue a graphic | `{"type":"cue","item":"12"}`, `{"type":"cue-next"}`, `{"type":"cue-previous"}` |
-| Clear a layer | `{"type":"clear","layer":"lower-third"}` (`scorebug`, `bug`, `bug2`, `ticker`, `lower-third`, `fullscreen`) |
-| Clear everything | `{"type":"clear-all"}` |
+| Clear a layer | `{"type":"clear","layer":"lower-third"}` (`scorebug`, `bug`, `bug2`, `ticker`, `lower-third`, `fullscreen`) on every [channel](03-running-the-show.md#channels); add `"channel":2` to clear it on CG 2 only |
+| Clear everything | `{"type":"clear-all"}`, or `{"type":"clear-all","channel":2}` for everything on CG 2 |
 
 **Scorebug settings** (`/api/scoreboard`) take the same settings the Game tab changes, like `{"caption":"Timeout Hornets","show":{"caption":true}}` or `{"sport":"football"}`.
 

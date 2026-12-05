@@ -13,7 +13,8 @@
 <div id="stage"></div>
 <script src="ogfx.js"></script>
 <script>
-  // The show's graphics, as an output captures them: follows the app's program.
+  // The show's graphics, as an output captures them: follows one channel of
+  // the app's program (CG 1 unless ?channel= says another).
   (function () {
     const q = new URLSearchParams(location.search);
     const t = encodeURIComponent(q.get('t') || '');
@@ -21,6 +22,7 @@
     const stage = new OGFX.Stage(document.getElementById('stage'), {
       width: 1920,
       height: 1080,
+      channel: Number(q.get('channel')) || 1,
       layers: only,
       media: (name) => '/media/' + encodeURIComponent(name) + '?t=' + t,
     });

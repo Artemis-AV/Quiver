@@ -4,7 +4,7 @@
 
 use crate::fields::Field;
 use crate::lenient::{clean_text, is_hex_color, lenient, random_hex};
-use crate::playout::{is_layer, Live, Playout};
+use crate::playout::{is_channel, is_layer, Live, Playout};
 use crate::scoreboard::ScoreboardConfig;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -44,11 +44,14 @@ pub struct Layer {
     /// For the graphics: only these of the show's layers (all when empty).
     #[serde(deserialize_with = "lenient")]
     pub only: Vec<String>,
+    /// For the graphics: which channel (CG 1 to CG 4).
+    #[serde(deserialize_with = "lenient")]
+    pub channel: u32,
 }
 
 impl Default for Layer {
     fn default() -> Self {
-        Layer { id: new_id(), kind: LayerKind::Graphics, name: String::new(), url: String::new(), visible: true, only: Vec::new() }
+        Layer { id: new_id(), kind: LayerKind::Graphics, name: String::new(), url: String::new(), visible: true, only: Vec::new(), channel: 1 }
     }
 }
 
@@ -180,6 +183,9 @@ impl Feed {
             l.url = l.url.trim().to_string();
             l.only.retain(|x| is_layer(x));
             l.only.dedup();
+            if !is_channel(l.channel) {
+                l.channel = 1;
+            }
         }
         self.ndi_groups = clean_text(&self.ndi_groups, 200);
         if self.srt_port == 0 {
@@ -592,6 +598,18 @@ mod tests {
         assert_eq!(s.rtmp_port, 1935);
         assert_eq!(s.updates.repo, DEFAULT_REPO);
         assert_eq!(s.phone.key.len(), 24);
+    }
+
+    #[test]
+    fn graphics_layers_show_a_channel() {
+        let mut s: Settings = serde_json::from_value(json!({
+            "feeds": [{ "name": "Board", "layers": [{ "kind": "graphics" }, { "kind": "graphics", "channel": 3 }, { "kind": "graphics", "channel": 9 }] }],
+        }))
+        .unwrap();
+        s.normalize();
+        // Settings from before channels show CG 1.
+        assert_eq!(s.feeds[0].layers.iter().map(|l| l.channel).collect::<Vec<_>>(), vec![1, 3, 1]);
+        assert_eq!(Feed::default().layers[0].channel, 1);
     }
 
     #[test]
