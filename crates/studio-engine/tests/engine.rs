@@ -15,7 +15,7 @@ use std::io::BufRead;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use studio_core::playout::{Graphic, PlayoutAction};
-use studio_core::settings::Feed;
+use studio_core::settings::{Feed, Layer};
 use studio_core::{Action, Side};
 use studio_engine::platform::{EncodedSink, Encoder, Platform, WebLayer};
 use studio_engine::soft::SoftPlatform;
@@ -31,9 +31,13 @@ impl Platform for TestPlatform {
     }
 
     fn web_layer(&self, url: &str, width: u32, height: u32, _fps: f64) -> Result<Arc<dyn WebLayer>, String> {
+        OPENED.lock().unwrap().push(url.to_string());
         StandIn::open(url, width, height)
     }
 }
+
+/// Every page the outputs opened, in order.
+static OPENED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Follows the program over the graphics server's events, like the real page.
 struct StandIn {
@@ -300,6 +304,47 @@ fn scorebug_over_srt_and_rtmp_with_phone_control() {
     assert_eq!(saved["feeds"][0]["srtPort"], new_port);
     assert_eq!(saved["feeds"][0]["layers"][0]["channel"], 2);
     assert_eq!(saved["playout"]["scorebug"]["channel"], 2);
+}
+
+#[test]
+fn an_output_can_show_two_channels() {
+    if !have("ffmpeg", "-version") || !have("srt-live-transmit", "-version") {
+        eprintln!("skipping: needs ffmpeg and srt-live-transmit");
+        return;
+    }
+    let dir = tmp("two-channels");
+    let srt_port = free_port(true);
+    // CG 1's scorebug layer only, behind all of CG 2.
+    let layers = vec![
+        Layer { channel: 1, only: vec!["scorebug".into()], ..Layer::default() },
+        Layer { channel: 2, ..Layer::default() },
+    ];
+    let mut feed = Feed { name: "Board".into(), ndi: false, srt: true, srt_port, background: "#00ff00".into(), layers, ..Feed::default() };
+    feed.normalize();
+    let settings = json!({ "feeds": [feed], "phone": { "enabled": false, "port": free_port(false) } });
+    std::fs::write(dir.join("settings.json"), settings.to_string()).unwrap();
+    let studio = Studio::start(Arc::new(TestPlatform), Paths::at(&dir), "2.0.0");
+    assert!(wait_for(10, || studio.feed_statuses().first().is_some_and(|(_, s)| s.layers.len() == 2 && s.layers.iter().all(|l| l.status == "Showing"))));
+    let opened = OPENED.lock().unwrap().clone();
+    assert!(opened.iter().any(|u| u.contains("&channel=1&layers=scorebug")), "{opened:?}");
+    assert!(opened.iter().any(|u| u.contains("&channel=2") && !u.contains("layers=")), "{opened:?}");
+
+    // The scorebug shows on this output from CG 1 or CG 2, but not from CG 3.
+    let srt = format!("srt://127.0.0.1:{srt_port}?mode=caller&latency=120");
+    let bar_drawn = |studio: &Studio| {
+        std::thread::sleep(Duration::from_millis(1200));
+        let frame = grab(&srt, 1920, 1080).expect("an SRT frame");
+        (300..1600).step_by(50).map(|x| px(&frame, 1920, x, 968)).filter(|p| !(p[1] > 200 && p[0] < 60)).count() > 20 && studio.feed_statuses()[0].1.running
+    };
+    studio.act(&Action::OnAir { on: true }).unwrap();
+    assert!(bar_drawn(&studio), "the scorebug from CG 1");
+    for (channel, shown) in [(2, true), (3, false), (1, true)] {
+        let mut bug = studio.settings().playout.scorebug.clone();
+        bug.channel = channel;
+        studio.show(&PlayoutAction::Save { item: bug, list: String::new() }).unwrap();
+        assert_eq!(bar_drawn(&studio), shown, "the scorebug on CG {channel}");
+    }
+    studio.shutdown();
 }
 
 #[test]
