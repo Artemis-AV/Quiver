@@ -2,6 +2,8 @@
 //! `Overlay-Studio-<version>-mac-arm64.zip` (and its `.sha256`), which the
 //! release workflow publishes. Installing downloads and checks it, then a
 //! small script swaps the app bundle once the app has quit, and reopens it.
+//! Releases don't carry a Windows build yet, so on Windows there's never an
+//! update to offer.
 
 use crate::paths::Paths;
 use serde::Serialize;
@@ -73,6 +75,10 @@ pub fn pick_release(releases: &Value, current: &str) -> Result<Option<Release>, 
         let n = a["name"].as_str().unwrap_or("").to_ascii_lowercase();
         n.ends_with("-mac-arm64.zip") || n.ends_with("-mac-universal.zip")
     });
+    // Releases only carry the Mac app so far: Windows has nothing to update to.
+    if cfg!(windows) {
+        return Ok(None);
+    }
     let name = zip.and_then(|a| a["name"].as_str()).map(str::to_string);
     let checksum = name.as_ref().and_then(|n| assets.iter().find(|a| a["name"].as_str() == Some(&format!("{n}.sha256"))));
     Ok(Some(Release {

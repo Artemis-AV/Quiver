@@ -8,7 +8,7 @@ A Mac app for live sports graphics, in the spirit of Ross XPression and NewBlue 
 
 It reads the score itself: point a camera or capture card at the gym's scoreboard (or use an NDI source, a recording, or ScoreSight's feed), draw a box around each number, and the scorebug follows the board. Buttons in the app, or on any phone on the network, keep score when there's no board to read.
 
-Overlay Studio 2 is a native Mac app written in Rust. Up to version 1.2 it was an Electron app, called Overlay Relay up to 1.1.
+Overlay Studio 2 is a native Mac app written in Rust, with a Windows version in testing. Up to version 1.2 it was an Electron app, called Overlay Relay up to 1.1.
 
 **New to it?** [The guide](docs/README.md) explains everything step by step, from putting the first scorebug on air to designing your own graphics, for someone who's never done either.
 
@@ -22,6 +22,8 @@ Overlay Studio 2 is a native Mac app written in Rust. Up to version 1.2 it was a
 Requires an Apple Silicon Mac running macOS 13 or later.
 
 Already using Overlay Relay or Overlay Studio 1.x? It updates itself to version 2 like any other update (see [Updates](#updates)).
+
+**On Windows** (11, or 10 from version 1903; 64-bit), the test build is a folder with `Overlay Studio.exe` and `WebView2Loader.dll`: keep them together and run the exe. It does everything the Mac version does, but doesn't update itself yet. [Overlay Studio on Windows](docs/10-windows.md) has the details.
 
 ## The show
 
@@ -154,18 +156,19 @@ The streaming tests need `ffmpeg` and `srt-live-transmit` (`brew install ffmpeg 
 
 The window also runs in an ordinary browser against the real engine, with no Mac needed: `cargo run --release -p studio-engine --example ui_server`, then open http://127.0.0.1:18700/. The guide's pictures are made from it: `python3 scripts/docs_pictures.py` (it needs Playwright; see the script).
 
-It also builds for Windows 11 (x64), to try the interface there: the Show, Design and Game tabs and the monitors work, while outputs, cameras and the reader say they aren't on Windows yet. Settings live in `%APPDATA%\Overlay Studio`. It cross-builds with MinGW: `cargo build --release -p overlay-studio --target x86_64-pc-windows-gnu`, with `x86_64-w64-mingw32-gcc` as the linker.
+It also builds for Windows 11 and 10 (x64, tested on 11), where everything works: outputs (NDI, SRT, RTMP and displays), web overlays, the reader with cameras, capture cards and video files, and text recognition. Settings live in `%APPDATA%\Overlay Studio`. It cross-builds with MinGW: `cargo build --release -p overlay-studio --target x86_64-pc-windows-gnu`, with `x86_64-w64-mingw32-gcc` as the linker (and `x86_64-w64-mingw32-g++`, `-ar` and `-windres` for the C, C++ and resource parts). Ship `WebView2Loader.dll` from the same target folder next to the exe. The Windows code (`crates/studio-win`) only builds for Windows, apart from its plain helpers, which test everywhere.
 
 ## How it works
 
 - **Engine** (`crates/studio-engine`): each output runs on its own thread at its frame rate. A frame is put together only when something changed; outputs keep getting the last one.
 - **Show** (`crates/studio-core/src/playout.rs`): the rundown, buttons, channels and layers, and what's on air on each. Each output's page follows one channel (`program.html?channel=2`).
-- **Graphics** (`app/ui/gfx`): templates are JSON (positioned text, shapes, pictures, tickers and rotators, with bindings like `{game.home.score}` and in, out and change animations), drawn as animated HTML by a small runtime (`ogfx.js`). The same runtime draws the app's monitors and the page each output captures through WebKit; that page follows the show over events from the engine's graphics server, which only this Mac can reach (`crates/studio-engine/src/gfx.rs`).
+- **Graphics** (`app/ui/gfx`): templates are JSON (positioned text, shapes, pictures, tickers and rotators, with bindings like `{game.home.score}` and in, out and change animations), drawn as animated HTML by a small runtime (`ogfx.js`). The same runtime draws the app's monitors and the page each output captures through WebKit (WebView2 on Windows); that page follows the show over events from the engine's graphics server, which only this computer can reach (`crates/studio-engine/src/gfx.rs`).
 - **Frames** (`crates/studio-render`): the captured pages are stacked, and each output gets the format it needs: straight alpha for NDI, the background color for encoders and displays, black-and-white for a key.
-- **SRT and RTMP** (`crates/studio-stream`): an MPEG-TS muxer and an SRT listener (the HSv5 handshake with SYN cookies, timestamp-based delivery, retransmission, keepalives and passphrase encryption, as libsrt does them; tested against libsrt receivers, including with 5% packet loss), and a play-only RTMP server with a GOP cache and the handshake digest ffmpeg and OBS check. Both carry H.264 from VideoToolbox and a silent AAC track.
+- **SRT and RTMP** (`crates/studio-stream`): an MPEG-TS muxer and an SRT listener (the HSv5 handshake with SYN cookies, timestamp-based delivery, retransmission, keepalives and passphrase encryption, as libsrt does them; tested against libsrt receivers, including with 5% packet loss), and a play-only RTMP server with a GOP cache and the handshake digest ffmpeg and OBS check. Both carry H.264 from VideoToolbox (Media Foundation on Windows) and a silent AAC track.
 - **Reader** (`crates/studio-reader`): finds the digits in each box, splits them into cells (and colons and decimal points), and reads each cell from which of its seven segments are lit, judging lit against the board's brightest numbers so unlit segments that still glow faintly don't count.
 - **Mac** (`crates/studio-mac`): VideoToolbox, NDI through whichever runtime is installed (nothing NDI is bundled), display outputs, web overlays through WebKit, cameras and video files through AVFoundation, and Vision for printed digits.
-- **App** (`app/`): a Tauri window around the engine; phones use the same engine through its small web server. On Windows, `app/src/platform_windows.rs` stands in for the Mac parts.
+- **Windows** (`crates/studio-win`): what the Mac does with its frameworks, done with Windows': Media Foundation's H.264 encoder, web pages in off-screen WebView2 views captured with Windows Graphics Capture, display outputs as borderless windows over a monitor, cameras, capture cards and video files through Media Foundation's source reader, Windows' text recognition for printed digits (each box goes in a few times over, as black on white, since it misses lone numbers), DirectWrite's font list, a power request while live, and the Run key for opening at sign-in. NDI uses the Mac's loader, which also knows where NDI Tools installs the runtime on Windows.
+- **App** (`app/`): a Tauri window around the engine; phones use the same engine through its small web server. `app/src/platform.rs` connects the engine to the Mac layer, and `app/src/platform_windows.rs` to the Windows one.
 
 ## Notes
 

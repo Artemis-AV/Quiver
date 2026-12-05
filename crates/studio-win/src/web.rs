@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use studio_render::WebFrame;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
-    AddScriptToExecuteOnDocumentCreatedCompletedHandler, CoreWebView2EnvironmentOptions, CreateCoreWebView2CompositionControllerCompletedHandler,
+    CoreWebView2EnvironmentOptions, CreateCoreWebView2CompositionControllerCompletedHandler,
     CreateCoreWebView2EnvironmentCompletedHandler, ExecuteScriptCompletedHandler, NavigationCompletedEventHandler,
     NewWindowRequestedEventHandler, ProcessFailedEventHandler,
 };
@@ -58,13 +58,6 @@ use windows_numerics::Vector2;
 /// detection, no throttling of hidden pages or their timers.
 const BROWSER_ARGS: &str = "--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows \
                             --disable-renderer-backgrounding --disable-background-timer-throttling";
-
-/// For the log while pages are new: is the page visible, and is it drawing?
-const DIAG_SCRIPT: &str = "(() => { if (window.__osDiag) return; const d = window.__osDiag = { raf: 0, vis: [] }; \
-    const tick = () => { d.raf++; requestAnimationFrame(tick); }; requestAnimationFrame(tick); \
-    document.addEventListener('visibilitychange', () => d.vis.push(document.visibilityState + '@' + Math.round(performance.now()))); })();";
-const DIAG_READ: &str = "JSON.stringify({ v: document.visibilityState, raf: (window.__osDiag || {}).raf, vis: (window.__osDiag || {}).vis, \
-    t: Math.round(performance.now()), url: location.pathname })";
 
 fn msg(e: windows::core::Error) -> String {
     let m = e.message().to_string();
@@ -400,8 +393,6 @@ fn attach(id: u64, cc: ICoreWebView2CompositionController) {
             }));
             webview.add_NewWindowRequested(&popups, &mut token)?;
 
-            let added = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_r, _id| Ok(())));
-            let _ = webview.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(DIAG_SCRIPT), &added);
             webview.Navigate(&HSTRING::from(url.as_str()))?;
             Ok((controller, webview))
         }
@@ -574,22 +565,6 @@ fn keep_pages_visible() {
     }
 }
 
-/// Log what the page says about itself (while pages are new).
-fn diag(id: u64) {
-    let wv = STATE.with(|s| s.borrow().as_ref().and_then(|st| st.pages.get(&id).and_then(|p| p.webview.clone())));
-    let Some(wv) = wv else {
-        log::info!("web page {id}: no WebView2 yet");
-        return;
-    };
-    let done = ExecuteScriptCompletedHandler::create(Box::new(move |r, json| {
-        log::info!("web page {id}: says {json} ({r:?})");
-        Ok(())
-    }));
-    unsafe {
-        let _ = wv.ExecuteScript(&HSTRING::from(DIAG_READ), &done);
-    }
-}
-
 fn reload(id: u64) {
     let target = STATE.with(|s| s.borrow().as_ref().and_then(|st| st.pages.get(&id).map(|p| (p.webview.clone(), p.url.clone()))));
     if let Some((Some(wv), url)) = target {
@@ -727,24 +702,14 @@ fn capture_loop(sh: Arc<Shared>, cap: Moved<Capture>, w: u32, h: u32, fps: f64) 
     let mut newest: Option<Arc<WebFrame>> = None;
     let mut published = false;
     let mut warned = false;
-    // For the log: frames in the first half minute, and how much they held.
+    // For the log: when the first frame came, or that none has.
     let opened = Instant::now();
-    let (mut frames, mut reported) = (0u32, Instant::now());
+    let (mut first, mut late) = (false, false);
     while !sh.stop.load(Ordering::SeqCst) {
         let started = Instant::now();
-        if opened.elapsed() < Duration::from_secs(90) && reported.elapsed() >= Duration::from_secs(5) {
-            let id = sh.id;
-            if let Ok(host) = host() {
-                host.post(Box::new(move || diag(id)));
-            }
-            let drawn = newest.as_ref().map(|f| f.rgba.chunks_exact(4).filter(|p| p[3] != 0).count()).unwrap_or(0);
-            log::info!(
-                "web page {}: {frames} frames in 5 s, newest has {drawn} drawn pixels, {}",
-                sh.id,
-                if sh.loading.showing.load(Ordering::SeqCst) { "showing" } else { "not showing" }
-            );
-            frames = 0;
-            reported = Instant::now();
+        if !first && !late && opened.elapsed() > Duration::from_secs(10) {
+            log::warn!("web page {}: no picture in 10 s", sh.id);
+            late = true;
         }
         let due = sh.loading.retry_at.lock().unwrap().is_some_and(|t| Instant::now() >= t);
         if due {
@@ -763,7 +728,10 @@ fn capture_loop(sh: Arc<Shared>, cap: Moved<Capture>, w: u32, h: u32, fps: f64) 
             }
         }
         if let Some(frame) = last {
-            frames += 1;
+            if !first {
+                log::info!("web page {}: first picture after {} ms", sh.id, opened.elapsed().as_millis());
+                first = true;
+            }
             match read_frame(&cap, &frame, &mut staging, w, h) {
                 Ok(f) => {
                     newest = Some(Arc::new(f));

@@ -22,7 +22,7 @@ fn err(what: &str, e: windows::core::Error) -> String {
 }
 
 /// Media Foundation, started once for the app.
-fn started() -> Result<(), String> {
+pub(crate) fn started() -> Result<(), String> {
     static STARTED: OnceLock<Result<(), String>> = OnceLock::new();
     STARTED.get_or_init(|| unsafe { MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET) }.map_err(|e| err("Media Foundation didn't start", e))).clone()
 }
@@ -226,7 +226,7 @@ impl Encoder {
             match nal_type(n) {
                 7 => self.cfg.sps = n.to_vec(),
                 8 => self.cfg.pps = n.to_vec(),
-                9 | 6 => {}
+                9 | 6 | 12 => {} // delimiters, SEI and filler
                 t => {
                     keyframe |= t == 5;
                     keep.push(n);

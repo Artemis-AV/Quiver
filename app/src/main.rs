@@ -1,5 +1,4 @@
-//! Overlay Studio: the window around the engine. On the Mac it does
-//! everything; on Windows, for now, it's the interface without the outputs.
+//! Overlay Studio: the window around the engine, on the Mac and on Windows.
 
 // No console window behind the app on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -111,10 +110,7 @@ mod app {
 
     #[cfg(windows)]
     fn set_open_at_login(on: bool) -> Result<(), String> {
-        if on {
-            return Err("Opening at login isn't on Windows yet.".into());
-        }
-        Ok(())
+        studio_win::system::set_open_at_login(on)
     }
 
     #[cfg(target_os = "macos")]
@@ -258,7 +254,7 @@ mod app {
         studio_mac::fonts::families()
     }
 
-    /// The fonts Windows 11 comes with (any other installed font can be typed in).
+    /// The fonts installed on this PC.
     #[cfg(windows)]
     #[tauri::command]
     fn font_families() -> Vec<String> {
@@ -295,7 +291,9 @@ mod app {
 
     #[tauri::command]
     async fn pick_video_file(app: tauri::AppHandle) -> Result<Option<String>, String> {
-        let picked = app.dialog().file().set_title("Choose a video of the scoreboard").add_filter("Video", &["mov", "mp4", "m4v"]).blocking_pick_file();
+        // Windows reads more kinds of file than the Mac does.
+        let kinds: &[&str] = if cfg!(windows) { &["mp4", "mov", "m4v", "wmv", "avi", "mkv"] } else { &["mov", "mp4", "m4v"] };
+        let picked = app.dialog().file().set_title("Choose a video of the scoreboard").add_filter("Video", kinds).blocking_pick_file();
         Ok(picked.and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().to_string()))
     }
 

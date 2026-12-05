@@ -5,7 +5,10 @@
 //! (NDI is shared with the Mac, in studio-mac.)
 
 pub mod nv12;
+pub mod textprep;
 
+#[cfg(windows)]
+pub mod capture;
 #[cfg(windows)]
 pub mod com;
 #[cfg(windows)]
@@ -14,5 +17,9 @@ pub mod crash;
 pub mod display;
 #[cfg(windows)]
 pub mod mf;
+#[cfg(windows)]
+pub mod ocr;
+#[cfg(windows)]
+pub mod system;
 #[cfg(windows)]
 pub mod web;
