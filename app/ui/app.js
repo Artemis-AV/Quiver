@@ -244,8 +244,11 @@ function sportFields() {
 /** The scorebug templates, the sport's own first (softball uses baseball's). */
 function scorebugLooks(sport) {
   const want = isBaseball(sport) ? 'baseball' : sport;
+  const mine = (t) => (t.sport || want) === want;
+  // Within a sport: the standard design, then the looks (Edge, Glass...), then your own, each A to Z.
+  const rank = (t) => ({ standard: 0, custom: 2 })[styleOf(t)] ?? 1;
   return Object.values(TPL || {}).filter((t) => t.category === 'scorebug' && t.id !== '__design')
-    .sort((a, b) => ((b.sport || want) === want) - ((a.sport || want) === want) || String(a.name).localeCompare(String(b.name)));
+    .sort((a, b) => mine(b) - mine(a) || rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
 }
 
 /**
