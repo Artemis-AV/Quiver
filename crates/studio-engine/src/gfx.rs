@@ -44,6 +44,171 @@ pub const BUILT_IN: [&str; 8] = [
     include_str!("../../../app/ui/gfx/templates/bug-text.json"),
 ];
 
+/// The ids of the templates that come with the app.
+pub fn built_in_ids() -> Vec<String> {
+    BUILT_IN.iter().filter_map(|t| serde_json::from_str::<Value>(t).ok()?["id"].as_str().map(str::to_string)).collect()
+}
+
+/// Where each template comes from: "built-in", "changed" (a built-in one
+/// saved over in the designer) or "custom" (made in the designer).
+pub fn template_origins(dir: &std::path::Path) -> Map<String, Value> {
+    let built_in = built_in_ids();
+    let mut out: Map<String, Value> = built_in.iter().map(|id| (id.clone(), json!("built-in"))).collect();
+    for (id, _) in load_folder(dir) {
+        let origin = if built_in.contains(&id) { "changed" } else { "custom" };
+        out.insert(id, json!(origin));
+    }
+    out
+}
+
+const CATEGORIES: [&str; 6] = ["scorebug", "lower-third", "fullscreen", "ticker", "bug", "other"];
+
+/// The most a template may weigh, as JSON.
+const MAX_TEMPLATE: usize = 2 * 1024 * 1024;
+
+/// Check a template from the designer before it's saved: an id that names a
+/// file safely, a name, a known category and layer, and elements. Anything
+/// else in it is kept as it is (the runtime ignores what it doesn't know).
+pub fn clean_template(t: &Value) -> Result<Value, String> {
+    let mut t = t.clone();
+    let o = t.as_object_mut().ok_or("That isn't a template.")?;
+    let id = o.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+    if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') || id.starts_with('-') {
+        return Err("The template's id must be lowercase letters, numbers and dashes.".into());
+    }
+    let name: String = o.get("name").and_then(Value::as_str).unwrap_or("").trim().chars().take(80).collect();
+    if name.is_empty() {
+        return Err("Give the template a name.".into());
+    }
+    o.insert("name".into(), json!(name));
+    o.insert("format".into(), json!(1));
+    o.insert("size".into(), json!([1920, 1080]));
+    let layer = o.get("layer").and_then(Value::as_str).unwrap_or("");
+    if !studio_core::playout::is_layer(layer) {
+        o.insert("layer".into(), json!("lower-third"));
+    }
+    let category = o.get("category").and_then(Value::as_str).unwrap_or("");
+    if !CATEGORIES.contains(&category) {
+        o.insert("category".into(), json!("other"));
+    }
+    if !o.get("elements").is_some_and(Value::is_array) {
+        return Err("The template has no elements.".into());
+    }
+    if !o.get("fields").is_none_or(Value::is_array) {
+        o.insert("fields".into(), json!([]));
+    }
+    if t.to_string().len() > MAX_TEMPLATE {
+        return Err("That template is too big to save (over 2 MB).".into());
+    }
+    Ok(t)
+}
+
+/// The templates saved in the designer, by id.
+fn load_folder(dir: &std::path::Path) -> Vec<(String, Value)> {
+    let mut out = Vec::new();
+    if let Ok(list) = std::fs::read_dir(dir) {
+        let mut files: Vec<_> = list.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
+        files.sort();
+        for path in files {
+            match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string())) {
+                Ok(t) => match t["id"].as_str() {
+                    Some(id) if !id.is_empty() => out.push((id.to_string(), t)),
+                    _ => log::warn!("template {} has no id", path.display()),
+                },
+                Err(e) => log::warn!("template {}: {e}", path.display()),
+            }
+        }
+    }
+    out
+}
+
+/// Save a template from the designer (over a built-in one of the same id,
+/// which keeps the original to go back to).
+pub fn save_template(dir: &std::path::Path, t: &Value) -> Result<Value, String> {
+    let t = clean_template(t)?;
+    let id = t["id"].as_str().unwrap_or_default();
+    std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't save the template: {e}"))?;
+    let path = dir.join(format!("{id}.json"));
+    let tmp = dir.join(format!(".{id}.json.tmp"));
+    let text = serde_json::to_string_pretty(&t).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| format!("Couldn't save the template: {e}"))?;
+    Ok(t)
+}
+
+/// Delete a template made in the designer, or put a changed built-in one
+/// back the way it came.
+pub fn delete_template(dir: &std::path::Path, id: &str) -> Result<(), String> {
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+        return Err("There's no template by that name.".into());
+    }
+    let path = dir.join(format!("{id}.json"));
+    if !path.exists() {
+        return Err(if built_in_ids().iter().any(|b| b == id) {
+            "That template comes with the app and can't be deleted.".into()
+        } else {
+            "There's no template by that name.".into()
+        });
+    }
+    std::fs::remove_file(&path).map_err(|e| format!("Couldn't delete the template: {e}"))
+}
+
+const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "svg"];
+
+/// A scene to share: its template and the pictures it uses, in one JSON file.
+pub fn export_scene(templates: &Map<String, Value>, id: &str, media: &std::path::Path) -> Result<Value, String> {
+    use base64::Engine;
+    let t = templates.get(id).ok_or("There's no template by that name.")?.clone();
+    let text = t.to_string();
+    let mut pictures = Map::new();
+    if let Ok(list) = std::fs::read_dir(media) {
+        for e in list.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') || !text.contains(&name) {
+                continue;
+            }
+            if let Ok(bytes) = std::fs::read(e.path()) {
+                pictures.insert(name, json!(base64::engine::general_purpose::STANDARD.encode(bytes)));
+            }
+        }
+    }
+    Ok(json!({ "overlayStudio": "scene", "version": 1, "template": t, "media": pictures }))
+}
+
+/// Bring in a shared scene: its pictures into the media folder, and the
+/// template under an id of its own (a new one when that id is taken here).
+pub fn import_scene(bundle: &Value, templates: &Map<String, Value>, dir: &std::path::Path, media: &std::path::Path) -> Result<Value, String> {
+    use base64::Engine;
+    if bundle["overlayStudio"] != "scene" || !bundle["template"].is_object() {
+        return Err("That file isn't an Overlay Studio scene.".into());
+    }
+    if let Some(pictures) = bundle["media"].as_object() {
+        std::fs::create_dir_all(media).map_err(|e| format!("Couldn't keep the scene's pictures: {e}"))?;
+        for (name, data) in pictures {
+            let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+            if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\']) || name.contains("..") || !PICTURES.contains(&ext.as_str()) {
+                continue;
+            }
+            let bytes = base64::engine::general_purpose::STANDARD.decode(data.as_str().unwrap_or("")).map_err(|_| "A picture in that scene is damaged.")?;
+            let path = media.join(name);
+            // Pictures are named by what's in them, so one already here is the same picture.
+            if bytes.len() <= 20 * 1024 * 1024 && !path.exists() {
+                std::fs::write(&path, bytes).map_err(|e| format!("Couldn't keep the scene's pictures: {e}"))?;
+            }
+        }
+    }
+    let mut t = bundle["template"].clone();
+    let id = t["id"].as_str().unwrap_or("").to_string();
+    if id.is_empty() || templates.contains_key(&id) {
+        let name = t["name"].as_str().unwrap_or("Scene").trim().to_string();
+        let base: String = studio_core::settings::slugify(&name).chars().take(40).collect();
+        t["id"] = json!(format!("{base}-{}", studio_core::lenient::random_hex(2)));
+        if templates.values().any(|x| x["name"].as_str() == Some(name.as_str())) {
+            t["name"] = json!(format!("{name} (imported)"));
+        }
+    }
+    save_template(dir, &t)
+}
+
 /// All templates, by id: the built-in ones, then any in the templates folder.
 pub fn load_templates(dir: &std::path::Path) -> Map<String, Value> {
     let mut all = Map::new();
@@ -54,20 +219,8 @@ pub fn load_templates(dir: &std::path::Path) -> Map<String, Value> {
             }
         }
     }
-    if let Ok(list) = std::fs::read_dir(dir) {
-        let mut files: Vec<_> = list.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
-        files.sort();
-        for path in files {
-            match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string())) {
-                Ok(t) => match t["id"].as_str() {
-                    Some(id) if !id.is_empty() => {
-                        all.insert(id.to_string(), t);
-                    }
-                    _ => log::warn!("template {} has no id", path.display()),
-                },
-                Err(e) => log::warn!("template {}: {e}", path.display()),
-            }
-        }
+    for (id, t) in load_folder(dir) {
+        all.insert(id, t);
     }
     all
 }
@@ -321,6 +474,80 @@ mod tests {
             assert!(t["elements"].as_array().is_some_and(|e| !e.is_empty()), "{id} has elements");
         }
         assert!(all.contains_key(studio_core::playout::SCOREBUG_TEMPLATE));
+    }
+
+    #[test]
+    fn designer_templates_save_delete_and_restore_built_ins() {
+        let dir = std::env::temp_dir().join(format!("ogfx-templates-{}", studio_core::lenient::random_hex(6)));
+        let built_in = load_templates(&dir)["lower-third-name"].clone();
+        // A built-in one saved over is "changed", and comes back when deleted.
+        let mut changed = built_in.clone();
+        changed["name"] = json!("Name strap (ours)");
+        save_template(&dir, &changed).unwrap();
+        assert_eq!(load_templates(&dir)["lower-third-name"]["name"], "Name strap (ours)");
+        assert_eq!(template_origins(&dir)["lower-third-name"], "changed");
+        delete_template(&dir, "lower-third-name").unwrap();
+        assert_eq!(load_templates(&dir)["lower-third-name"], built_in);
+        assert_eq!(template_origins(&dir)["lower-third-name"], "built-in");
+        assert!(delete_template(&dir, "lower-third-name").unwrap_err().contains("comes with the app"));
+        // A new one is "custom"; what the designer can't save safely is refused.
+        let mut mine = built_in.clone();
+        mine["id"] = json!("my-strap");
+        mine["category"] = json!("mystery");
+        mine["layer"] = json!("nowhere");
+        mine["extra"] = json!({ "kept": true });
+        let saved = save_template(&dir, &mine).unwrap();
+        assert_eq!((saved["category"].as_str(), saved["layer"].as_str()), (Some("other"), Some("lower-third")));
+        assert_eq!(load_templates(&dir)["my-strap"]["extra"]["kept"], true);
+        assert_eq!(template_origins(&dir)["my-strap"], "custom");
+        for bad in ["../evil", "UPPER", "", "-x"] {
+            let mut t = mine.clone();
+            t["id"] = json!(bad);
+            assert!(save_template(&dir, &t).is_err(), "{bad:?}");
+        }
+        let mut nameless = mine.clone();
+        nameless["name"] = json!("  ");
+        assert!(save_template(&dir, &nameless).is_err());
+        assert!(save_template(&dir, &json!({ "id": "x", "name": "x" })).is_err(), "no elements");
+        assert!(delete_template(&dir, "../settings").is_err());
+        delete_template(&dir, "my-strap").unwrap();
+        assert!(!load_templates(&dir).contains_key("my-strap"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scenes_export_with_their_pictures_and_import_beside_the_original() {
+        let root = std::env::temp_dir().join(format!("ogfx-share-{}", studio_core::lenient::random_hex(6)));
+        let (dir, media) = (root.join("templates"), root.join("media"));
+        std::fs::create_dir_all(&media).unwrap();
+        std::fs::write(media.join("sponsor-ab12cd.png"), b"\x89PNG fake").unwrap();
+        std::fs::write(media.join("unused-ffffff.png"), b"\x89PNG other").unwrap();
+        let mut t = load_templates(&dir)["bug-sponsor"].clone();
+        t["id"] = json!("our-bug");
+        t["fields"][1]["default"] = json!("sponsor-ab12cd.png");
+        save_template(&dir, &t).unwrap();
+        let bundle = export_scene(&load_templates(&dir), "our-bug", &media).unwrap();
+        let pics = bundle["media"].as_object().unwrap();
+        assert_eq!(pics.keys().collect::<Vec<_>>(), vec!["sponsor-ab12cd.png"], "only the pictures it uses");
+        // On another Mac: the picture arrives, the template keeps its id.
+        let root2 = std::env::temp_dir().join(format!("ogfx-share-{}", studio_core::lenient::random_hex(6)));
+        let (dir2, media2) = (root2.join("templates"), root2.join("media"));
+        let got = import_scene(&bundle, &load_templates(&dir2), &dir2, &media2).unwrap();
+        assert_eq!(got["id"], "our-bug");
+        assert_eq!(std::fs::read(media2.join("sponsor-ab12cd.png")).unwrap(), b"\x89PNG fake");
+        // Here, where it already is: a copy beside it.
+        let again = import_scene(&bundle, &load_templates(&dir), &dir, &media).unwrap();
+        assert_ne!(again["id"], "our-bug");
+        assert!(again["name"].as_str().unwrap().ends_with("(imported)"));
+        // Not a scene, or a picture trying to leave the folder.
+        assert!(import_scene(&json!({ "template": {} }), &Map::new(), &dir2, &media2).is_err());
+        let mut sneaky = bundle.clone();
+        sneaky["media"] = json!({ "../escape.png": "aGk=" });
+        sneaky["template"]["id"] = json!("sneaky");
+        import_scene(&sneaky, &load_templates(&dir2), &dir2, &media2).unwrap();
+        assert!(!root2.join("escape.png").exists());
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&root2);
     }
 
     #[test]

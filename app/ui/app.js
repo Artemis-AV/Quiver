@@ -20,6 +20,14 @@ const FPS = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60'];
 const SIZES = [[1920, 1080], [1280, 720], [3840, 2160], [1080, 1920]];
 const CHROMA = '#00b140';
 
+// The Windows test build is the interface only, so far.
+const IS_WINDOWS = /Windows/.test(navigator.userAgent);
+if (IS_WINDOWS) document.documentElement.classList.add('win');
+// Always a node (an empty one on the Mac): replaceChildren() would print a bare `false`.
+const winNote = (what) => (IS_WINDOWS
+  ? h('div', { class: 'win-note' }, `${what} aren’t in the Windows test build yet: it’s the interface (Show, Design and Game) so far. On the Mac, everything works.`)
+  : document.createTextNode(''));
+
 // ---- helpers -------------------------------------------------------------------------
 
 function h(tag, props, ...kids) {
@@ -47,6 +55,56 @@ function sw(checked, onchange, title) {
 
 function seg(options, value, onpick) {
   return h('div', { class: 'seg' }, options.map(([v, label]) => h('button', { class: v === value ? 'on' : '', onclick: () => onpick(v) }, label)));
+}
+
+// ---- questions in the window --------------------------------------------------------------
+//
+// The app's web view has no confirm() or prompt(): they answer "Cancel" at
+// once without showing anything. These ask in the window instead.
+
+function askBox(body, buttons, onKey) {
+  return new Promise((resolve) => {
+    const done = (v) => {
+      overlay.remove();
+      document.removeEventListener('keydown', key, true);
+      resolve(v);
+    };
+    // Keys go to the question only, not to the Show tab or the designer behind it.
+    const key = (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        done(buttons.cancel);
+      } else if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        done(onKey ? onKey() : buttons.ok);
+      }
+    };
+    const overlay = h('div', { class: 'modal ask', onclick: (e) => { if (e.target === overlay) done(buttons.cancel); } },
+      h('div', { class: 'modal-box ask-box' },
+        body,
+        h('div', { class: 'modal-foot' }, h('span', { class: 'grow' }),
+          h('button', { class: 'btn', onclick: () => done(buttons.cancel) }, buttons.cancelLabel),
+          h('button', { class: `btn ${buttons.danger ? 'danger-fill' : 'primary'}`, onclick: () => done(onKey ? onKey() : buttons.ok) }, buttons.okLabel))));
+    document.body.append(overlay);
+    document.addEventListener('keydown', key, true);
+    const input = overlay.querySelector('input');
+    if (input) {
+      input.focus();
+      input.select();
+    } else overlay.querySelector('.btn.primary, .btn.danger-fill').focus();
+  });
+}
+
+/** A yes-or-no question. Resolves true for yes. */
+function ask(message, { ok = 'OK', cancel = 'Cancel', danger = false } = {}) {
+  return askBox(h('div', { class: 'ask-msg' }, message), { ok: true, cancel: false, okLabel: ok, cancelLabel: cancel, danger });
+}
+
+/** Ask for a line of text. Resolves the text, or null when cancelled. */
+function askText(message, value = '', { ok = 'OK', placeholder = '' } = {}) {
+  const input = h('input', { type: 'text', value, placeholder });
+  return askBox(h('div', { class: 'ask-msg' }, h('div', { style: { marginBottom: '10px' } }, message), input), { ok: null, cancel: null, okLabel: ok, cancelLabel: 'Cancel' }, () => input.value);
 }
 
 function errText(e) {
@@ -106,6 +164,7 @@ function showTab(name) {
   for (const p of document.querySelectorAll('.page')) p.classList.toggle('active', p.id === `tab-${name}`);
   loadSources();
   if (name === 'show' && !SH) buildShow();
+  if (name === 'design') openDesignTab();
   if (name === 'outputs') buildOutputs();
   if (name === 'reader') {
     // Start from the saved settings (swapping sides moves the boxes).
@@ -138,6 +197,7 @@ function render() {
   if (!S) return;
   renderTop();
   if (tab === 'show') updateShow();
+  if (tab === 'design') updateDesign();
   if (tab === 'game') updateGame();
   if (tab === 'outputs') updateOutputs();
   if (tab === 'reader') updateReader();
@@ -196,7 +256,7 @@ function teamBlock(side) {
       h('button', { class: 'btn icon', onclick: () => act({ type: 'fouls', team: side, delta: 1 }) }, '+'),
       bonus,
       h('span', { class: 'grow' }),
-      h('button', { class: 'btn small', onclick: () => { const v = prompt(`${side === 'home' ? 'Home' : 'Away'} score`, S.scoreboard.display[side].score); if (v !== null && /^\d+$/.test(v.trim())) act({ type: 'set-score', team: side, value: Number(v.trim()) }); } }, 'Set score…')),
+      h('button', { class: 'btn small', onclick: async () => { const v = await askText(`${side === 'home' ? 'Home' : 'Away'} score`, String(S.scoreboard.display[side].score), { ok: 'Set' }); if (v !== null && /^\d+$/.test(v.trim())) act({ type: 'set-score', team: side, value: Number(v.trim()) }); } }, 'Set score…')),
     src);
   return { root, name, color, logo, score, fouls, bonus, src };
 }
@@ -239,7 +299,7 @@ function buildGame() {
             startStop,
             h('button', { class: 'btn', onclick: () => act({ type: 'clock', op: 'adjust', seconds: -1 }) }, '−1s'),
             h('button', { class: 'btn', onclick: () => act({ type: 'clock', op: 'adjust', seconds: 1 }) }, '+1s'),
-            h('button', { class: 'btn', onclick: () => { const v = prompt('Game clock (m:ss)', S.scoreboard.display.clock); if (v) act({ type: 'clock', op: 'set', value: v.trim() }); } }, 'Set…'),
+            h('button', { class: 'btn', onclick: async () => { const v = await askText('Game clock (m:ss)', S.scoreboard.display.clock, { ok: 'Set' }); if (v) act({ type: 'clock', op: 'set', value: v.trim() }); } }, 'Set…'),
             h('button', { class: 'btn', onclick: () => act({ type: 'clock', op: 'reset' }) }, 'Reset')),
           h('div', {},
             h('div', { class: 'row' }, h('span', { class: 'dim' }, 'Shot clock'), shot),
@@ -254,7 +314,7 @@ function buildGame() {
       h('div', { class: 'card' },
         h('h2', {}, 'Game'),
         h('div', { class: 'row wrap' },
-          h('button', { class: 'btn', onclick: () => confirm('Start a new game? Scores, fouls, the period and the clock reset.') && act({ type: 'new-game' }) }, 'New game'),
+          h('button', { class: 'btn', onclick: async () => { if (await ask('Start a new game? Scores, fouls, the period and the clock reset.', { ok: 'New game', danger: true })) act({ type: 'new-game' }); } }, 'New game'),
           h('button', { class: 'btn', onclick: () => act({ type: 'swap-teams' }) }, 'Swap sides'),
           h('button', { class: 'btn', onclick: () => act({ type: 'reset-fouls' }) }, 'Reset fouls')))),
     h('div', {},
@@ -412,6 +472,7 @@ function buildOutputs() {
   drafts.push(...keep.filter((d) => d.isNew));
   const page = document.getElementById('tab-outputs');
   page.replaceChildren(h('div', { class: 'feeds' },
+    winNote('Outputs'),
     h('div', { class: 'row', style: { marginBottom: '12px' } },
       h('div', {}, h('h2', { style: { margin: 0 } }, 'Outputs'), h('div', { class: 'dim small' }, 'Each output is a picture (the show’s graphics and any web overlays) sent to NDI, SRT, RTMP or a display.')),
       h('span', { class: 'grow' }),
@@ -500,7 +561,7 @@ function feedCard(d) {
     h('div', { class: 'feed-head' },
       h('input', { type: 'text', class: `title${d.errors.name ? ' invalid' : ''}`, value: f.name, onchange: (e) => set('name', e.target.value) }),
       status, h('span', { class: 'grow' }), revertBtn, saveBtn,
-      !d.isNew && h('button', { class: 'btn danger', onclick: async () => { if (confirm(`Remove ${f.name}?`)) { await call('remove_feed', { id: f.id }); buildOutputs(); } } }, 'Remove')),
+      !d.isNew && h('button', { class: 'btn danger', onclick: async () => { if (await ask(`Remove ${f.name}?`, { ok: 'Remove', danger: true })) { await call('remove_feed', { id: f.id }); buildOutputs(); } } }, 'Remove')),
     err('name'),
     h('h3', {}, 'Picture'),
     h('div', { class: 'row wrap' }, sizeSel, custom, fpsSel),
@@ -615,7 +676,7 @@ function buildReader() {
   const vid = h('div', { class: 'video' }, h('img', { alt: '', id: 'readerImg' }), h('div', { class: 'empty', id: 'readerEmpty' }, 'Waiting for video…'));
   if (video) attachBoxEditor(vid);
 
-  page.replaceChildren(h('div', { class: 'reader' },
+  page.replaceChildren(winNote('Cameras and the scoreboard reader'), h('div', { class: 'reader' },
     h('div', {},
       h('div', { class: 'card' },
         h('div', { class: 'row' }, h('h2', { style: { margin: 0 } }, 'Read the scoreboard'), h('span', { class: 'grow' }), h('span', { class: 'small dim', id: 'readerStatus' })),
@@ -762,7 +823,7 @@ function buildSettings() {
       h('div', { class: 'field' }, h('label', {}, 'Port'), h('input', { type: 'number', value: s.phone.port, min: 1024, max: 65535, onchange: (e) => general({ phone: { port: Number(e.target.value) } }) })),
       S.phoneLink && h('div', { class: 'field' }, h('label', {}, 'Link'), h('div', { class: 'row' }, h('code', { class: 'small grow' }, S.phoneLink),
         h('button', { class: 'btn', onclick: () => { navigator.clipboard.writeText(S.phoneLink); toast('Copied.'); } }, 'Copy'),
-        h('button', { class: 'btn', onclick: () => confirm('Make a new link? Phones using the old one stop working.') && call('new_phone_link', {}, 'Made a new link.').then(() => { loadSources(); buildSettings(); }) }, 'New link'))),
+        h('button', { class: 'btn', onclick: async () => { if (await ask('Make a new link? Phones using the old one stop working.', { ok: 'New link' })) call('new_phone_link', {}, 'Made a new link.').then(() => { loadSources(); buildSettings(); }); } }, 'New link'))),
       S.phoneError && h('div', { class: 'err' }, S.phoneError)),
     h('div', { class: 'card' },
       h('h2', {}, 'NDI'),

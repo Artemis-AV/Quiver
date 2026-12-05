@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
 pub struct Paths {
-    /// ~/Library/Application Support/Overlay Studio
+    /// ~/Library/Application Support/Overlay Studio (on Windows, %APPDATA%\Overlay Studio)
     pub data: PathBuf,
     /// Overlay Relay's folder, for importing its settings once.
     pub old_data: PathBuf,
@@ -13,8 +13,15 @@ pub struct Paths {
 impl Paths {
     /// The usual places; OVERLAY_STUDIO_HOME moves the data folder (tests).
     pub fn standard() -> Paths {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
-        let support = if cfg!(target_os = "macos") { home.join("Library/Application Support") } else { home.join(".local/share") };
+        let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+        let support = if cfg!(target_os = "macos") {
+            home.join("Library/Application Support")
+        } else if cfg!(windows) {
+            // %APPDATA%: C:\Users\<you>\AppData\Roaming
+            std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| home.join("AppData").join("Roaming"))
+        } else {
+            home.join(".local/share")
+        };
         let data = std::env::var_os("OVERLAY_STUDIO_HOME").map(PathBuf::from).unwrap_or_else(|| support.join("Overlay Studio"));
         Paths { data, old_data: support.join("Overlay Relay") }
     }

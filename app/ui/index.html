@@ -11,6 +11,7 @@
 <header class="topbar" data-tauri-drag-region="deep">
   <nav class="tabs">
     <button class="tab active" data-tab="show">Show</button>
+    <button class="tab" data-tab="design">Design</button>
     <button class="tab" data-tab="game">Game</button>
     <button class="tab" data-tab="outputs">Outputs</button>
     <button class="tab" data-tab="reader">Scoreboard reader</button>
@@ -21,6 +22,7 @@
 <div id="banner" class="banner" hidden></div>
 <main>
   <section id="tab-show" class="page active"></section>
+  <section id="tab-design" class="page design-page"></section>
   <section id="tab-game" class="page"></section>
   <section id="tab-outputs" class="page"></section>
   <section id="tab-reader" class="page"></section>
@@ -30,5 +32,6 @@
 <script src="gfx/ogfx.js"></script>
 <script src="app.js"></script>
 <script src="show.js"></script>
+<script src="design.js"></script>
 </body>
 </html>

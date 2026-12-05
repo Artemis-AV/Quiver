@@ -18,6 +18,7 @@ const CATEGORIES = [
   ['fullscreen', 'Full screens'],
   ['ticker', 'Tickers'],
   ['bug', 'Corner bugs'],
+  ['other', 'Other'],
 ];
 
 async function loadTemplates() {
@@ -159,8 +160,14 @@ function followGraphics() {
       gfxContext = msg.context;
       if (SH) SH.pvw.setContext(gfxContext);
       if (editor) editor.preview.setContext(gfxContext);
+      if (D && D.tpl) updateDesign();
     }
-    if (msg.templates) TPL = Object.assign(TPL || {}, msg.templates);
+    if (msg.templates) {
+      TPL = Object.assign({}, msg.templates);
+      SHOW_SIG = {};
+      updateShow();
+      if (typeof renderScenes === 'function' && D) renderScenes();
+    }
   });
 }
 
@@ -463,13 +470,14 @@ function renderEditor() {
     h('div', { class: 'modal-head' },
       h('h2', { style: { margin: 0 } }, ed.isNew ? `New ${ed.list === 'buttons' ? 'button' : 'graphic'}: ${t.name}` : `Edit: ${itemLabel(g)}`),
       h('span', { class: 'grow' }),
+      h('button', { class: 'btn', title: 'Change how this template looks, in the designer', onclick: () => designTemplate(g.template) }, 'Edit design'),
       h('button', { class: 'btn', onclick: () => { ed.picking = true; renderEditor(); } }, 'Change template')),
     h('div', { class: 'editor-body' },
       h('div', {}, ed.previewBox, h('div', { class: 'faint small', style: { marginTop: '6px' } }, t.description || '')),
       form),
     h('div', { class: 'modal-foot' },
       !ed.isNew && h('button', { class: 'btn danger', onclick: async () => {
-        if (!confirm(`Remove “${itemLabel(g)}”?`)) return;
+        if (!(await ask(`Remove “${itemLabel(g)}”?`, { ok: 'Remove', danger: true }))) return;
         try {
           await invoke('show', { action: { type: 'remove', item: g.id } });
           closeEditor();
@@ -489,7 +497,7 @@ function renderPicker() {
   const ed = editor;
   const cards = [];
   const groups = CATEGORIES.map(([cat, label]) => {
-    const list = Object.values(TPL).filter((t) => (t.category || 'other') === cat);
+    const list = Object.values(TPL).filter((t) => (CATEGORIES.some(([c]) => c === t.category) ? t.category : 'other') === cat);
     if (!list.length) return null;
     return h('div', {},
       h('h3', {}, label),
@@ -586,6 +594,13 @@ function fieldInput(f, g, changed) {
       control = h('input', { type: 'text', value: value(), placeholder: bound ? 'From the game' : '', oninput: (e) => set(e.target.value) });
   }
   return h('div', { class: 'field tfield' }, h('label', {}, f.label || f.id), control);
+}
+
+/** Open a template in the designer. */
+function designTemplate(id) {
+  closeEditor();
+  showTab('design');
+  if (D && D.tplId !== id && TPL[id]) openScene(id);
 }
 
 document.addEventListener('keydown', (e) => {

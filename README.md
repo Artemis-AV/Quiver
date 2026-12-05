@@ -42,6 +42,18 @@ Templates fill in from the game: team names, colors and logos, the score and the
 - **Ticker**: a crawl along the bottom with a label.
 - **Sponsor bug** (logos in a corner, one after another) and **Text bug** (LIVE, REPLAY).
 
+## Designing graphics
+
+The **Design** tab makes and changes templates (it calls them scenes). Every template that comes with the app was made with it.
+
+- **Scenes**: every scene, by type. **New** starts an empty one and **Duplicate** copies the open one. A built-in scene you change keeps your version, and **Go back to the original** undoes it.
+- **Objects**: text, rectangles and shapes, pictures, tickers, rotators and groups, on the 1920 × 1080 frame. Drag them to move and resize them; the inspector on the right has every setting, from fonts (any installed on the Mac) and colors to the game data a text shows, like `{game.home.score}`.
+- **Published fields**: the blanks the Show tab fills in for each graphic, like a name and a title.
+- **Animation**: how each object comes on and goes off (fades, wipes, slides, pushes, zooms and more), timed on the **scene director** along the bottom: drag the bars, then play the scene on and off.
+- **Undo and redo**, safe areas, and **Export…** and **Import…** to share a scene as a file, pictures included.
+
+**Edit design** in a graphic's editor on the Show tab opens its scene here. Saving a scene changes every graphic made from it, including any on air.
+
 ## Game day
 
 The **Game** tab has everything for the game itself:
@@ -132,6 +144,8 @@ python3 scripts/smoke_test.py "target/release/bundle/macos/Overlay Studio.app"  
 
 The streaming tests need `ffmpeg` and `srt-live-transmit` (`brew install ffmpeg srt`); they skip what isn't installed. Everything but the app itself also builds and tests on Linux.
 
+The window also builds for Windows 11 (x64), to try the interface there: the Show, Design and Game tabs and the monitors work, while outputs, cameras and the reader say they aren't on Windows yet. Settings live in `%APPDATA%\Overlay Studio`. It cross-builds with MinGW: `cargo build --release -p overlay-studio --target x86_64-pc-windows-gnu`, with `x86_64-w64-mingw32-gcc` as the linker.
+
 ## How it works
 
 - **Engine** (`crates/studio-engine`): each output runs on its own thread at its frame rate. A frame is put together only when something changed; outputs keep getting the last one.
@@ -141,7 +155,7 @@ The streaming tests need `ffmpeg` and `srt-live-transmit` (`brew install ffmpeg 
 - **SRT and RTMP** (`crates/studio-stream`): an MPEG-TS muxer and an SRT listener (the HSv5 handshake with SYN cookies, timestamp-based delivery, retransmission, keepalives and passphrase encryption, as libsrt does them; tested against libsrt receivers, including with 5% packet loss), and a play-only RTMP server with a GOP cache and the handshake digest ffmpeg and OBS check. Both carry H.264 from VideoToolbox and a silent AAC track.
 - **Reader** (`crates/studio-reader`): finds the digits in each box, splits them into cells (and colons and decimal points), and reads each cell from which of its seven segments are lit, judging lit against the board's brightest numbers so unlit segments that still glow faintly don't count.
 - **Mac** (`crates/studio-mac`): VideoToolbox, NDI through whichever runtime is installed (nothing NDI is bundled), display outputs, web overlays through WebKit, cameras and video files through AVFoundation, and Vision for printed digits.
-- **App** (`app/`): a Tauri window around the engine; phones use the same engine through its small web server.
+- **App** (`app/`): a Tauri window around the engine; phones use the same engine through its small web server. On Windows, `app/src/platform_windows.rs` stands in for the Mac parts.
 
 ## Notes
 

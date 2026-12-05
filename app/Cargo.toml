@@ -18,12 +18,14 @@ studio-core = { path = "../crates/studio-core" }
 studio-engine = { path = "../crates/studio-engine" }
 studio-reader = { path = "../crates/studio-reader" }
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 studio-mac = { path = "../crates/studio-mac" }
 studio-render = { path = "../crates/studio-render" }
 studio-stream = { path = "../crates/studio-stream" }
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
 objc2-service-management = "0.3"
 objc2-foundation = "0.3"

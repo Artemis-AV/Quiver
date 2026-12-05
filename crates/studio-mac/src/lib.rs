@@ -15,3 +15,5 @@ pub mod capture;
 pub mod vision;
 #[cfg(target_os = "macos")]
 pub mod activity;
+#[cfg(target_os = "macos")]
+pub mod fonts;

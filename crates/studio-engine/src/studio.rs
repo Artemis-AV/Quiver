@@ -247,6 +247,43 @@ impl Studio {
         self.templates.read().unwrap().clone()
     }
 
+    /// Where each template comes from: built-in, changed or custom.
+    pub fn template_origins(&self) -> serde_json::Map<String, Value> {
+        crate::gfx::template_origins(&self.paths.templates())
+    }
+
+    fn reload_templates(&self) {
+        let all = load_templates(&self.paths.templates());
+        *self.templates.write().unwrap() = all.clone();
+        self.hub.set_templates(Value::Object(all));
+    }
+
+    /// Save a template from the designer; graphics using it change on air.
+    pub fn save_template(&self, t: &Value) -> Result<Value, String> {
+        let saved = crate::gfx::save_template(&self.paths.templates(), t)?;
+        self.reload_templates();
+        Ok(saved)
+    }
+
+    /// Delete a template made in the designer, or restore a built-in one.
+    pub fn delete_template(&self, id: &str) -> Result<(), String> {
+        crate::gfx::delete_template(&self.paths.templates(), id)?;
+        self.reload_templates();
+        Ok(())
+    }
+
+    /// A scene to share, with its pictures.
+    pub fn export_scene(&self, id: &str) -> Result<Value, String> {
+        crate::gfx::export_scene(&self.templates(), id, &self.paths.media())
+    }
+
+    /// Bring in a shared scene. Returns the template as saved here.
+    pub fn import_scene(&self, bundle: &Value) -> Result<Value, String> {
+        let t = crate::gfx::import_scene(bundle, &self.templates(), &self.paths.templates(), &self.paths.media())?;
+        self.reload_templates();
+        Ok(t)
+    }
+
     /// Where the app's monitors follow the graphics from.
     pub fn graphics_link(&self) -> Option<(String, String)> {
         self.gfx.lock().unwrap().as_ref().map(|g| (g.base(), g.token.clone()))

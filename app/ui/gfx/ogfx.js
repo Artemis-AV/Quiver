@@ -303,6 +303,8 @@
       this.tpl = tpl;
       this.item = item;
       this.instant = !!(opts && opts.instant);
+      // The designer shows every part, whatever its "show" binding says.
+      this.showAll = !!(opts && opts.showAll);
       this.binders = [];
       this.timers = [];
       this.nodes = [];
@@ -413,7 +415,11 @@
         default:
           for (const k of spec.children || []) node.kids.push(this.build(k, el));
       }
-      if (spec.show !== undefined) this.bindShow(node);
+      if (spec.hidden) {
+        // Turned off in the designer: never shown.
+        el.style.display = 'none';
+        node.shown = false;
+      } else if (spec.show !== undefined) this.bindShow(node);
       if (spec.react) this.bindReact(node);
       if (spec.loop && !this.instant) {
         const a = animSpec(spec.loop, 'in');
@@ -436,7 +442,8 @@
     }
 
     textStyle(t, spec) {
-      if (spec.font) t.style.fontFamily = spec.font;
+      // A font that isn't on this computer falls back to Roboto, not the browser's serif.
+      if (spec.font) t.style.fontFamily = `"${String(spec.font).replace(/["\\]/g, '')}", Roboto, "Helvetica Neue", sans-serif`;
       if (spec.weight) t.style.fontWeight = spec.weight;
       if (spec.size) t.style.fontSize = px(spec.size);
       if (spec.spacing !== undefined) t.style.letterSpacing = `${spec.spacing}em`;
@@ -666,7 +673,7 @@
     bindShow(node) {
       const { spec, el } = node;
       this.binders.push((s, initial) => {
-        const on = truthy(fill(spec.show, s));
+        const on = this.showAll || truthy(fill(spec.show, s));
         if (on === node.shown && !initial) return;
         const was = node.shown;
         node.shown = on;
@@ -880,22 +887,42 @@
           cur.update(want);
           continue;
         }
+        if (cur && cur.serial === want.serial) {
+          // Its template was saved in the designer: swap the new look in, no animation.
+          this.live.set(id, this.restyle(cur, tpl, want, opts));
+          continue;
+        }
         if (cur) {
           this.live.delete(id);
           cur.animateOut();
         }
-        const g = new Graphic(this, this.layerEls.get(id), tpl, want, { instant: opts.instant });
+        const g = new Graphic(this, this.layerEls.get(id), tpl, want, { instant: opts.instant, showAll: opts.showAll });
         g.serial = want.serial;
         this.live.set(id, g);
         g.animateIn();
       }
     }
 
+    /** The same graphic, drawn from a changed template, in place of `cur`. */
+    restyle(cur, tpl, item, opts) {
+      const g = new Graphic(this, cur.root.parentNode, tpl, item || cur.item, { instant: cur.instant || (opts && opts.instant), showAll: cur.showAll });
+      g.serial = cur.serial;
+      cur.remove();
+      return g;
+    }
+
     /** Apply a message from the app: any of templates, context, program. */
     apply(msg, opts) {
-      if (msg.templates) Object.assign(this.templates, msg.templates);
+      // Templates arrive whole: every one there is.
+      if (msg.templates) this.templates = Object.assign({}, msg.templates);
       if (msg.context) this.context = msg.context;
       if (msg.program) this.setProgram(msg.program, opts);
+      else if (msg.templates) {
+        for (const [layer, g] of this.live) {
+          const tpl = this.templates[g.item && g.item.template];
+          if (tpl && tpl !== g.tpl) this.live.set(layer, this.restyle(g, tpl));
+        }
+      }
       if (msg.context) for (const g of this.live.values()) g.refresh(false);
     }
 
