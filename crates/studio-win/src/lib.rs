@@ -4,9 +4,15 @@
 //! recognition, keeping the PC awake, fonts, and opening at sign-in.
 //! (NDI is shared with the Mac, in studio-mac.)
 
+pub mod nv12;
+
 #[cfg(windows)]
 pub mod com;
 #[cfg(windows)]
 pub mod crash;
+#[cfg(windows)]
+pub mod display;
+#[cfg(windows)]
+pub mod mf;
 #[cfg(windows)]
 pub mod web;

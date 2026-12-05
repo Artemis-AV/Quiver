@@ -3,14 +3,30 @@
 //! video files and text recognition.
 
 use std::sync::Arc;
-use studio_engine::platform::{DisplayOut, EncodedSink, Encoder, Platform, WebLayer};
+use studio_engine::platform::{DisplayOut, EncodedSink, Encoder, Platform, Screen, WebLayer};
 use studio_render::WebFrame;
-use studio_win::web;
+use studio_win::{display, mf, web};
 
 const NOT_YET: &str = "Not in the Windows test build yet.";
 
 #[derive(Default)]
 pub struct WinPlatform;
+
+struct MfEncoder(mf::Encoder);
+
+impl Encoder for MfEncoder {
+    fn encode(&mut self, pts_us: u64, keyframe: bool, fill: &mut dyn FnMut(&mut [u8], usize)) -> Result<(), String> {
+        self.0.encode(pts_us, keyframe, fill)
+    }
+}
+
+struct Display(display::DisplayOutput);
+
+impl DisplayOut for Display {
+    fn show(&mut self, fill: &[u8], key: Option<&[u8]>, stride: usize) {
+        self.0.show(fill, key, stride)
+    }
+}
 
 struct Web(web::WebLayer);
 
@@ -24,12 +40,19 @@ impl WebLayer for Web {
 }
 
 impl Platform for WinPlatform {
-    fn encoder(&self, _width: u32, _height: u32, _fps: f64, _kbps: u32, _sink: EncodedSink) -> Result<Box<dyn Encoder>, String> {
-        Err(NOT_YET.into())
+    fn encoder(&self, width: u32, height: u32, fps: f64, kbps: u32, sink: EncodedSink) -> Result<Box<dyn Encoder>, String> {
+        Ok(Box::new(MfEncoder(mf::Encoder::new(width, height, fps, kbps, sink)?)))
     }
 
-    fn display(&self, _screen: &str, _key_screen: &str, _width: u32, _height: u32) -> Result<Box<dyn DisplayOut>, String> {
-        Err(NOT_YET.into())
+    fn screens(&self) -> Vec<Screen> {
+        display::screens()
+            .into_iter()
+            .map(|s| Screen { id: s.id, name: s.name, width: s.width, height: s.height, main: s.main })
+            .collect()
+    }
+
+    fn display(&self, screen: &str, key_screen: &str, width: u32, height: u32) -> Result<Box<dyn DisplayOut>, String> {
+        Ok(Box::new(Display(display::DisplayOutput::open(screen, key_screen, width, height)?)))
     }
 
     fn web_layer(&self, url: &str, width: u32, height: u32, fps: f64) -> Result<Arc<dyn WebLayer>, String> {
