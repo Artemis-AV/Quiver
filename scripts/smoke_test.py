@@ -119,7 +119,12 @@ def print_image(path, label, width=1024):
 def window_drag(app):
     """Drag the window by its top bar with the mouse, right and then back,
     as a person would. Synthetic drags in a virtual machine don't always
-    move the window the whole way, so each must cover most of it."""
+    move the window the whole way, so each must cover most of it.
+
+    The drag starts on empty bar, 300 points in from the right edge, between
+    the tabs and the status. The middle of the bar can be a tab when the
+    window is small (CI's screen makes it 1024 wide), and a tab takes the
+    click instead of dragging."""
     tool = OUT / "drag_window"
     built = run(["swiftc", "-O", str(ROOT / "scripts" / "smoke" / "drag_window.swift"), "-o", str(tool)], timeout=300)
     if built.returncode != 0:
@@ -128,7 +133,7 @@ def window_drag(app):
     results = []
     for dx in (150, -150):
         try:
-            out = run([str(tool), str(app.proc.pid), "23", str(dx), "0"], timeout=60)
+            out = run([str(tool), str(app.proc.pid), "23", str(dx), "0", "-300"], timeout=60)
             res = json.loads(out.stdout.strip().splitlines()[-1])
         except Exception as e:  # noqa: BLE001
             res = {"error": str(e)[-300:]}

@@ -3,17 +3,21 @@
 // test: posting mouse events needs Accessibility permission, which the
 // output reports as "trusted".
 //
-// usage: drag_window <pid> <y in the window> <dx> <dy>
+// usage: drag_window <pid> <y in the window> <dx> <dy> [<x in the window>]
+// x counts from the window's left edge, or from its right edge when it's
+// negative; without it the drag starts at the middle.
 // (build it with swiftc, or run it with swift drag_window.swift ...)
 
 import AppKit
 import ApplicationServices
 
 let args = CommandLine.arguments
-guard args.count == 5, let pid = Int32(args[1]), let y = Double(args[2]), let dx = Double(args[3]), let dy = Double(args[4]) else {
-    print("usage: drag_window <pid> <y in the window> <dx> <dy>")
+guard args.count == 5 || args.count == 6, let pid = Int32(args[1]), let y = Double(args[2]), let dx = Double(args[3]), let dy = Double(args[4]),
+      args.count == 5 || Double(args[5]) != nil else {
+    print("usage: drag_window <pid> <y in the window> <dx> <dy> [<x in the window>]")
     exit(2)
 }
+let x: Double? = args.count == 6 ? Double(args[5]) : nil
 
 /// The process's largest normal window, in screen points from the top left.
 func frame() -> CGRect? {
@@ -42,7 +46,9 @@ func box(_ r: CGRect) -> [Double] { [r.minX, r.minY, r.width, r.height] }
 var out: [String: Any] = ["trusted": AXIsProcessTrusted()]
 if let before = frame() {
     out["before"] = box(before)
-    let start = CGPoint(x: before.midX, y: before.minY + y)
+    let sx: Double = x.map { $0 < 0 ? Double(before.maxX) + $0 : Double(before.minX) + $0 } ?? Double(before.midX)
+    let start = CGPoint(x: sx, y: before.minY + y)
+    out["at"] = [sx - Double(before.minX), y] as [Double]
     post(.mouseMoved, start)
     usleep(300_000)
     post(.leftMouseDown, start)
