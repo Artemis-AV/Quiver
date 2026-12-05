@@ -180,7 +180,21 @@ label.check { display: inline-flex; gap: 7px; align-items: center; }
 .lchip .x, .pic .x { border: 0; background: #3a2226; color: #ffb3b5; width: 20px; height: 20px; border-radius: 50%; padding: 0; line-height: 18px; }
 .show-lists { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .rundown { display: flex; flex-direction: column; gap: 2px; }
-.rrow { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: default; }
+.rrow { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: default; }
+.take-id { font: 700 13px ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; }
+.rnum.take-id { color: #d8b45a; text-align: right; }
+.mon-label .take-id { color: #d8b45a; margin-right: 2px; }
+.recall { display: inline-flex; align-items: center; gap: 8px; min-width: 150px; min-height: 34px; padding: 4px 12px; border-radius: 8px; border: 1px dashed var(--line2); background: #0e1013; color: var(--dim); }
+.recall.typing { border-style: solid; border-color: #d8b45a; color: var(--text); }
+.recall.typing b { font: 800 20px ui-monospace, "SF Mono", Menlo, monospace; color: #ffd86b; letter-spacing: .04em; }
+.recall-label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #d8b45a; }
+.recall .caret { width: 2px; height: 20px; background: #ffd86b; margin-left: -6px; animation: blink 1s steps(1) infinite; }
+.recall.miss { border-style: solid; border-color: #7a2a2e; color: #ff8b8e; }
+@keyframes blink { 50% { opacity: 0; } }
+.show-bar { position: relative; }
+.keys-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--radius); padding: 12px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+.keys-grid { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; align-items: center; }
+kbd { display: inline-block; font: 600 12px ui-monospace, "SF Mono", Menlo, monospace; padding: 2px 8px; border-radius: 5px; background: #262b33; border: 1px solid var(--line2); border-bottom-width: 2px; white-space: pre; justify-self: start; }
 .rrow:hover { background: #1d2126; }
 .rrow.cue { background: #13291d; border-color: #24563b; }
 .rrow.live .rname { color: #fff; }
@@ -195,6 +209,9 @@ label.check { display: inline-flex; gap: 7px; align-items: center; }
 .gmain { width: 100%; min-height: 64px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 30px 8px 12px; border-radius: 9px; border: 1px solid var(--line2); background: #23272e; }
 .gmain:hover { background: #2a2f37; }
 .gbutton.on .gmain { background: var(--on); border-color: var(--on); color: #fff; }
+.gbutton.cue .gmain { box-shadow: 0 0 0 2px #2f8a57; }
+.gtake { font-size: 11px; color: #d8b45a; }
+.gbutton.on .gtake { color: #ffe2a8; }
 .glabel { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .gsub { font-size: 11px; opacity: .7; }
 .gedit { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border: 0; border-radius: 5px; background: rgba(0,0,0,.25); color: inherit; padding: 0; opacity: .7; }

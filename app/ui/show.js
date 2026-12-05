@@ -28,11 +28,54 @@ async function loadTemplates() {
   }
 }
 
-const showState = () => (S && S.show) || { rundown: [], buttons: [], live: {}, layers: [], cue: '' };
+// Show actions go to the engine one at a time, in the order they were made,
+// so a quick "3 Enter Enter" cues 3 before it's taken. Until they're all
+// done, the cue they're moving to shows straight away.
+let showQueue = Promise.resolve();
+let pendingActs = 0;
+let cueOverride = null;
+
+const showState = () => {
+  const st = (S && S.show) || { rundown: [], buttons: [], live: {}, layers: [], cue: '' };
+  return cueOverride === null ? st : Object.assign({}, st, { cue: cueOverride });
+};
 const tplName = (id) => (TPL && TPL[id] && TPL[id].name) || id;
 const layerName = (id) => (showState().layers.find((l) => l.id === id) || {}).name || id;
 const layerIds = () => showState().layers.map((l) => l.id);
-const showAct = (action) => call('show', { action }).catch(() => {});
+/** Run a show action; `cue` is where it leaves the cue, when it moves it. */
+function showAct(action, cue) {
+  if (cue !== undefined) cueOverride = cue;
+  pendingActs++;
+  showQueue = showQueue
+    .then(() => invoke('show', { action }))
+    .catch((e) => toast(errText(e), true))
+    .then(() => {
+      if (--pendingActs > 0) return;
+      return refresh().then(() => {
+        if (pendingActs === 0) cueOverride = null;
+        render();
+      });
+    });
+  if (SH) updateShow();
+  return showQueue;
+}
+
+/** Where the cue goes after taking `id` (down the rundown when it was cued). */
+function cueAfterTake(id) {
+  const st = showState();
+  const i = st.rundown.findIndex((g) => g.id === id);
+  if (id !== st.cue || i < 0 || i + 1 >= st.rundown.length) return st.cue;
+  return st.rundown[i + 1].id;
+}
+
+/** The rundown graphic `by` places from the cue (from the top when the cue isn't in it). */
+function cueStep(by) {
+  const st = showState();
+  if (!st.rundown.length) return st.cue;
+  const i = st.rundown.findIndex((g) => g.id === st.cue);
+  const j = i < 0 ? (by < 0 ? st.rundown.length - 1 : 0) : Math.max(0, Math.min(st.rundown.length - 1, i + by));
+  return st.rundown[j].id;
+}
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 function mediaUrl(name) {
@@ -65,7 +108,10 @@ function buildShow() {
   const pvwBox = h('div', { class: 'monitor' });
   const pgmBox = h('div', { class: 'monitor' });
   const pvwLabel = h('div', { class: 'mon-label' });
-  const take = h('button', { class: 'btn take', title: 'Put the next graphic on air (Space)', onclick: () => showAct({ type: 'take' }) }, 'Take');
+  const take = h('button', { class: 'btn take', title: 'Take the cued graphic and move down (Space or +). Enter takes it and stays on it.', onclick: () => showAct({ type: 'next' }, cueAfterTake(showState().cue)) }, 'Take');
+  const recallBox = h('div', { class: 'recall', title: 'Fast Recall: type a Take ID, then Enter' });
+  const keysBtn = h('button', { class: 'btn', title: 'Keyboard shortcuts (?)', onclick: () => toggleKeys() }, '⌨ Keys');
+  const keysPanel = h('div', { class: 'keys-panel', hidden: true });
   const strip = h('div', { class: 'onair-strip' });
   const rundown = h('div', { class: 'rundown' });
   const buttons = h('div', { class: 'gbuttons' });
@@ -74,9 +120,12 @@ function buildShow() {
       h('div', { class: 'monitors' },
         h('div', { class: 'mon' }, h('div', { class: 'mon-head' }, h('span', { class: 'mon-tag pvw' }, 'Preview'), pvwLabel), pvwBox),
         h('div', { class: 'mon' }, h('div', { class: 'mon-head' }, h('span', { class: 'mon-tag pgm' }, 'Program'), h('span', { class: 'faint small' }, 'What the outputs show')), pgmBox)),
+      // The keys float over the lists, so the rundown stays where it is.
       h('div', { class: 'show-bar' }, take,
-        h('button', { class: 'btn', title: 'Take every graphic off air', onclick: () => showAct({ type: 'clear-all' }) }, 'Clear all'),
-        strip),
+        h('button', { class: 'btn', title: 'Take every graphic off air (Shift −)', onclick: () => showAct({ type: 'clear-all' }) }, 'Clear all'),
+        recallBox, keysBtn,
+        strip,
+        keysPanel),
       h('div', { class: 'show-lists' },
         h('div', { class: 'card' },
           h('div', { class: 'row', style: { marginBottom: '8px' } }, h('h2', { style: { margin: 0 } }, 'Rundown'), h('span', { class: 'faint small' }, 'Take puts the highlighted one on air, then moves down.'), h('span', { class: 'grow' }),
@@ -88,8 +137,10 @@ function buildShow() {
           buttons))));
   const pgm = new OGFX.Stage(pgmBox, { media: mediaUrl });
   const pvw = new OGFX.Stage(pvwBox, { media: mediaUrl });
-  SH = { pvwBox, pgmBox, pvwLabel, take, strip, rundown, buttons, pgm, pvw };
+  SH = { pvwBox, pgmBox, pvwLabel, take, recallBox, keysPanel, strip, rundown, buttons, pgm, pvw };
   SHOW_SIG = {};
+  renderRecall();
+  renderKeys();
   if (gfxEvents) {
     gfxEvents.close();
     gfxEvents = null;
@@ -123,33 +174,36 @@ function updateShow() {
     SHOW_SIG[k] = s;
     return true;
   };
-  if (sig('preview', [st.cue, st.rundown.find((g) => g.id === st.cue)])) renderPreview();
+  if (sig('preview', [st.cue, findItem(st.cue)])) renderPreview();
   if (sig('rundown', [st.rundown, st.cue, st.live])) renderRundown();
-  if (sig('buttons', [st.scorebug, st.buttons, st.live])) renderButtons();
+  if (sig('buttons', [st.scorebug, st.buttons, st.live, st.cue])) renderButtons();
   if (sig('strip', [st.live, st.layers])) renderStrip();
   SH.take.disabled = !st.cue;
 }
 
 function renderPreview() {
   const st = showState();
-  const g = st.rundown.find((x) => x.id === st.cue);
+  const g = findItem(st.cue);
   SH.pvw.templates = TPL;
   SH.pvw.context = gfxContext;
-  SH.pvwLabel.replaceChildren(g ? h('span', { class: 'small' }, `Next: ${itemLabel(g)}`) : h('span', { class: 'faint small' }, 'The rundown is empty'));
+  SH.pvwLabel.replaceChildren(g
+    ? h('span', { class: 'small' }, 'Next: ', h('b', { class: 'take-id' }, String(g.take || '')), ` ${itemLabel(g)}`)
+    : h('span', { class: 'faint small' }, 'The rundown is empty'));
   SH.pvw.setProgram({ layers: layerIds(), live: g ? { [g.layer]: Object.assign({}, g, { serial: `${g.id}:${g.template}:${g.layer}` }) } : {} }, { instant: true });
 }
 
 function renderRundown() {
   const st = showState();
+  let cueRow = null;
   const rows = st.rundown.map((g, i) => {
     const on = liveOn(g.id);
-    return h('div', {
+    const row = h('div', {
       class: `rrow${g.id === st.cue ? ' cue' : ''}${on ? ' live' : ''}`,
-      onclick: () => showAct({ type: 'cue', item: g.id }),
-      ondblclick: () => showAct({ type: 'take', item: g.id }),
+      onclick: () => showAct({ type: 'cue', item: g.id }, g.id),
+      ondblclick: () => showAct({ type: 'take', item: g.id }, cueAfterTake(g.id)),
       title: 'Click to put it next; double-click to take it now',
     },
-    h('span', { class: 'rnum' }, String(i + 1)),
+    h('span', { class: 'rnum take-id', title: `Take ID ${g.take}: type it and press Enter to recall it` }, String(g.take || i + 1)),
     h('span', { class: 'rname' }, itemLabel(g), h('span', { class: 'faint small' }, ` ${tplName(g.template)}`)),
     on ? h('span', { class: 'badge live' }, 'ON AIR') : h('span', { class: 'faint small' }, layerName(g.layer)),
     h('span', { class: 'ractions' },
@@ -158,17 +212,22 @@ function renderRundown() {
       h('button', { class: 'btn icon', title: 'Edit', onclick: (e) => { e.stopPropagation(); openEditor(g, 'rundown'); } }, '✎'),
       on
         ? h('button', { class: 'btn', onclick: (e) => { e.stopPropagation(); showAct({ type: 'clear', layer: on }); } }, 'Clear')
-        : h('button', { class: 'btn', onclick: (e) => { e.stopPropagation(); showAct({ type: 'take', item: g.id }); } }, 'Take')));
+        : h('button', { class: 'btn', onclick: (e) => { e.stopPropagation(); showAct({ type: 'take', item: g.id }, cueAfterTake(g.id)); } }, 'Take')));
+    if (g.id === st.cue) cueRow = row;
+    return row;
   });
   SH.rundown.replaceChildren(...(rows.length ? rows : [h('div', { class: 'empty-list' }, 'Add lower thirds, score cards and anything else you’ll take during the game, in order.')]));
+  // Keep the cued graphic in sight (Fast Recall can jump anywhere in a long rundown).
+  if (cueRow && cueRow.scrollIntoView) cueRow.scrollIntoView({ block: 'nearest' });
 }
 
 function renderButtons() {
   const st = showState();
   const button = (g, editable) => {
     const on = !!liveOn(g.id);
-    return h('div', { class: `gbutton${on ? ' on' : ''}` },
+    return h('div', { class: `gbutton${on ? ' on' : ''}${g.id === st.cue ? ' cue' : ''}` },
       h('button', { class: 'gmain', onclick: () => showAct({ type: 'toggle', item: g.id }), title: on ? 'On air: click to take it off' : 'Click to put it on air' },
+        h('span', { class: 'gtake take-id', title: `Take ID ${g.take}` }, String(g.take || '')),
         h('span', { class: 'glabel' }, itemLabel(g)),
         h('span', { class: 'gsub' }, on ? 'On air' : tplName(g.template))),
       editable
@@ -190,13 +249,121 @@ function renderStrip() {
   }));
 }
 
-// Space takes the next graphic, whatever button has focus (but not while typing).
+// ---- the keyboard, XPression style ----------------------------------------------------------
+//
+// The whole show runs from the keyboard (a number pad helps). Every graphic
+// has a Take ID; typing one and pressing Enter cues it (Fast Recall).
+
+const KEYS = [
+  ['0–9, then Enter', 'Fast Recall: cue the graphic with that Take ID'],
+  ['Enter', 'Take the cued graphic, and stay on it'],
+  ['+  or  Space', 'Take the cued graphic and move down the rundown'],
+  ['−', 'Take the cued graphic off air'],
+  ['Shift −', 'Take everything off air'],
+  ['↑  ↓', 'Move the cue up and down the rundown'],
+  ['Home  End', 'Cue the first or last graphic'],
+  ['E', 'Edit the cued graphic'],
+  ['Backspace  Esc', 'Fix or forget the Take ID you’re typing'],
+  ['?', 'Show or hide these keys'],
+];
+
+let recall = ''; // the Take ID being typed
+let recallMiss = ''; // a Take ID that matched nothing
+let recallTimer = null;
+
+function setRecall(v, miss = '') {
+  recall = v;
+  recallMiss = miss;
+  clearTimeout(recallTimer);
+  // A forgotten number mustn't turn a later Enter into a recall.
+  if (recall || recallMiss) recallTimer = setTimeout(() => setRecall(''), recall ? 6000 : 2500);
+  renderRecall();
+}
+
+function renderRecall() {
+  if (!SH) return;
+  const box = SH.recallBox;
+  box.classList.toggle('typing', !!recall);
+  box.classList.toggle('miss', !!recallMiss);
+  if (recall) box.replaceChildren(h('span', { class: 'recall-label' }, 'Take ID'), h('b', {}, recall), h('span', { class: 'caret' }), h('span', { class: 'faint small' }, 'Enter'));
+  else if (recallMiss) box.replaceChildren(h('span', {}, `No Take ID ${recallMiss}`));
+  else box.replaceChildren(h('span', { class: 'faint' }, 'Type a Take ID'));
+}
+
+function renderKeys() {
+  if (!SH) return;
+  SH.keysPanel.replaceChildren(
+    h('div', { class: 'row', style: { marginBottom: '6px' } }, h('h2', { style: { margin: 0 } }, 'Keyboard'), h('span', { class: 'faint small' }, 'On the Show tab, when you’re not typing in a box.'), h('span', { class: 'grow' }),
+      h('button', { class: 'btn icon', title: 'Close', onclick: () => toggleKeys(false) }, '×')),
+    h('div', { class: 'keys-grid' }, KEYS.map(([k, what]) => [h('kbd', {}, k), h('span', {}, what)])));
+}
+
+function toggleKeys(open) {
+  if (!SH) return;
+  SH.keysPanel.hidden = open === undefined ? !SH.keysPanel.hidden : !open;
+}
+
+/** Cue the graphic with a Take ID, if there is one. */
+function fastRecall(n) {
+  const g = allItems().find((x) => String(x.take) === String(Number(n)));
+  if (!g) return setRecall('', String(Number(n)));
+  setRecall('');
+  showAct({ type: 'cue', item: g.id }, g.id);
+}
+
+function cueAt(index) {
+  const list = showState().rundown;
+  if (!list.length) return;
+  const g = list[index < 0 ? list.length - 1 : Math.min(index, list.length - 1)];
+  showAct({ type: 'cue', item: g.id }, g.id);
+}
+
+const listOf = (g) => (showState().buttons.some((x) => x.id === g.id) ? 'buttons' : 'rundown');
+
 document.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || tab !== 'show' || editor) return;
+  if (tab !== 'show' || editor) return;
   const t = e.target;
   if (t && t.closest && t.closest('input, textarea, select, [contenteditable]')) return;
-  e.preventDefault();
-  if (!e.repeat && showState().cue) showAct({ type: 'take' });
+  if (e.metaKey || e.ctrlKey || e.altKey) return; // the app's own shortcuts
+  const k = e.key;
+  const cue = showState().cue;
+  let handled = true;
+  if (/^[0-9]$/.test(k)) {
+    if (recall.length < 5) setRecall(recall + k);
+  } else if (k === 'Backspace' || k === 'Delete') {
+    setRecall(recall.slice(0, -1));
+  } else if (k === 'Escape') {
+    if (recall || recallMiss) setRecall('');
+    else toggleKeys(false);
+  } else if (k === 'Enter') {
+    if (e.repeat) {
+      // Holding Enter mustn't retake.
+    } else if (recall) fastRecall(recall);
+    else if (cue) showAct({ type: 'take', item: cue, stay: true });
+  } else if (k === '+' || k === '=' || k === ' ') {
+    if (!e.repeat && cue) showAct({ type: 'take', item: cue }, cueAfterTake(cue));
+  } else if (k === '-' || k === '_' || e.code === 'NumpadSubtract') {
+    if (!e.repeat) showAct(e.shiftKey || k === '_' ? { type: 'clear-all' } : { type: 'off', item: cue });
+  } else if (k === 'ArrowDown' || k === 'ArrowUp') {
+    const to = cueStep(k === 'ArrowDown' ? 1 : -1);
+    if (to) showAct({ type: 'cue', item: to }, to);
+  }
+  else if (k === 'Home') cueAt(0);
+  else if (k === 'End') cueAt(-1);
+  else if (k === 'e' || k === 'E') {
+    const g = findItem(cue);
+    if (g && g.id === 'scorebug') showTab('game');
+    else if (g) openEditor(g, listOf(g));
+  } else if (k === '?') toggleKeys();
+  else handled = false;
+  if (handled) e.preventDefault();
+});
+
+// Clicked buttons don't keep the keyboard: Enter and Space always run the show.
+document.addEventListener('click', (e) => {
+  if (tab !== 'show' || editor) return;
+  const b = e.target && e.target.closest && e.target.closest('#tab-show button');
+  if (b) b.blur();
 });
 
 // ---- the graphic editor -------------------------------------------------------------------
@@ -222,6 +389,9 @@ function openEditor(item, list) {
   const preview = new OGFX.Stage(previewBox, { media: mediaUrl, context: gfxContext });
   editor = { g, list, isNew, overlay, box, preview, previewBox, picking: isNew, thumbs: [] };
   renderEditor();
+  // Straight into the first box, so editing works from the keyboard too.
+  const first = !isNew && (box.querySelector('.tfield input[type=text], .tfield textarea') || box.querySelector('.form input[type=text]'));
+  if (first) first.focus();
 }
 
 function dropThumbs() {
@@ -251,31 +421,44 @@ function renderEditor() {
   dropThumbs();
   if (ed.picking) return renderPicker();
   const t = TPL[g.template];
+  const live = !ed.isNew && liveOn(g.id);
+  // Saving a graphic that's on air changes it there in place (no new take,
+  // and the cue stays put), so it only needs the one button.
   const save = async (andTake) => {
     try {
       await invoke('show', { action: { type: 'save', item: g, list: ed.list } });
-      if (andTake) await invoke('show', { action: { type: 'take', item: g.id } });
+      if (andTake && !live) await invoke('show', { action: { type: 'take', item: g.id } });
       closeEditor();
       refresh();
     } catch (e) {
       toast(errText(e), true);
     }
   };
+  ed.save = save;
   const changed = () => renderEditorPreview();
   const form = h('div', { class: 'form' },
-    h('div', { class: 'field' }, h('label', {}, 'Name'),
+    // Not just “Name”: a template can have a Name field of its own.
+    h('div', { class: 'field' }, h('label', {}, ed.list === 'buttons' ? 'Name on the button' : 'Name in the rundown'),
       h('input', { type: 'text', value: g.name, placeholder: itemLabel(Object.assign({}, g, { name: '' })), oninput: (e) => { g.name = e.target.value; } })),
+    h('div', { class: 'field' }, h('label', {}, 'Take ID'),
+      h('span', { class: 'row' },
+        h('input', { type: 'number', min: 1, max: 99999, value: g.take || '', placeholder: 'Auto', title: 'Leave it empty for the next free number', onchange: (e) => { g.take = Math.max(0, Math.min(99999, Math.round(Number(e.target.value) || 0))); } }),
+        h('span', { class: 'faint small' }, 'Type it on the Show tab and press Enter to cue it'))),
     ...(t.fields || []).map((f) => fieldInput(f, g, changed)),
     h('h3', {}, 'On air'),
     h('div', { class: 'field' }, h('label', {}, 'Layer'),
       h('select', { onchange: (e) => { g.layer = e.target.value; changed(); } }, showState().layers.map((l) => h('option', { value: l.id, selected: l.id === g.layer }, l.name)))),
     h('div', { class: 'field' }, h('label', {}, 'Clears itself after'),
       h('span', { class: 'row' }, h('input', { type: 'number', min: 0, max: 3600, value: g.hold || 0, onchange: (e) => { g.hold = Math.max(0, Number(e.target.value) || 0); } }), h('span', { class: 'faint small' }, 'seconds (0 stays on until you clear it)'))),
-    h('div', { class: 'field' }, h('label', {}, 'Position'),
+    h('div', { class: 'field' }, h('label', {}, 'Moved'),
       h('span', { class: 'row' },
-        'Across', h('input', { type: 'number', value: g.x || 0, step: 10, onchange: (e) => { g.x = Number(e.target.value) || 0; changed(); } }),
-        'Down', h('input', { type: 'number', value: g.y || 0, step: 10, onchange: (e) => { g.y = Number(e.target.value) || 0; changed(); } }),
-        'Size', h('input', { type: 'number', value: g.scale || 100, min: 10, max: 400, step: 5, onchange: (e) => { g.scale = Number(e.target.value) || 100; changed(); } }), '%')));
+        h('span', { class: 'faint small' }, 'across'), h('input', { type: 'number', value: g.x || 0, step: 10, onchange: (e) => { g.x = Number(e.target.value) || 0; changed(); } }),
+        h('span', { class: 'faint small' }, 'down'), h('input', { type: 'number', value: g.y || 0, step: 10, onchange: (e) => { g.y = Number(e.target.value) || 0; changed(); } }),
+        h('span', { class: 'faint small' }, 'px'))),
+    h('div', { class: 'field' }, h('label', {}, 'Size'),
+      h('span', { class: 'row' },
+        h('input', { type: 'number', value: g.scale || 100, min: 10, max: 400, step: 5, onchange: (e) => { g.scale = Number(e.target.value) || 100; changed(); } }),
+        h('span', { class: 'faint small' }, '%'))));
   ed.box.replaceChildren(
     h('div', { class: 'modal-head' },
       h('h2', { style: { margin: 0 } }, ed.isNew ? `New ${ed.list === 'buttons' ? 'button' : 'graphic'}: ${t.name}` : `Edit: ${itemLabel(g)}`),
@@ -297,8 +480,8 @@ function renderEditor() {
       } }, 'Remove'),
       h('span', { class: 'grow' }),
       h('button', { class: 'btn', onclick: closeEditor }, 'Cancel'),
-      h('button', { class: 'btn', onclick: () => save(true) }, liveOn(g.id) ? 'Save (updates on air)' : 'Save and take'),
-      h('button', { class: 'btn primary', onclick: () => save(false) }, ed.isNew ? 'Add' : 'Save')));
+      !live && h('button', { class: 'btn', onclick: () => save(true) }, ed.isNew ? 'Add and take' : 'Save and take'),
+      h('button', { class: 'btn primary', title: live ? 'It changes on air straight away' : undefined, onclick: () => save(false) }, ed.isNew ? 'Add' : live ? 'Save (changes it on air)' : 'Save')));
   renderEditorPreview();
 }
 
@@ -315,9 +498,18 @@ function renderPicker() {
         cards.push([thumb, t]);
         return h('button', { class: 'tpl-card', onclick: () => {
           const keep = ed.g.template === t.id;
+          const before = TPL[ed.g.template];
           ed.g.template = t.id;
           ed.g.layer = t.layer || 'lower-third';
-          if (!keep) ed.g.fields = defaultsFor(t);
+          if (!keep) {
+            // What was typed carries over into the fields the new template shares.
+            const typed = ed.g.fields || {};
+            ed.g.fields = defaultsFor(t);
+            for (const f of t.fields || []) {
+              const was = before && (before.fields || []).find((x) => x.id === f.id);
+              if (was && (was.type || 'text') === (f.type || 'text') && typed[f.id] !== undefined) ed.g.fields[f.id] = typed[f.id];
+            }
+          }
           ed.picking = false;
           renderEditor();
         } }, thumb, h('div', { class: 'tpl-name' }, t.name), h('div', { class: 'faint small' }, t.description || ''));
@@ -393,9 +585,15 @@ function fieldInput(f, g, changed) {
     default:
       control = h('input', { type: 'text', value: value(), placeholder: bound ? 'From the game' : '', oninput: (e) => set(e.target.value) });
   }
-  return h('div', { class: 'field' }, h('label', {}, f.label || f.id), control);
+  return h('div', { class: 'field tfield' }, h('label', {}, f.label || f.id), control);
 }
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && editor) closeEditor();
+  if (!editor) return;
+  if (e.key === 'Escape') closeEditor();
+  // ⌘ Return saves, from any box.
+  else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && editor.save && !editor.picking) {
+    e.preventDefault();
+    editor.save(false);
+  }
 });

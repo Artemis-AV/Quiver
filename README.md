@@ -27,6 +27,7 @@ The **Show** tab runs the graphics:
 
 - **Preview and Program**: Preview shows the graphic Take puts on air next; Program shows what the outputs are showing.
 - **Take** (or the Space bar) puts the next rundown graphic on air and moves down the list. **Clear all** takes everything off. The row of layers shows what's on air on each one; click a layer's × to clear it.
+- **Take IDs and the keyboard**, as on XPression: every graphic has a Take ID (up to five digits, in yellow). Type one and press **Enter** to cue that graphic (Fast Recall), then **Enter** takes it and stays on it, and **+** or **Space** takes it and moves down. **−** takes the cued graphic off and **Shift −** takes everything off; **↑** **↓**, **Home** and **End** move the cue, and **E** edits it. **⌨ Keys** (or **?**) lists them all.
 - **Rundown**: the graphics you'll take during the game, in order. Click one to make it next, double-click to take it now, and use its buttons to take, clear, move or edit it.
 - **Buttons**: graphics you turn on and off with a click, like the scorebug, a sponsor bug or a LIVE bug.
 - **+ Add** picks a template, then fills in its fields (names, titles, ticker items, sponsor logos) with a live preview. A graphic can clear itself after some seconds, and can be moved or resized.
@@ -51,7 +52,7 @@ The **Game** tab has everything for the game itself:
 - **On the scorebug**: a caption line, whether fouls and the shot clock show, and where the scorebug sits (bottom, top or middle) and its size.
 - **Put the scorebug on air** wipes it in; click again to take it off (the same as the scorebug's button on the Show tab). The output preview shows exactly what's being sent.
 - **Score from a phone**: scan the code with a phone or tablet on the same Wi-Fi for the same buttons there. Only people with the link can change the score; **Settings → Phone control → New link** cuts off old ones.
-- **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck.
+- **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`; name a graphic by its Take ID with `{"type":"take","item":"12"}`, `{"type":"off","item":"12"}` or `{"type":"cue","item":"12"}`, and move the cue with `{"type":"cue-next"}` and `{"type":"cue-previous"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck.
 - **New game** resets scores, fouls, the period and the clock. **Swap sides** swaps the teams (and the reader's boxes) at halftime.
 
 Closing the window keeps everything running; **⌘Q** quits and stops the outputs.
