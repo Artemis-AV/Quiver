@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
   <key>NSCameraUsageDescription</key>
-  <string>Overlay Studio reads the score from a camera or capture card pointed at the scoreboard.</string>
+  <string>Quiver reads the score from a camera or capture card pointed at the scoreboard.</string>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Overlay Studio sends video over NDI, SRT and RTMP on your network, finds NDI sources, and serves the score controls to phones.</string>
+  <string>Quiver sends video over NDI, SRT and RTMP on your network, finds NDI sources, and serves the score controls to phones.</string>
   <key>NSBonjourServices</key>
   <array>
     <string>_ndi._tcp</string>

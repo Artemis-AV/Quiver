@@ -87,27 +87,29 @@ pub fn keep_running(on: bool) {
 
 const RUN_KEY: windows::core::PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 
-/// Open the app when the user signs in to Windows (or stop).
+/// Open the app when the user signs in to Windows (or stop). The entry from
+/// before the rename (Overlay Studio's) goes either way.
 pub fn set_open_at_login(on: bool) -> Result<(), String> {
     unsafe {
+        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, &HSTRING::from("Overlay Studio"));
         if on {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
             let command: Vec<u16> = format!("\"{}\"", exe.display()).encode_utf16().chain([0]).collect();
             let r = RegSetKeyValueW(
                 HKEY_CURRENT_USER,
                 RUN_KEY,
-                w!("Overlay Studio"),
+                w!("Quiver"),
                 REG_SZ.0,
                 Some(command.as_ptr() as *const _),
                 (command.len() * 2) as u32,
             );
-            r.ok().map_err(|e| format!("Couldn't set Overlay Studio to open at sign-in: {}", e.message()))
+            r.ok().map_err(|e| format!("Couldn't set Quiver to open at sign-in: {}", e.message()))
         } else {
-            let r = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, &HSTRING::from("Overlay Studio"));
+            let r = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, &HSTRING::from("Quiver"));
             if r.is_ok() || r == ERROR_FILE_NOT_FOUND {
                 Ok(())
             } else {
-                Err(format!("Couldn't stop Overlay Studio opening at sign-in: {}", r.to_hresult().message()))
+                Err(format!("Couldn't stop Quiver opening at sign-in: {}", r.to_hresult().message()))
             }
         }
     }

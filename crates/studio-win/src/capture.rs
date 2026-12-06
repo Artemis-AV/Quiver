@@ -212,7 +212,7 @@ impl Slot {
 
 fn camera_error(e: windows::core::Error) -> String {
     if e.code() == E_ACCESSDENIED {
-        "Windows isn't letting Overlay Studio use cameras. Turn on Settings → Privacy & security → Camera → Let desktop apps access your camera.".into()
+        "Windows isn't letting Quiver use cameras. Turn on Settings → Privacy & security → Camera → Let desktop apps access your camera.".into()
     } else {
         err("Couldn't open that camera", e)
     }

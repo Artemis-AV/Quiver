@@ -55,8 +55,8 @@ unsafe extern "system" fn filter(info: *const EXCEPTION_POINTERS) -> i32 {
         log::error!(target: "crash", "{what}");
         log::logger().flush();
         let log = LOG_PATH.get().map(|p| format!("\n\nThe log is at {p}")).unwrap_or_default();
-        let text = HSTRING::from(format!("Overlay Studio stopped: {what}.{log}"));
-        unsafe { MessageBoxW(None, &text, &HSTRING::from("Overlay Studio"), MB_OK | MB_ICONERROR | MB_SETFOREGROUND) };
+        let text = HSTRING::from(format!("Quiver stopped: {what}.{log}"));
+        unsafe { MessageBoxW(None, &text, &HSTRING::from("Quiver"), MB_OK | MB_ICONERROR | MB_SETFOREGROUND) };
     }
     0 // EXCEPTION_CONTINUE_SEARCH: let Windows end the app as usual
 }
@@ -76,6 +76,6 @@ pub fn on_panic(message: &str, main_thread: bool) {
         return;
     }
     let log = LOG_PATH.get().map(|p| format!("\n\nThe log is at {p}")).unwrap_or_default();
-    let text = HSTRING::from(format!("Overlay Studio stopped: {message}{log}"));
-    unsafe { MessageBoxW(None, &text, &HSTRING::from("Overlay Studio"), MB_OK | MB_ICONERROR | MB_SETFOREGROUND) };
+    let text = HSTRING::from(format!("Quiver stopped: {message}{log}"));
+    unsafe { MessageBoxW(None, &text, &HSTRING::from("Quiver"), MB_OK | MB_ICONERROR | MB_SETFOREGROUND) };
 }

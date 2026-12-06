@@ -1,7 +1,7 @@
 [package]
 name = "studio-stream"
 version = "0.1.0"
-description = "Overlay Studio's streaming: MPEG-TS and FLV muxing, an SRT listener and an RTMP server"
+description = "Quiver's streaming: MPEG-TS and FLV muxing, an SRT listener and an RTMP server"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true

@@ -1,4 +1,4 @@
-//! Overlay Studio's streaming: MPEG-TS for SRT, FLV for RTMP, a silent audio
+//! Quiver's streaming: MPEG-TS for SRT, FLV for RTMP, a silent audio
 //! track, an SRT listener and an RTMP server that players pull from.
 
 pub mod aac;

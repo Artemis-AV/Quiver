@@ -1,4 +1,4 @@
-//! Overlay Studio's core: the scoreboard, the show's graphics, settings, and the
+//! Quiver's core: the scoreboard, the show's graphics, settings, and the
 //! move from Overlay Relay.
 
 pub mod clock;

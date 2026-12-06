@@ -1,5 +1,5 @@
 /*
- * Overlay Studio's graphics runtime: turns templates (JSON) into animated
+ * Quiver's graphics runtime: turns templates (JSON) into animated
  * HTML on a 1920x1080 stage. The same file draws the output (in the page each
  * output captures), the app's preview and program monitors, and template
  * thumbnails, so what you see in the app is what goes out.

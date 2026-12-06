@@ -1,7 +1,7 @@
 [package]
 name = "studio-engine"
 version = "0.1.0"
-description = "Overlay Studio's engine: feeds, outputs, the reader, phone control and updates"
+description = "Quiver's engine: feeds, outputs, the reader, phone control and updates"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true

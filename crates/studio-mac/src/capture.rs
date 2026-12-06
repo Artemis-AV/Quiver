@@ -73,7 +73,7 @@ struct Ivars {
 
 define_class!(
     #[unsafe(super(NSObject))]
-    #[name = "OverlayStudioCameraOutput"]
+    #[name = "QuiverCameraOutput"]
     #[ivars = Ivars]
     struct Receiver;
 
@@ -116,7 +116,7 @@ fn camera_allowed() -> Result<(), String> {
             return Ok(());
         }
     }
-    Err("Overlay Studio isn't allowed to use cameras. Turn it on in System Settings → Privacy & Security → Camera.".into())
+    Err("Quiver isn't allowed to use cameras. Turn it on in System Settings → Privacy & Security → Camera.".into())
 }
 
 pub struct Camera {
@@ -146,7 +146,7 @@ impl Camera {
             let slot = Arc::new(Slot::default());
             let receiver = Receiver::alloc().set_ivars(Ivars { slot: slot.clone() });
             let receiver: Retained<Receiver> = msg_send![super(receiver), init];
-            let queue = DispatchQueue::new("overlay-studio.camera", None);
+            let queue = DispatchQueue::new("quiver.camera", None);
             output.setSampleBufferDelegate_queue(Some(ProtocolObject::from_ref(&*receiver)), Some(&queue));
             if !session.canAddOutput(&output) {
                 return Err("Couldn't read from that camera.".into());

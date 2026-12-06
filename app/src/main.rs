@@ -1,11 +1,11 @@
-//! Overlay Studio: the window around the engine, on the Mac and on Windows.
+//! Quiver: the window around the engine, on the Mac and on Windows.
 
 // No console window behind the app on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(not(any(target_os = "macos", windows)))]
 fn main() {
-    eprintln!("Overlay Studio runs on macOS and Windows.");
+    eprintln!("Quiver runs on macOS and Windows.");
 }
 
 #[cfg(target_os = "macos")]
@@ -41,31 +41,31 @@ mod app {
     static NOTICES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
     #[cfg(windows)]
-    fn rename_from_overlay_relay() -> bool {
+    fn rename_from_earlier_name() -> bool {
         false
     }
 
-    /// Overlay Relay updated itself to this app under its old name: take the
-    /// new name and reopen from there. Returns true when the app should quit.
+    /// An earlier version (Overlay Studio, or Overlay Relay before it)
+    /// updated itself to this app under its old name: take the new name and
+    /// reopen from there. Returns true when the app should quit.
     #[cfg(target_os = "macos")]
-    fn rename_from_overlay_relay() -> bool {
+    fn rename_from_earlier_name() -> bool {
         let Some(bundle) = studio_engine::updater::current_bundle() else { return false };
-        if bundle.file_name().and_then(|n| n.to_str()) != Some("Overlay Relay.app") {
-            return false;
-        }
-        let renamed = bundle.with_file_name("Overlay Studio.app");
+        let name = bundle.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        let Some(earlier) = ["Overlay Studio.app", "Overlay Relay.app"].into_iter().find(|n| *n == name) else { return false };
+        let renamed = bundle.with_file_name("Quiver.app");
         if renamed.exists() || std::fs::rename(&bundle, &renamed).is_err() {
-            NOTICES.lock().unwrap().push(format!("Overlay Studio couldn't rename itself. It's still at {}.", bundle.display()));
+            NOTICES.lock().unwrap().push(format!("Quiver couldn't rename itself. It's still at {}.", bundle.display()));
             return false;
         }
-        let mut args: Vec<String> = std::env::args().skip(1).filter(|a| a != "--renamed").collect();
-        args.push("--renamed".into());
+        let mut args: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("--renamed")).collect();
+        args.push(format!("--renamed={}", earlier.trim_end_matches(".app")));
         // Reopen from the new path (relaunching in place would look for the
         // old one), with the environment this copy was opened with.
         let mut cmd = std::process::Command::new("/usr/bin/open");
         cmd.arg("-n");
         for (k, v) in std::env::vars() {
-            if k == "HOME" || k.starts_with("OVERLAY_STUDIO_") {
+            if k == "HOME" || k.starts_with("QUIVER_") || k.starts_with("OVERLAY_STUDIO_") {
                 cmd.arg("--env").arg(format!("{k}={v}"));
             }
         }
@@ -126,6 +126,17 @@ mod app {
             }
         }
         Ok(())
+    }
+
+    /// After a rename, point opening at login at the renamed app.
+    fn refresh_open_at_login() {
+        #[cfg(target_os = "macos")]
+        unsafe {
+            let _ = objc2_service_management::SMAppService::mainAppService().unregisterAndReturnError();
+        }
+        if let Err(e) = set_open_at_login(true) {
+            log::warn!("opening at login after the rename: {e}");
+        }
     }
 
     // ---- commands (async, so the main thread stays free for the app's windows) ----
@@ -223,7 +234,7 @@ mod app {
     async fn export_template(app: tauri::AppHandle, studio: S<'_>, id: String) -> Result<bool, String> {
         let bundle = studio.export_scene(&id)?;
         let name: String = bundle["template"]["name"].as_str().unwrap_or("Scene").chars().filter(|c| !"/\\:".contains(*c)).collect();
-        let Some(path) = app.dialog().file().set_title("Export the scene").set_file_name(format!("{name}.scene.json")).add_filter("Overlay Studio scene", &["json"]).blocking_save_file() else {
+        let Some(path) = app.dialog().file().set_title("Export the scene").set_file_name(format!("{name}.scene.json")).add_filter("Quiver scene", &["json"]).blocking_save_file() else {
             return Ok(false);
         };
         let path = path.into_path().map_err(|e| e.to_string())?;
@@ -235,7 +246,7 @@ mod app {
     /// Bring in a scene someone shared. Returns it as saved here.
     #[tauri::command]
     async fn import_template(app: tauri::AppHandle, studio: S<'_>) -> Result<Option<Value>, String> {
-        let Some(path) = app.dialog().file().set_title("Import a scene").add_filter("Overlay Studio scene", &["json"]).blocking_pick_file() else {
+        let Some(path) = app.dialog().file().set_title("Import a scene").add_filter("Quiver scene", &["json"]).blocking_pick_file() else {
             return Ok(None);
         };
         let path = path.into_path().map_err(|e| e.to_string())?;
@@ -243,7 +254,7 @@ mod app {
             return Err("That file is too big to be a scene.".into());
         }
         let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
-        let bundle: Value = serde_json::from_slice(&bytes).map_err(|_| "That file isn't an Overlay Studio scene.".to_string())?;
+        let bundle: Value = serde_json::from_slice(&bytes).map_err(|_| "That file isn't a Quiver scene.".to_string())?;
         studio.import_scene(&bundle).map(Some)
     }
 
@@ -371,7 +382,7 @@ mod app {
     async fn open_external(url: String) -> Result<(), String> {
         let ok = url.starts_with("https://") || url.starts_with("x-apple.systempreferences:") || url.starts_with("file://");
         if !ok {
-            return Err("Not a link Overlay Studio opens.".into());
+            return Err("Not a link Quiver opens.".into());
         }
         open_with_system(std::path::Path::new(&url))
     }
@@ -387,14 +398,21 @@ mod app {
         studio_engine::logfile::init(&paths.log_file(), env!("CARGO_PKG_VERSION"), crate::platform::PANIC_HOOK);
         #[cfg(windows)]
         studio_win::crash::install(studio_engine::logfile::path());
-        if rename_from_overlay_relay() {
+        if rename_from_earlier_name() {
             return;
         }
         let args: Vec<String> = std::env::args().collect();
-        if args.iter().any(|a| a == "--renamed") {
-            NOTICES.lock().unwrap().push("Overlay Relay is now Overlay Studio. Everything you set up came along.".into());
+        // Renamed: by this copy before it reopened (the Mac), or by taking on
+        // the data folder of an earlier name (either system).
+        let renamed = args
+            .iter()
+            .find_map(|a| a.strip_prefix("--renamed").map(|from| from.strip_prefix('=').unwrap_or("Overlay Relay").to_string()))
+            .or_else(|| studio_engine::paths::adopted_from().map(str::to_string));
+        let was_renamed = renamed.is_some();
+        if let Some(from) = renamed {
+            NOTICES.lock().unwrap().push(format!("{from} is now Quiver. Everything you set up came along."));
         } else if args.iter().any(|a| a == "--updated") {
-            NOTICES.lock().unwrap().push(format!("Updated to Overlay Studio {}.", env!("CARGO_PKG_VERSION")));
+            NOTICES.lock().unwrap().push(format!("Updated to Quiver {}.", env!("CARGO_PKG_VERSION")));
         }
         if let Some(failed) = args.iter().find_map(|a| a.strip_prefix("--update-failed=")) {
             NOTICES.lock().unwrap().push(format!("The update couldn't be installed. The new version is at {failed}."));
@@ -411,6 +429,9 @@ mod app {
                     studio_win::web::set_data_folder(local.join("Output Pages"));
                 }
                 let studio = Studio::start(new_platform(), paths, &version);
+                if was_renamed && studio.settings().open_at_login {
+                    refresh_open_at_login();
+                }
                 app.manage(studio);
                 Ok(())
             })
@@ -454,7 +475,7 @@ mod app {
                 show_data_folder
             ])
             .build(tauri::generate_context!())
-            .expect("Overlay Studio couldn't start");
+            .expect("Quiver couldn't start");
 
         app.run(|handle, event| match event {
             #[cfg(target_os = "macos")]

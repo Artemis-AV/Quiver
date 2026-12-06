@@ -246,7 +246,7 @@ impl NdiSource {
         }
         let lib = (!lib.is_empty()).then(|| PathBuf::from(lib));
         let n = ndi::load(lib.as_deref())?;
-        Ok(NdiSource { recv: ndi::Receiver::new(n, source, "Overlay Studio scoreboard reader")? })
+        Ok(NdiSource { recv: ndi::Receiver::new(n, source, "Quiver scoreboard reader")? })
     }
 }
 

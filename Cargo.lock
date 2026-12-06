@@ -2696,28 +2696,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
-name = "overlay-studio"
-version = "2.0.0"
-dependencies = [
- "log",
- "objc2-foundation",
- "objc2-service-management",
- "qrcode",
- "serde",
- "serde_json",
- "studio-core",
- "studio-engine",
- "studio-mac",
- "studio-reader",
- "studio-render",
- "studio-stream",
- "studio-win",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
-]
-
-[[package]]
 name = "pango"
 version = "0.22.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2968,6 +2946,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "quiver"
+version = "2.0.0"
+dependencies = [
+ "log",
+ "objc2-foundation",
+ "objc2-service-management",
+ "qrcode",
+ "serde",
+ "serde_json",
+ "studio-core",
+ "studio-engine",
+ "studio-mac",
+ "studio-reader",
+ "studio-render",
+ "studio-stream",
+ "studio-win",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
 ]
 
 [[package]]

@@ -13,11 +13,12 @@ a Mac before anything is published.
      a screenshot.
   4. The scoreboard reader: a video of a scoreboard, read in-app.
   5. The window: a screenshot, printed into the log as well.
-  6. Updating from Overlay Relay 1.2.0: its updater's checks and swap, then the
-     app renames itself to Overlay Studio and brings the old settings along.
+  6. Updating from Overlay Relay 1.2.0 and from Overlay Studio 2.1.0: each
+     one's updater checks and swap, then the app renames itself to Quiver and
+     brings the old settings along.
   7. Quitting stops cleanly.
 
-usage: smoke_test.py "path/to/Overlay Studio.app" "path/to/Overlay-Studio-<v>-mac-arm64.zip"
+usage: smoke_test.py "path/to/Quiver.app" "path/to/Quiver-<v>-mac-arm64.zip"
 Needs ffmpeg, srt-live-transmit, gh, and for NDI the NDI_LIB variable pointing
 at a libndi with `pip install cyndilib numpy pillow` done.
 """
@@ -155,9 +156,9 @@ class Studio:
 
     def __init__(self, name, settings):
         self.name = name
-        self.home = Path(tempfile.mkdtemp(prefix=f"os-{name}-"))
+        self.home = Path(tempfile.mkdtemp(prefix=f"quiver-{name}-"))
         (self.home / "settings.json").write_text(json.dumps(settings))
-        env = dict(os.environ, OVERLAY_STUDIO_HOME=str(self.home))
+        env = dict(os.environ, QUIVER_HOME=str(self.home))
         if NDI_LIB:
             env["NDI_RUNTIME_DIR_V6"] = str(Path(NDI_LIB).parent)
         self.log = open(OUT / f"{name}.log", "w")
@@ -518,67 +519,66 @@ def reader_test():
     app.quit()
 
 
-# ---- 6. Updating from Overlay Relay 1.2.0 ------------------------------------------------------
+# ---- 6. Updating from Overlay Relay 1.2.0 and Overlay Studio 2.1.0 ------------------------------
 
 
 def plist_value(app, key):
     return plistlib.loads((app / "Contents" / "Info.plist").read_bytes()).get(key)
 
 
-def upgrade_test():
-    if not ZIP:
-        print("SKIP  Upgrade (no zip given)")
-        return
-    tmp = Path(tempfile.mkdtemp(prefix="os-upgrade-"))
+def upgrade_from(tag, old_name, folder, write_old_settings, imported):
+    """Install this build over an earlier release the way that release's
+    updater does, and check that it renames itself and keeps the settings."""
+    label = f"Upgrade from {tag}"
+    tmp = Path(tempfile.mkdtemp(prefix="quiver-upgrade-"))
     apps = tmp / "Applications"
     apps.mkdir()
-    p = run(["gh", "release", "download", "v1.2.0", "--repo", REPO, "--pattern", "*-mac-arm64.zip", "--dir", str(tmp)])
+    p = run(["gh", "release", "download", tag, "--repo", REPO, "--pattern", "*-mac-arm64.zip", "--dir", str(tmp)])
     old_zip = next(tmp.glob("*.zip"), None)
-    check("Upgrade: Overlay Relay 1.2.0 downloaded", old_zip is not None, p.stderr[-200:])
+    check(f"{label}: downloaded", old_zip is not None, p.stderr[-200:])
     if not old_zip:
         return
     run(["ditto", "-x", "-k", str(old_zip), str(apps)])
-    old_app = apps / "Overlay Relay.app"
-    check("Upgrade: 1.2.0 is Overlay Relay.app", old_app.exists(), [x.name for x in apps.iterdir()])
+    old_app = apps / old_name
+    check(f"{label}: it's {old_name}", old_app.exists(), [x.name for x in apps.iterdir()])
     if not old_app.exists():
         return
 
-    # What 1.2.0's updater checks before it installs anything.
+    # What the earlier updaters check before they install anything: a file
+    # ending in -mac-arm64.zip holding an app (any name) with the same bundle
+    # id, the release's version and a valid signature.
+    check(f"{label}: the download's name suits its updater", ZIP.name.endswith("-mac-arm64.zip"), ZIP.name)
     unpacked = tmp / "unpacked"
     unpacked.mkdir()
     run(["ditto", "-x", "-k", str(ZIP), str(unpacked)])
     new_app = next(unpacked.glob("*.app"))
-    check("Upgrade: the zip holds Overlay Studio.app", new_app.name == "Overlay Studio.app", new_app.name)
-    check("Upgrade: same bundle id as 1.2.0", plist_value(new_app, "CFBundleIdentifier") == plist_value(old_app, "CFBundleIdentifier"),
+    check(f"{label}: the zip holds Quiver.app", new_app.name == "Quiver.app", new_app.name)
+    check(f"{label}: same bundle id", plist_value(new_app, "CFBundleIdentifier") == plist_value(old_app, "CFBundleIdentifier"),
           f"{plist_value(new_app, 'CFBundleIdentifier')} vs {plist_value(old_app, 'CFBundleIdentifier')}")
-    check("Upgrade: version matches the release", plist_value(new_app, "CFBundleShortVersionString") == VERSION, plist_value(new_app, "CFBundleShortVersionString"))
+    check(f"{label}: version matches the release", plist_value(new_app, "CFBundleShortVersionString") == VERSION, plist_value(new_app, "CFBundleShortVersionString"))
     sig = run(["codesign", "--verify", "--deep", "--strict", str(new_app)])
-    check("Upgrade: signature passes 1.2.0's check", sig.returncode == 0, sig.stderr.strip()[-300:])
+    check(f"{label}: signature passes its check", sig.returncode == 0, sig.stderr.strip()[-300:])
 
-    # Overlay Relay's settings in a fresh home folder.
+    # The earlier app's settings in a fresh home folder.
     home = tmp / "home"
-    old_data = home / "Library" / "Application Support" / "Overlay Relay"
+    support = home / "Library" / "Application Support"
+    old_data = support / folder
     old_data.mkdir(parents=True)
     phone_port, rtmp_port = free_port(), free_port()
     key = "a1b2c3d4e5f6a7b8c9d0e1f2"
-    config = {
-        "outputs": [{"id": "o1", "name": "Old Bug", "url": "http://127.0.0.1:18120/scorebug", "width": 1280, "height": 720, "fps": "29.97", "ndi": False, "rtmp": True, "rtmpKey": "oldbug"}],
-        "settings": {"rtmpPort": rtmp_port, "updates": {"auto": False}},
-        "scoreboard": {"teams": {"home": {"name": "OLDHOME", "color": "#123456"}}, "port": phone_port, "lan": False, "key": key},
-    }
-    (old_data / "config.json").write_text(json.dumps(config))
+    write_old_settings(old_data, phone_port, rtmp_port, key)
 
-    # 1.2.0's install script: swap the bundle in place, reopen it.
-    backup = apps / ".Overlay Relay.app.previous"
+    # The earlier install script: swap the bundle in place, reopen it.
+    backup = apps / f".{old_name}.previous"
     old_app.rename(backup)
     shutil.move(str(new_app), str(old_app))
     shutil.rmtree(backup)
     run(["xattr", "-dr", "com.apple.quarantine", str(old_app)])
     run(["open", "--env", f"HOME={home}", str(old_app), "--args", "--updated"])
 
-    renamed = apps / "Overlay Studio.app"
+    renamed = apps / "Quiver.app"
     moved = wait_for(lambda: renamed.exists() and not old_app.exists(), 30)
-    check("Upgrade: renamed itself to Overlay Studio.app", bool(moved), [x.name for x in apps.iterdir()])
+    check(f"{label}: renamed itself to Quiver.app", bool(moved), [x.name for x in apps.iterdir()])
 
     def state():
         url = f"http://127.0.0.1:{phone_port}/api/state?key={key}"
@@ -586,19 +586,53 @@ def upgrade_test():
             return json.load(r)
 
     st = wait_for(state, 60)
-    check("Upgrade: reopened with the old phone link", bool(st))
+    check(f"{label}: reopened with the old phone link", bool(st))
     if st:
-        check("Upgrade: the old scoreboard came along", st["scoreboard"]["config"]["teams"]["home"]["name"] == "OLDHOME", st["scoreboard"]["config"]["teams"]["home"])
+        check(f"{label}: the old scoreboard came along", st["scoreboard"]["config"]["teams"]["home"]["name"] == "OLDHOME", st["scoreboard"]["config"]["teams"]["home"])
         rt = wait_for(lambda: (state()["feeds"][0]["status"].get("rtmp") or {}).get("ok"), 20)
-        check("Upgrade: the old output runs", bool(rt), json.dumps(state()["feeds"])[:300])
-    saved = home / "Library" / "Application Support" / "Overlay Studio" / "settings.json"
+        check(f"{label}: the old output runs", bool(rt), json.dumps(state()["feeds"])[:300])
+    saved = support / "Quiver" / "settings.json"
     s = json.loads(saved.read_text()) if saved.exists() else {}
-    check("Upgrade: settings imported and saved", s.get("importedFrom") == "Overlay Relay", saved)
-    procs = run(["pgrep", "-fl", "Overlay Studio.app/Contents/MacOS"]).stdout
-    check("Upgrade: running from the new name", str(renamed) in procs, procs.strip()[:300])
+    check(f"{label}: settings in Quiver's folder", bool(s), saved)
+    if imported:
+        check(f"{label}: settings imported", s.get("importedFrom") == imported, s.get("importedFrom"))
+    else:
+        check(f"{label}: the old folder is left as it was", (old_data / "settings.json").exists(), sorted(x.name for x in support.iterdir()))
+    procs = run(["pgrep", "-fl", "Quiver.app/Contents/MacOS"]).stdout
+    check(f"{label}: running from the new name", str(renamed) in procs, procs.strip()[:300])
     run(["osascript", "-e", f'tell application id "{BUNDLE_ID}" to quit'])
     time.sleep(3)
     run(["pkill", "-f", f"{apps}/"])
+
+
+def overlay_relay_config(folder, phone_port, rtmp_port, key):
+    config = {
+        "outputs": [{"id": "o1", "name": "Old Bug", "url": "http://127.0.0.1:18120/scorebug", "width": 1280, "height": 720, "fps": "29.97", "ndi": False, "rtmp": True, "rtmpKey": "oldbug"}],
+        "settings": {"rtmpPort": rtmp_port, "updates": {"auto": False}},
+        "scoreboard": {"teams": {"home": {"name": "OLDHOME", "color": "#123456"}}, "port": phone_port, "lan": False, "key": key},
+    }
+    (folder / "config.json").write_text(json.dumps(config))
+
+
+def overlay_studio_settings(folder, phone_port, rtmp_port, key):
+    settings = {
+        "version": 3,
+        "feeds": [{"id": "o1", "name": "Old Bug", "width": 1280, "height": 720, "fps": "29.97", "layers": [{"kind": "graphics"}], "ndi": False, "rtmp": True, "rtmpKey": "oldbug"}],
+        "scoreboard": {"teams": {"home": {"name": "OLDHOME", "color": "#123456"}}},
+        "phone": {"enabled": True, "port": phone_port, "key": key},
+        "rtmpPort": rtmp_port,
+        "updates": {"auto": False},
+    }
+    (folder / "settings.json").write_text(json.dumps(settings))
+    (folder / "overlay-studio.log").write_text("the last run under the old name\n")
+
+
+def upgrade_test():
+    if not ZIP:
+        print("SKIP  Upgrade (no zip given)")
+        return
+    upgrade_from("v1.2.0", "Overlay Relay.app", "Overlay Relay", overlay_relay_config, "Overlay Relay")
+    upgrade_from("v2.1.0", "Overlay Studio.app", "Overlay Studio", overlay_studio_settings, None)
 
 
 if __name__ == "__main__":

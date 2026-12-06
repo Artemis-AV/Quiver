@@ -231,7 +231,7 @@ fn scorebug_over_srt_and_rtmp_with_phone_control() {
     assert_eq!(studio.state()["show"]["live"]["1"]["scorebug"]["template"], "basketball-bold");
     assert_eq!(studio.state()["scoreboard"]["config"]["show"]["bug"], true);
     let (code, page) = http(phone_port, "GET", "/", None);
-    assert!(code == 200 && page.contains("Overlay Studio"));
+    assert!(code == 200 && page.contains("Quiver"));
 
     // The graphics server: the page and runtime for anyone on this Mac, the
     // program and pictures only with its token.
@@ -359,7 +359,7 @@ fn an_output_can_show_two_channels() {
 #[test]
 fn imports_overlay_relay_once() {
     let base = tmp("import");
-    let (data, old) = (base.join("Overlay Studio"), base.join("Overlay Relay"));
+    let (data, old) = (base.join("Quiver"), base.join("Overlay Relay"));
     std::fs::create_dir_all(old.join("scoreboard/logos")).unwrap();
     // A 1x1 PNG.
     let png: Vec<u8> = vec![

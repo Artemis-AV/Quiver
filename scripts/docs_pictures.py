@@ -128,7 +128,7 @@ def scoreboard_picture():
     d.rectangle([bx + 8, by + 10, bx + bw + 8, by + bh + 10], fill=(40, 36, 32))
     d.rectangle([bx, by, bx + bw, by + bh], fill=(18, 18, 20), outline=(60, 60, 64), width=6)
     d.rectangle([bx, by, bx + bw, by + 52], fill=(120, 24, 140))
-    d.text((bx + bw / 2, by + 27), "VALLEY CENTER HORNETS", fill=(255, 255, 255), font=font(34), anchor="mm")
+    d.text((bx + bw / 2, by + 27), "PRAIRIE CREEK HORNETS", fill=(255, 255, 255), font=font(34), anchor="mm")
     white, red, amber = (235, 235, 235), (255, 52, 30), (255, 176, 32)
     dim_red, dim_amber = (52, 16, 12), (52, 38, 12)
     lab = font(30)
@@ -252,7 +252,7 @@ def start_server():
             invoke("state")
             if not phone_ok():
                 proc.kill()
-                sys.exit("Another copy of Overlay Studio (or the dev server) has the phone port, 18120: quit it first.")
+                sys.exit("Another copy of Quiver (or the dev server) has the phone port, 18120: quit it first.")
             return proc
         except OSError:
             time.sleep(0.1)
@@ -350,7 +350,7 @@ WINDOWS_SOURCES = {
     "cameras": [{"id": "cam1", "name": "MiraBox Capture"}, {"id": "cam2", "name": "Blackmagic Design"}],
     "ndiSources": ["STUDIO-PC (vMix - Output 1)"],
     "ndi": {"ok": True, "version": "6.4.0.2", "path": r"C:\Program Files\NDI\NDI 6 Tools\Runtime\Processing.NDI.Lib.x64.dll"},
-    "dataDir": r"C:\Users\you\AppData\Roaming\Overlay Studio",
+    "dataDir": r"C:\Users\you\AppData\Roaming\Quiver",
 }
 
 
@@ -363,7 +363,7 @@ def mock_js(reader=None, windows=False):
         "cameras": [{"id": "cam1", "name": "USB Capture HDMI"}, {"id": "cam2", "name": "FaceTime HD Camera"}],
         "ndiSources": ["STUDIO-PC (vMix - Output 1)"],
         "ndi": {"ok": True, "version": "6.1.1", "path": "/Library/NDI SDK for Apple/lib/macOS/libndi_advanced.dylib"},
-        "lanAddress": LAN, "phoneQr": qr, "dataDir": "/Users/you/Library/Application Support/Overlay Studio",
+        "lanAddress": LAN, "phoneQr": qr, "dataDir": "/Users/you/Library/Application Support/Quiver",
     }
     sources = dict(sources, lanAddress=LAN, phoneQr=qr)
     return f"""

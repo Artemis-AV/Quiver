@@ -109,7 +109,7 @@ The boxes in the editor:
   - A menu of choices.
   - **Team**: the two teams' names to pick from. The graphic uses that team's name, colors and logo.
   - A **color**. Colors that follow a team color say *The team color*; picking a color of your own replaces it, and **Use the team color** puts it back.
-  - **Pictures**: **Choose…** (or **Add pictures…** for several, like sponsor logos) picks pictures from your Mac. They're copied into Overlay Studio, so moving or deleting the originals later doesn't matter. Click a picture's **×** to remove it.
+  - **Pictures**: **Choose…** (or **Add pictures…** for several, like sponsor logos) picks pictures from your Mac. They're copied into Quiver, so moving or deleting the originals later doesn't matter. Click a picture's **×** to remove it.
   
   Boxes that say *From the game* fill in by themselves (with the team names, say). Type something to use your own text instead.
 - Under **On air**:
