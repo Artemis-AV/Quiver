@@ -1,11 +1,16 @@
 //! Updates from GitHub releases. On the Mac a release is installable when
-//! it has `Overlay-Studio-<version>-mac-arm64.zip` (and its `.sha256`), which
-//! the release workflow publishes: installing downloads and checks it, then a
+//! it has `Quiver-<version>-mac-arm64.zip` (and its `.sha256`), which the
+//! release workflow publishes: installing downloads and checks it, then a
 //! small script swaps the app bundle once the app has quit, and reopens it.
-//! On Windows it's `Overlay-Studio-<version>-windows-x64-setup.exe` (and its
+//! On Windows it's `Quiver-<version>-windows-x64-setup.exe` (and its
 //! `.sha256`): installing downloads and checks it, and as the app quits it
 //! runs the installer, which installs over this copy with a progress bar and
 //! no questions, then opens the new version.
+//!
+//! Any file ending in `-mac-arm64.zip` (or `-windows-x64-setup.exe`) will do,
+//! as it did for every earlier version: releases from before the rename call
+//! theirs `Overlay-Studio-…`. When a release has more than one, Quiver's own
+//! is taken.
 //!
 //! For testing updates without publishing, the repository setting can
 //! instead be a folder holding a `releases.json` in GitHub's format, whose
@@ -56,7 +61,7 @@ pub fn agent(timeout: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
         .tls_config(TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build())
-        .user_agent(format!("OverlayStudio/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("Quiver/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .into()
 }
@@ -110,7 +115,9 @@ pub fn pick_release_for(releases: &Value, current: &str, os: Os) -> Result<Optio
         return Ok(None);
     }
     let assets = r["assets"].as_array().cloned().unwrap_or_default();
-    let download = assets.iter().find(|a| os.installs(a["name"].as_str().unwrap_or("")));
+    let name_of = |a: &&Value| a["name"].as_str().unwrap_or("").to_string();
+    let downloads: Vec<&Value> = assets.iter().filter(|a| os.installs(&name_of(a))).collect();
+    let download = downloads.iter().find(|a| name_of(a).starts_with("Quiver-")).or(downloads.first()).copied();
     let name = download.and_then(|a| a["name"].as_str()).map(str::to_string);
     let checksum = name.as_ref().and_then(|n| assets.iter().find(|a| a["name"].as_str() == Some(&format!("{n}.sha256"))));
     Ok(Some(Release {
@@ -325,7 +332,7 @@ impl Updater {
     fn prepare_mac(&self, latest: &Release) -> Result<(), String> {
         let target = current_bundle().ok_or("Updates install into the Mac app only.")?;
         if target.to_string_lossy().contains("AppTranslocation") {
-            return Err("Move Overlay Studio into your Applications folder, open it from there, then update.".into());
+            return Err("Move Quiver into your Applications folder, open it from there, then update.".into());
         }
         let parent = target.parent().ok_or("no folder")?;
         if !writable(parent) {
@@ -406,7 +413,7 @@ impl Updater {
     }
 }
 
-/// The running app's bundle (…/Overlay Studio.app), if running from one.
+/// The running app's bundle (…/Quiver.app), if running from one.
 pub fn current_bundle() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let bundle = exe.parent()?.parent()?.parent()?.to_path_buf();
@@ -414,7 +421,7 @@ pub fn current_bundle() -> Option<PathBuf> {
 }
 
 fn writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".overlay-studio-write-test-{}", std::process::id()));
+    let probe = dir.join(format!(".quiver-write-test-{}", std::process::id()));
     let ok = std::fs::write(&probe, b"").is_ok();
     let _ = std::fs::remove_file(&probe);
     ok
@@ -435,7 +442,7 @@ fn plist(path: &Path, key: &str) -> Result<String, String> {
 }
 
 const INSTALL_SCRIPT: &str = r#"#!/bin/bash
-# Overlay Studio updater: wait for the app to quit, swap the bundle, reopen it.
+# Quiver updater: wait for the app to quit, swap the bundle, reopen it.
 APP_PID="$1"; TARGET="$2"; NEW_APP="$3"; LOG="$4"
 exec >>"$LOG" 2>&1
 echo "[$(date)] waiting for $APP_PID to quit"
@@ -489,15 +496,31 @@ mod tests {
         assert_eq!(pick_release(&list, "3.0.0").unwrap(), None);
     }
 
+    #[test]
+    fn takes_quivers_download_when_a_release_has_two() {
+        let list = json!([
+            { "tag_name": "v3.0.0", "assets": [
+                { "name": "Overlay-Studio-3.0.0-mac-arm64.zip", "browser_download_url": "https://x/legacy.zip" },
+                { "name": "Overlay-Studio-3.0.0-mac-arm64.zip.sha256", "browser_download_url": "https://x/legacy.zip.sha256" },
+                { "name": "Quiver-3.0.0-mac-arm64.zip", "browser_download_url": "https://x/q.zip" },
+                { "name": "Quiver-3.0.0-mac-arm64.zip.sha256", "browser_download_url": "https://x/q.zip.sha256" }
+            ]}
+        ]);
+        let r = pick_release_for(&list, "2.1.0", Os::Mac).unwrap().unwrap();
+        assert_eq!(r.asset.as_deref(), Some("Quiver-3.0.0-mac-arm64.zip"));
+        assert_eq!(r.asset_url.as_deref(), Some("https://x/q.zip"));
+        assert_eq!(r.checksum_url.as_deref(), Some("https://x/q.zip.sha256"));
+    }
+
     fn releases() -> Value {
         json!([
             { "tag_name": "v2.4.0", "assets": [
-                { "name": "Overlay-Studio-2.4.0-mac-arm64.zip", "browser_download_url": "https://x/m.zip" }
+                { "name": "Quiver-2.4.0-mac-arm64.zip", "browser_download_url": "https://x/m.zip" }
             ]},
-            { "tag_name": "v2.3.0", "name": "Overlay Studio 2.3.0", "assets": [
-                { "name": "Overlay-Studio-2.3.0-mac-arm64.zip", "browser_download_url": "https://x/a.zip" },
-                { "name": "Overlay-Studio-2.3.0-windows-x64-setup.exe", "browser_download_url": "https://x/w.exe", "size": 6000000 },
-                { "name": "Overlay-Studio-2.3.0-windows-x64-setup.exe.sha256", "browser_download_url": "https://x/w.exe.sha256" }
+            { "tag_name": "v2.3.0", "name": "Quiver 2.3.0", "assets": [
+                { "name": "Quiver-2.3.0-mac-arm64.zip", "browser_download_url": "https://x/a.zip" },
+                { "name": "Quiver-2.3.0-windows-x64-setup.exe", "browser_download_url": "https://x/w.exe", "size": 6000000 },
+                { "name": "Quiver-2.3.0-windows-x64-setup.exe.sha256", "browser_download_url": "https://x/w.exe.sha256" }
             ]},
             { "tag_name": "v2.2.0", "assets": [
                 { "name": "Overlay-Studio-2.2.0-mac-arm64.zip", "browser_download_url": "https://x/old.zip" }
@@ -510,39 +533,45 @@ mod tests {
         // 2.4.0 has only the Mac app, so Windows skips it; the Mac doesn't.
         let r = pick_release_for(&releases(), "2.2.0", Os::Windows).unwrap().unwrap();
         assert_eq!(r.version, "2.3.0");
-        assert_eq!(r.asset.as_deref(), Some("Overlay-Studio-2.3.0-windows-x64-setup.exe"));
+        assert_eq!(r.asset.as_deref(), Some("Quiver-2.3.0-windows-x64-setup.exe"));
         assert_eq!(r.asset_url.as_deref(), Some("https://x/w.exe"));
         assert_eq!(r.checksum_url.as_deref(), Some("https://x/w.exe.sha256"));
         assert_eq!(r.size, 6000000);
         assert_eq!(pick_release_for(&releases(), "2.3.0", Os::Windows).unwrap(), None);
         let mac = pick_release_for(&releases(), "2.2.0", Os::Mac).unwrap().unwrap();
         assert_eq!(mac.version, "2.4.0");
-        assert_eq!(mac.asset.as_deref(), Some("Overlay-Studio-2.4.0-mac-arm64.zip"));
+        assert_eq!(mac.asset.as_deref(), Some("Quiver-2.4.0-mac-arm64.zip"));
     }
 
     fn sha256(bytes: &[u8]) -> String {
         Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
     }
 
+    /// A number for each temporary folder, so tests running at once don't share one.
+    fn unique() -> usize {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    }
+
     /// A release folder standing in for GitHub, with a Windows installer.
     fn local_folder(tag: &str, installer: &[u8], checksum: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("os-updates-{tag}-{}-{}", std::process::id(), checksum.len()));
+        let dir = std::env::temp_dir().join(format!("quiver-updates-{tag}-{}-{}", std::process::id(), unique()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let name = format!("Overlay-Studio-{tag}-windows-x64-setup.exe");
+        let name = format!("Quiver-{tag}-windows-x64-setup.exe");
         std::fs::write(dir.join(&name), installer).unwrap();
         std::fs::write(dir.join(format!("{name}.sha256")), format!("{checksum}  {name}\n")).unwrap();
         let list = json!([{ "tag_name": format!("v{tag}"), "assets": [
             { "name": name, "browser_download_url": name },
             { "name": format!("{name}.sha256"), "browser_download_url": format!("{name}.sha256") },
-            { "name": format!("Overlay-Studio-{tag}-mac-arm64.zip"), "browser_download_url": "https://x/m.zip" }
+            { "name": format!("Quiver-{tag}-mac-arm64.zip"), "browser_download_url": "https://x/m.zip" }
         ]}]);
         std::fs::write(dir.join("releases.json"), list.to_string()).unwrap();
         dir
     }
 
     fn updater(version: &str) -> (Updater, PathBuf) {
-        let home = std::env::temp_dir().join(format!("os-updater-home-{version}-{}", std::process::id()));
+        let home = std::env::temp_dir().join(format!("quiver-updater-home-{version}-{}-{}", std::process::id(), unique()));
         let _ = std::fs::remove_dir_all(&home);
         (Updater::new(version, &Paths::at(&home)), home)
     }
@@ -560,7 +589,7 @@ mod tests {
         // Names in releases.json become files in the folder; web links stay.
         let list = read_local_releases(&folder).unwrap();
         let mut latest_win = pick_release_for(&list, "2.0.0", Os::Windows).unwrap().unwrap();
-        let exe = folder.join("Overlay-Studio-2.0.1-windows-x64-setup.exe");
+        let exe = folder.join("Quiver-2.0.1-windows-x64-setup.exe");
         assert_eq!(latest_win.asset_url.as_deref(), Some(&*exe.to_string_lossy()));
         let mac = pick_release_for(&list, "2.0.0", Os::Mac).unwrap().unwrap();
         assert_eq!(mac.asset_url.as_deref(), Some("https://x/m.zip"));

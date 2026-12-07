@@ -1,6 +1,6 @@
 # Designing graphics
 
-The **Design** tab is where graphics are made. Every graphic that comes with Overlay Studio was made with it, and you can change any of them or make your own from scratch: lower thirds in your school's colors, a sponsor's own full screen, a scorebug in a different style.
+The **Design** tab is where graphics are made. Every graphic that comes with Quiver was made with it, and you can change any of them or make your own from scratch: lower thirds in your school's colors, a sponsor's own full screen, a scorebug in a different style.
 
 This page is a course. It starts with the ideas everything is built on, then walks you through making a real lower third, step by step, from an empty screen to taking it on air. It takes about half an hour. You don't need to have designed anything before. Every button and setting is also described in the [designer reference](07-designer-reference.md).
 
@@ -214,7 +214,7 @@ While you design, the canvas shows everything, including parts that only show so
 **+ Add → Image** adds a picture. It starts as the home team's logo. Under **Picture**, choose:
 
 - **Home logo** or **Away logo**: the logos from the Game tab.
-- **A picture**, then **Choose…** to pick a picture from your Mac (a PNG with a see-through background is best for logos). It's copied into Overlay Studio.
+- **A picture**, then **Choose…** to pick a picture from your Mac (a PNG with a see-through background is best for logos). It's copied into Quiver.
 - A published picture field, if the scene has one.
 
 **Fit** decides what happens when the picture's shape isn't the box's shape: **Whole picture** (all of it, with space around it), **Fill the box** (cropped to fill it) or **Stretch**.
@@ -237,7 +237,7 @@ From the Show tab, **Edit design** in a graphic's editor opens its scene in the 
 
 ## Sharing scenes
 
-**Export…** saves the open scene to a file (`Coach.scene.json`), with every picture it uses inside it. Send it to someone else with Overlay Studio, and they click **Import…** to add it to their app. (Save the scene before exporting it.)
+**Export…** saves the open scene to a file (`Coach.scene.json`), with every picture it uses inside it. Send it to someone else with Quiver, and they click **Import…** to add it to their app. (Save the scene before exporting it.)
 
 Fonts aren't inside the file: if the scene uses a font that doesn't come with the app (Roboto, Barlow Condensed, Montserrat, Saira Condensed and Antonio do), the other Mac needs that font installed too.
 

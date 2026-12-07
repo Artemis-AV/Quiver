@@ -1,6 +1,6 @@
 # Built-in templates
 
-These templates come with Overlay Studio. Each one fills in the teams' names, colors, logos and the score from the Game tab by itself; the lists below are what you fill in for each graphic (its *fields*). Every template can be changed in the [designer](06-designing-graphics.md#changing-a-built-in-graphic).
+These templates come with Quiver. Each one fills in the teams' names, colors, logos and the score from the Game tab by itself; the lists below are what you fill in for each graphic (its *fields*). Every template can be changed in the [designer](06-designing-graphics.md#changing-a-built-in-graphic).
 
 Fields that hold a list take one item per line, like a ticker's items or a lineup's players. Some lines have parts, separated by commas: `23, Jordan Smith, Guard`.
 

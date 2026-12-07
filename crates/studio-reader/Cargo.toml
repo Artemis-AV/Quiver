@@ -1,7 +1,7 @@
 [package]
 name = "studio-reader"
 version = "0.1.0"
-description = "Overlay Studio's scoreboard reader: seven-segment digits from video frames"
+description = "Quiver's scoreboard reader: seven-segment digits from video frames"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true

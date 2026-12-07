@@ -142,7 +142,7 @@ pub fn candidate_paths(preferred: Option<&Path>) -> Vec<PathBuf> {
                 list.push(contents.join("Frameworks").join(LIB_NAME));
             }
         }
-        for dir in ["Overlay Studio", "Overlay Relay"] {
+        for dir in ["Quiver", "Overlay Studio", "Overlay Relay"] {
             list.push(home.join("Library/Application Support").join(dir).join(LIB_NAME));
         }
         for p in [
@@ -168,7 +168,9 @@ pub fn candidate_paths(preferred: Option<&Path>) -> Vec<PathBuf> {
             list.push(dir.join(LIB_NAME));
         }
         if let Some(appdata) = std::env::var_os("APPDATA") {
-            list.push(PathBuf::from(appdata).join("Overlay Studio").join(LIB_NAME));
+            for dir in ["Quiver", "Overlay Studio"] {
+                list.push(PathBuf::from(&appdata).join(dir).join(LIB_NAME));
+            }
         }
         for base in ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"].iter().filter_map(std::env::var_os) {
             let base = PathBuf::from(base);
@@ -269,7 +271,7 @@ pub fn load(preferred: Option<&Path>) -> Result<Arc<Ndi>, String> {
     if let Some(n) = slot.as_ref() {
         return Ok(n.clone());
     }
-    let mut last = format!("No NDI runtime found. Install NDI Tools from ndi.video, then restart Overlay Studio.");
+    let mut last = format!("No NDI runtime found. Install NDI Tools from ndi.video, then restart Quiver.");
     for p in candidate_paths(preferred) {
         if !p.is_file() {
             continue;

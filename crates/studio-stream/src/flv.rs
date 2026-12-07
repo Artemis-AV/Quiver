@@ -51,7 +51,7 @@ pub fn metadata(width: u32, height: u32, fps: f64) -> Vec<u8> {
             ("audiosamplesize".into(), Value::Number(16.0)),
             ("audiochannels".into(), Value::Number(2.0)),
             ("stereo".into(), Value::Bool(true)),
-            ("encoder".into(), Value::String("Overlay Studio".into())),
+            ("encoder".into(), Value::String("Quiver".into())),
         ]),
     ])
 }

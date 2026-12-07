@@ -1,5 +1,5 @@
 //! The log: what the app and the engine report, kept in the data folder as
-//! overlay-studio.log (the run before is overlay-studio.old.log), with every
+//! quiver.log (the run before is quiver.old.log), with every
 //! panic, its thread and where it happened. Times are UTC.
 
 use std::fs::{File, OpenOptions};
@@ -16,7 +16,7 @@ struct FileLog {
 /// Our own crates may log at debug level (when asked for); everything else,
 /// Tauri and its web view included, at info and above.
 fn ours(target: &str) -> bool {
-    target.starts_with("studio") || target.starts_with("overlay") || target == "panic" || target == "crash"
+    target.starts_with("studio") || target.starts_with("quiver") || target == "panic" || target == "crash"
 }
 
 impl log::Log for FileLog {
@@ -49,7 +49,7 @@ pub fn path() -> Option<&'static Path> {
     PATH.get().map(|p| p.as_path())
 }
 
-/// Start logging to `file` (OVERLAY_STUDIO_DEBUG=1 adds our debug lines) and
+/// Start logging to `file` (QUIVER_DEBUG=1 adds our debug lines) and
 /// log panics. `on_panic` hears about each panic too, with its message (the
 /// Windows app shows one on the main thread in a message box).
 pub fn init(file: &Path, version: &str, on_panic: Option<fn(&str, bool)>) {
@@ -61,14 +61,16 @@ pub fn init(file: &Path, version: &str, on_panic: Option<fn(&str, bool)>) {
         let _ = std::fs::rename(file, file.with_extension("old.log"));
     }
     let Ok(f) = OpenOptions::new().create(true).append(true).open(file) else { return };
-    let debug = std::env::var_os("OVERLAY_STUDIO_DEBUG").is_some_and(|v| !v.is_empty() && v != "0");
+    let debug = ["QUIVER_DEBUG", "OVERLAY_STUDIO_DEBUG"]
+        .iter()
+        .any(|k| std::env::var_os(k).is_some_and(|v| !v.is_empty() && v != "0"));
     let logger: &'static FileLog = Box::leak(Box::new(FileLog { file: Mutex::new(f), debug }));
     if log::set_logger(logger).is_err() {
         return;
     }
     log::set_max_level(if debug { log::LevelFilter::Debug } else { log::LevelFilter::Info });
     let _ = PATH.set(file.to_path_buf());
-    log::info!(target: "overlay_studio", "Overlay Studio {version} on {} {}", std::env::consts::OS, std::env::consts::ARCH);
+    log::info!(target: "quiver", "Quiver {version} on {} {}", std::env::consts::OS, std::env::consts::ARCH);
 
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {

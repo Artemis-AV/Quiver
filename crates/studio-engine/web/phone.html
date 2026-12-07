@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#111316">
-<title>Overlay Studio</title>
+<title>Quiver</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlF1aXZlciIgdmlld0JveD0iMCAwIDEwMjQgMTAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiBzdHlsZT0iZmlsbC1ydWxlOmV2ZW5vZGQ7Y2xpcC1ydWxlOmV2ZW5vZGQ7c3Ryb2tlLWxpbmVqb2luOnJvdW5kO3N0cm9rZS1taXRlcmxpbWl0OjI7Ij48Y2xpcFBhdGggaWQ9InFjbGlwIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMTAyNCIgaGVpZ2h0PSIxMDI0Ii8+PC9jbGlwUGF0aD48ZyBjbGlwLXBhdGg9InVybCgjcWNsaXApIj48ZyB0cmFuc2Zvcm09Im1hdHJpeCgxLjIzODgzOSwwLDAsMS4yMzg4MzksLTEyMy40Mjg1NzEsLTEyMS4xNDI4NTcpIj48cGF0aCBkPSJNNzQwLjIzMiw5Ny43ODdDODQyLjg3OCw5Ny43ODcgOTI2LjIxMywxODEuMTIyIDkyNi4yMTMsMjgzLjc2OEw5MjYuMjEzLDczOC4zODdDOTI2LjIxMyw4NDEuMDMyIDg0Mi44NzgsOTI0LjM2OCA3NDAuMjMyLDkyNC4zNjhMMjg1LjYxMyw5MjQuMzY4QzE4Mi45NjgsOTI0LjM2OCA5OS42MzIsODQxLjAzMiA5OS42MzIsNzM4LjM4N0w5OS42MzIsMjgzLjc2OEM5OS42MzIsMTgxLjEyMiAxODIuOTY4LDk3Ljc4NyAyODUuNjEzLDk3Ljc4N0w3NDAuMjMyLDk3Ljc4N1oiIHN0eWxlPSJmaWxsOnJnYigxNiwzMiw1OCk7Ii8+PC9nPjxwYXRoIGQ9Ik00OTAsMTgwQzY1NS41NzUsMTgwIDc5MCwzMTQuNDI1IDc5MCw0ODBDNzkwLDY0NS41NzUgNjU1LjU3NSw3ODAgNDkwLDc4MEMzMjQuNDI1LDc4MCAxOTAsNjQ1LjU3NSAxOTAsNDgwQzE5MCwzMTQuNDI1IDMyNC40MjUsMTgwIDQ5MCwxODBaTTUyMCwyNjBDMzgyLjAyMSwyNjAgMjcwLDM3Mi4wMjEgMjcwLDUxMEMyNzAsNjQ3Ljk3OSAzODIuMDIxLDc2MCA1MjAsNzYwQzY1Ny45NzksNzYwIDc3MCw2NDcuOTc5IDc3MCw1MTBDNzcwLDM3Mi4wMjEgNjU3Ljk3OSwyNjAgNTIwLDI2MFoiIHN0eWxlPSJmaWxsOnJnYigyMzQsMjQwLDI1MCk7Ii8+PGcgdHJhbnNmb3JtPSJtYXRyaXgoMC43MDcxMDcsMC43MDcxMDcsLTAuNzA3MTA3LDAuNzA3MTA3LDU5Ni40NjQ0NjYsLTEzNC43ODQ0NTEpIj48cGF0aCBkPSJNODMwLDUxMEw3MDAsNTkwTDczMCw1MzBMMzQwLDUzMEwyOTAsNTkwTDIwMCw1OTBMMjQwLDUxMEwyMDAsNDMwTDI5MCw0MzBMMzQwLDQ5MEw3MzAsNDkwTDcwMCw0MzBMODMwLDUxMFoiIHN0eWxlPSJmaWxsOnJnYigyNTUsMTc2LDMyKTsiLz48L2c+PC9nPjwvc3ZnPg==">
 <style>
 :root { color-scheme: dark; --bg:#111316; --panel:#1b1e23; --line:#2a2e35; --text:#eef0f3; --dim:#9aa1ab; --on:#e5484d; --ok:#30a46c; --accent:#3e8ef7; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -45,7 +46,7 @@ input[type=text] { width:100%; font:inherit; color:var(--text); background:#0e10
 </style>
 </head>
 <body>
-<header><div class="dot" id="dot"></div><h1>Overlay Studio</h1></header>
+<header><div class="dot" id="dot"></div><h1>Quiver</h1></header>
 <div id="app"><div class="msg">Connecting…</div></div>
 <div class="err" id="err"></div>
 <script>
@@ -73,7 +74,7 @@ async function act(body) {
     const r = await fetch(q('/api/action'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json();
     if (!j.ok) showError(j.error || 'That didn\'t work.');
-  } catch { showError('Lost touch with Overlay Studio.'); }
+  } catch { showError('Lost touch with Quiver.'); }
 }
 
 async function patch(body) {
@@ -252,7 +253,7 @@ function connect() {
     es.close();
     try {
       const r = await fetch(q('/api/state'));
-      if (r.status === 401) { document.getElementById('app').replaceChildren(el('div', { class: 'msg' }, 'This link is out of date. Scan the code in Overlay Studio again.')); built = false; return; }
+      if (r.status === 401) { document.getElementById('app').replaceChildren(el('div', { class: 'msg' }, 'This link is out of date. Scan the code in Quiver again.')); built = false; return; }
     } catch {}
     setTimeout(connect, 1500);
   };

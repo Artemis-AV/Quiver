@@ -53,9 +53,9 @@ fn fail(code: StatusCode, msg: &str) -> (StatusCode, Json<Value>) {
 }
 
 fn studio(st: &AppState, key: &str) -> Result<Arc<Studio>, (StatusCode, Json<Value>)> {
-    let s = st.studio.upgrade().ok_or_else(|| fail(StatusCode::SERVICE_UNAVAILABLE, "Overlay Studio is closing."))?;
+    let s = st.studio.upgrade().ok_or_else(|| fail(StatusCode::SERVICE_UNAVAILABLE, "Quiver is closing."))?;
     if !s.key_ok(key) {
-        return Err(fail(StatusCode::UNAUTHORIZED, "This link is out of date. Scan the code in Overlay Studio again."));
+        return Err(fail(StatusCode::UNAUTHORIZED, "This link is out of date. Scan the code in Quiver again."));
     }
     Ok(s)
 }

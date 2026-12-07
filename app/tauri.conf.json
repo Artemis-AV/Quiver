@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Overlay Studio",
-  "mainBinaryName": "Overlay Studio",
+  "productName": "Quiver",
   "version": "2.0.0",
   "identifier": "com.artemis-av.overlay-relay",
   "build": {
@@ -12,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Overlay Studio",
+        "title": "Quiver",
         "width": 1320,
         "height": 880,
         "minWidth": 1000,
@@ -32,7 +31,7 @@
       "app"
     ],
     "category": "Video",
-    "copyright": "Artemis AV",
+    "copyright": "© Artemis Audio Visual LLC",
     "shortDescription": "Score graphics and web overlays to NDI, SRT, RTMP and HDMI",
     "icon": [
       "icons/32x32.png",

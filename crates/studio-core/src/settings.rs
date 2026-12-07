@@ -1,4 +1,4 @@
-//! Everything Overlay Studio remembers, stored as `settings.json` in the app's
+//! Everything Quiver remembers, stored as `settings.json` in the app's
 //! data folder. Loaded leniently: anything missing or invalid falls back to a
 //! sensible default.
 

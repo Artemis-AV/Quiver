@@ -1,12 +1,12 @@
-# The Overlay Studio guide
+# The Quiver guide
 
-This guide explains everything in Overlay Studio, from putting a scorebug on air for the first time to designing graphics of your own. You don't need any experience with broadcast graphics. Each new word is explained the first time it comes up, and they're all in [Words to know](#words-to-know) below.
+This guide explains everything in Quiver, from putting a scorebug on air for the first time to designing graphics of your own. You don't need any experience with broadcast graphics. Each new word is explained the first time it comes up, and they're all in [Words to know](#words-to-know) below.
 
 ![The Show tab, with the scorebug and a lower third on air](images/show-tab.png)
 
 ## Where to start
 
-- **New to Overlay Studio?** Read [Getting started](01-getting-started.md), then [Game day](02-game-day.md) and [Running the show](03-running-the-show.md). That's enough to run a game.
+- **New to Quiver?** Read [Getting started](01-getting-started.md), then [Game day](02-game-day.md) and [Running the show](03-running-the-show.md). That's enough to run a game.
 - **Getting the graphics into vMix, OBS, an ATEM or a stream?** [Outputs](04-outputs.md).
 - **Want the scorebug to follow the gym's scoreboard by itself?** [The scoreboard reader](05-scoreboard-reader.md).
 - **Making your own graphics?** Start with [Designing graphics](06-designing-graphics.md), a step-by-step course. The [designer reference](07-designer-reference.md) has every setting.
@@ -22,7 +22,7 @@ This guide explains everything in Overlay Studio, from putting a scorebug on air
 7. [Designer reference](07-designer-reference.md): every tool, setting and shortcut in the designer, plus the game data, conditions and filters you can use.
 8. [Built-in templates](08-templates.md): every graphic that comes with the app, and what you fill in for each.
 9. [Settings and troubleshooting](09-settings-and-troubleshooting.md): phone control, NDI, updates, and what to do when something isn't working.
-10. [Overlay Studio on Windows](10-windows.md): installing and updating the Windows version, which PC to use for running all four channels at once, what's different on a PC, and fixing problems that only come up there.
+10. [Quiver on Windows](10-windows.md): installing and updating the Windows version, which PC to use for running all four channels at once, what's different on a PC, and fixing problems that only come up there.
 
 ## Words to know
 
@@ -42,7 +42,7 @@ This guide explains everything in Overlay Studio, from putting a scorebug on air
 - **Take**: Put a graphic on air. **Clear** takes it off.
 - **On air** (or **program**): What the outputs are sending out right now.
 - **Take ID**: A number every graphic has. Type it and press Enter to cue that graphic (XPression calls this Fast Recall).
-- **Output**: A picture Overlay Studio sends out: over the network (NDI, SRT, RTMP) or to a display (HDMI).
+- **Output**: A picture Quiver sends out: over the network (NDI, SRT, RTMP) or to a display (HDMI).
 - **Transparency** (or **alpha**): The see-through parts of the graphics, where your video shows through. In the app, a gray checkerboard means "see-through".
 - **Key**: How a video switcher lays graphics over video. A switcher with a *fill and key* input gets the picture on one cable and a black-and-white "key" (white where the graphics are) on another.
 - **NDI, SRT, RTMP, HDMI**: Ways of sending video, explained in [Outputs](04-outputs.md).

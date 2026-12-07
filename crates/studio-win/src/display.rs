@@ -288,8 +288,8 @@ fn make_window(screen: &ScreenInfo) -> windows::core::Result<HWND> {
         let r = screen.rect;
         let hwnd = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            w!("OverlayStudioDisplay"),
-            w!("Overlay Studio output"),
+            w!("QuiverDisplay"),
+            w!("Quiver output"),
             WS_POPUP,
             r.left,
             r.top,
@@ -343,7 +343,7 @@ impl DisplayOutput {
                     let class = WNDCLASSW {
                         lpfnWndProc: Some(proc_),
                         hInstance: instance.into(),
-                        lpszClassName: w!("OverlayStudioDisplay"),
+                        lpszClassName: w!("QuiverDisplay"),
                         hbrBackground: HBRUSH(GetStockObject(BLACK_BRUSH).0),
                         ..Default::default()
                     };

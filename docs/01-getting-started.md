@@ -1,6 +1,6 @@
 # Getting started
 
-Overlay Studio makes the graphics for a live sports broadcast (the scorebug, names, scores, sponsors) and sends them to whatever puts your show together: vMix, OBS, a TriCaster, an ATEM switcher, or a stream encoder.
+Quiver makes the graphics for a live sports broadcast (the scorebug, names, scores, sponsors) and sends them to whatever puts your show together: vMix, OBS, a TriCaster, an ATEM switcher, or a stream encoder.
 
 It works in three parts:
 
@@ -12,15 +12,15 @@ You can also design your own graphics on the **Design** tab, or change the ones 
 
 ## What you need
 
-- A Mac with Apple Silicon (an M1 chip or newer) running macOS 13 or later. (Or a Windows PC: see [Overlay Studio on Windows](10-windows.md).)
-- For NDI (the easiest way into vMix, OBS or a TriCaster): the free [NDI Tools](https://ndi.video/tools/), which include the NDI runtime. Overlay Studio finds it by itself.
+- A Mac with Apple Silicon (an M1 chip or newer) running macOS 13 or later. (Or a Windows PC: see [Quiver on Windows](10-windows.md).)
+- For NDI (the easiest way into vMix, OBS or a TriCaster): the free [NDI Tools](https://ndi.video/tools/), which include the NDI runtime. Quiver finds it by itself.
 - For an ATEM or another switcher: a way to connect the Mac's HDMI (or USB-C) display output to the switcher's input.
 
 ## Install
 
-1. Download `Overlay-Studio-<version>-mac-arm64.zip` from the [Releases](https://github.com/Artemis-AV/overlay-studio/releases) page and double-click it to unzip it.
-2. Drag **Overlay Studio** into your **Applications** folder.
-3. Open it. The first time, macOS blocks it because it isn't notarized by Apple. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about Overlay Studio. You only do this once.
+1. Download `Quiver-<version>-mac-arm64.zip` from the [Releases](https://github.com/Artemis-AV/overlay-studio/releases) page and double-click it to unzip it.
+2. Drag **Quiver** into your **Applications** folder.
+3. Open it. The first time, macOS blocks it because it isn't notarized by Apple. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about Quiver. You only do this once.
 
 After that, the app keeps itself up to date (see [Settings and troubleshooting](09-settings-and-troubleshooting.md#updates)).
 
@@ -87,12 +87,12 @@ To take it off, click **Clear** on its row in the rundown, or press the **−** 
 
 ### 6. Closing and quitting
 
-Closing the window doesn't stop anything: the outputs keep running, and Overlay Studio stays in the Dock. Click its Dock icon to open the window again. **⌘Q** (or **Overlay Studio → Quit**) quits the app and stops the outputs.
+Closing the window doesn't stop anything: the outputs keep running, and Quiver stays in the Dock. Click its Dock icon to open the window again. **⌘Q** (or **Quiver → Quit**) quits the app and stops the outputs.
 
 ## Where everything is saved
 
 Everything saves as you go: the teams and score, the rundown and buttons, the outputs, and your own designs. Graphics that were on air when you quit are back on air when you open the app again.
 
-It's all kept in a folder on your Mac: `~/Library/Application Support/Overlay Studio`. **Settings → Show settings folder** opens it in Finder. Your own designs are in its `templates` folder, and the pictures you've added (logos, sponsors) are in its `media` folder.
+It's all kept in a folder on your Mac: `~/Library/Application Support/Quiver`. **Settings → Show settings folder** opens it in Finder. Your own designs are in its `templates` folder, and the pictures you've added (logos, sponsors) are in its `media` folder.
 
 Next: [Game day](02-game-day.md).

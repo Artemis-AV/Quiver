@@ -32,8 +32,8 @@ use studio_render::WebFrame;
 /// Steps CSS animations and transitions from script (so snapshots see them)
 /// and marks the page dirty whenever anything changes.
 pub const PAGE_SCRIPT: &str = r#"(() => {
-  if (window.__overlayStudio) return;
-  const os = window.__overlayStudio = { dirty: true };
+  if (window.__quiver) return;
+  const os = window.__quiver = { dirty: true };
   new MutationObserver(() => { os.dirty = true; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   let last = performance.now();
   const step = (now) => {
@@ -53,7 +53,7 @@ pub const PAGE_SCRIPT: &str = r#"(() => {
   requestAnimationFrame(step);
 })();"#;
 
-const TAKE_DIRTY: &str = "(() => { const o = window.__overlayStudio; const d = !o || o.dirty; if (o) o.dirty = false; return d ? 1 : 0; })()";
+const TAKE_DIRTY: &str = "(() => { const o = window.__quiver; const d = !o || o.dirty; if (o) o.dirty = false; return d ? 1 : 0; })()";
 
 #[link(name = "CoreGraphics", kind = "framework")]
 extern "C" {
@@ -88,7 +88,7 @@ struct Ivars {
 define_class!(
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "OverlayStudioWebNavigation"]
+    #[name = "QuiverWebNavigation"]
     #[ivars = Ivars]
     struct Navigation;
 

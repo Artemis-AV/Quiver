@@ -1,4 +1,4 @@
-//! Overlay Studio's scoreboard reader: the score, clock, period and fouls,
+//! Quiver's scoreboard reader: the score, clock, period and fouls,
 //! read off a camera or capture of the gym's scoreboard.
 //!
 //! Each field has a box drawn around it on the video. Seven-segment boards

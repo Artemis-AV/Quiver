@@ -207,7 +207,7 @@ function renderTop() {
   if (u.status === 'available' && u.latest) {
     banner.hidden = false;
     banner.replaceChildren(
-      h('span', {}, `Overlay Studio ${u.latest.version} is available.`),
+      h('span', {}, `Quiver ${u.latest.version} is available.`),
       h('span', { class: 'grow' }),
       h('button', { class: 'btn', onclick: () => invoke('open_external', { url: u.latest.url }) }, 'What’s new'),
       h('button', { class: 'btn primary', onclick: () => call('install_update') }, 'Install and restart'),
@@ -1020,7 +1020,7 @@ function buildSettings() {
       S.rtmpError && h('div', { class: 'err' }, S.rtmpError)),
     h('div', { class: 'card' },
       h('h2', {}, 'Updates'),
-      h('div', {}, `This is Overlay Studio ${S.version}.`),
+      h('div', {}, `This is Quiver ${S.version}.`),
       h('div', { class: 'row', style: { marginTop: '8px' } }, h('label', { class: 'check' }, sw(s.updates.auto, (on) => general({ updates: { auto: on } })), 'Check for updates automatically')),
       h('div', { class: 'row', style: { marginTop: '8px' } },
         h('button', { class: 'btn', onclick: () => call('check_updates') }, 'Check now'),
@@ -1028,7 +1028,7 @@ function buildSettings() {
         h('span', { class: 'dim', id: 'updateStatus' }))),
     h('div', { class: 'card' },
       h('h2', {}, `This ${HOST}`),
-      h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.openAtLogin, (on) => general({ openAtLogin: on })), IS_WINDOWS ? 'Open Overlay Studio when you sign in' : 'Open Overlay Studio when you log in')),
+      h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.openAtLogin, (on) => general({ openAtLogin: on })), IS_WINDOWS ? 'Open Quiver when you sign in' : 'Open Quiver when you log in')),
       h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: () => invoke('show_data_folder') }, 'Show settings folder'),
         SRC && h('span', { class: 'faint small' }, SRC.dataDir))),
     h('div', { class: 'card' },

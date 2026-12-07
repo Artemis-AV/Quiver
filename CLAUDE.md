@@ -1,4 +1,4 @@
-# Working on Overlay Studio
+# Working on Quiver
 
 Elijah reviews, merges and publishes. Claude proposes changes as pull requests and never merges or publishes.
 
@@ -10,8 +10,8 @@ Elijah reviews, merges and publishes. Claude proposes changes as pull requests a
 
 ## Names
 
-- The app was called Overlay Relay up to 1.1.0 (repo `Artemis-AV/overlay-relay`) and was an Electron app up to 1.2.0. Its bundle ID stays `com.artemis-av.overlay-relay`: installed copies only accept updates with the same ID, and macOS keeps permissions by it. A copy that updated in place under the old name renames itself (`app/src/main.rs`), and the first launch imports Overlay Relay's settings (`crates/studio-core/src/migrate.rs`).
-- Release zips must stay named `Overlay-Studio-<version>-mac-arm64.zip` with `Overlay Studio.app` inside, ad-hoc signed, with `CFBundleShortVersionString` equal to the release version: older copies' updaters check all of that.
+- The app is Quiver, by Artemis AV (Artemis Audio Visual LLC). It was Overlay Studio before that, and Overlay Relay (an Electron app, repo `Artemis-AV/overlay-relay`) up to 1.2.0. Its bundle ID stays `com.artemis-av.overlay-relay`: installed copies only accept updates with the same ID, and macOS keeps permissions by it. A Mac copy that updated in place under an old name renames itself to `Quiver.app` (`app/src/main.rs`); the first launch copies the `Overlay Studio` data folder to `Quiver`, leaving the old one as it was (`crates/studio-engine/src/paths.rs`), or imports Overlay Relay's settings (`crates/studio-core/src/migrate.rs`). On Windows, the installer removes an Overlay Studio copy, keeping its settings (`app/windows/installer-hooks.nsh`).
+- Release files are `Quiver-<version>-mac-arm64.zip` with `Quiver.app` inside, ad-hoc signed, with `CFBundleShortVersionString` equal to the release version, and `Quiver-<version>-windows-x64-setup.exe`, each with a `.sha256`. Every earlier updater (Overlay Relay 1.1 and 1.2, Overlay Studio 2.x) takes any file ending in `-mac-arm64.zip` and any `.app` inside, then checks the bundle ID, version and signature, so keep those endings and checks. The smoke test runs the 1.2.0 and 2.1.0 upgrades.
 
 ## Versions and releases
 

@@ -1,4 +1,4 @@
-//! Overlay Studio's engine, independent of the window around it: feeds and
+//! Quiver's engine, independent of the window around it: feeds and
 //! their outputs, the show's graphics, the scoreboard reader, phone control,
 //! saving and updates.
 

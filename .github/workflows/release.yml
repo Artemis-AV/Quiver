@@ -62,7 +62,7 @@ jobs:
               exit 1
             fi
             if gh release view "v$VERSION" >/dev/null 2>&1; then
-              echo "::error::Overlay Studio $VERSION is already published."
+              echo "::error::Quiver $VERSION is already published."
               exit 1
             fi
             LATEST=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
@@ -118,11 +118,11 @@ jobs:
 
       - name: Package the app
         run: |
-          APP="target/release/bundle/macos/Overlay Studio.app"
+          APP="target/release/bundle/macos/Quiver.app"
           codesign --verify --deep --strict "$APP"
           plutil -p "$APP/Contents/Info.plist" | grep -E 'CFBundle(Identifier|ShortVersionString|Executable)|LSMinimumSystemVersion'
           mkdir -p dist
-          ZIP="Overlay-Studio-$VERSION-mac-arm64.zip"
+          ZIP="Quiver-$VERSION-mac-arm64.zip"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/$ZIP"
           (cd dist && shasum -a 256 "$ZIP" > "$ZIP.sha256")
           ls -l dist
@@ -136,7 +136,7 @@ jobs:
       - name: Smoke test the app
         env:
           GH_TOKEN: ${{ github.token }}
-        run: $PYTHON scripts/smoke_test.py "target/release/bundle/macos/Overlay Studio.app" "dist/Overlay-Studio-$VERSION-mac-arm64.zip"
+        run: $PYTHON scripts/smoke_test.py "target/release/bundle/macos/Quiver.app" "dist/Quiver-$VERSION-mac-arm64.zip"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -186,17 +186,17 @@ jobs:
       - name: Package the installer
         run: |
           mkdir -p dist
-          EXE="Overlay-Studio-$VERSION-windows-x64-setup.exe"
-          cp "target/release/bundle/nsis/Overlay Studio_${VERSION}_x64-setup.exe" "dist/$EXE"
+          EXE="Quiver-$VERSION-windows-x64-setup.exe"
+          cp "target/release/bundle/nsis/Quiver_${VERSION}_x64-setup.exe" "dist/$EXE"
           (cd dist && sha256sum "$EXE" > "$EXE.sha256")
           ls -l dist
 
       - name: Install it, and check the installed app's version
         shell: pwsh
         run: |
-          $setup = "dist/Overlay-Studio-$env:VERSION-windows-x64-setup.exe"
+          $setup = "dist/Quiver-$env:VERSION-windows-x64-setup.exe"
           Start-Process -FilePath $setup -ArgumentList '/S' -Wait
-          $app = "$env:LOCALAPPDATA\Overlay Studio\Overlay Studio.exe"
+          $app = "$env:LOCALAPPDATA\Quiver\quiver.exe"
           if (-not (Test-Path $app)) { throw "The installer didn't put the app at $app." }
           $installed = (Get-Item $app).VersionInfo.ProductVersion
           Write-Output "Installed $app, version $installed"
@@ -233,4 +233,4 @@ jobs:
         run: |
           ls -l dist
           gh release create "v$VERSION" dist/*.zip dist/*.zip.sha256 dist/*.exe dist/*.exe.sha256 \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Overlay Studio $VERSION" --generate-notes
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Quiver $VERSION" --generate-notes

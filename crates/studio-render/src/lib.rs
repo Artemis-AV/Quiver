@@ -1,4 +1,4 @@
-//! Overlay Studio's frames: the show's graphics and web overlays (captured
+//! Quiver's frames: the show's graphics and web overlays (captured
 //! pages) stacked into each feed's frames, and converted for each kind of
 //! output.
 

@@ -201,7 +201,7 @@ fn host_thread(rx: mpsc::Receiver<Task>, ready: mpsc::Sender<Result<u32, String>
     };
     unsafe {
         let instance = GetModuleHandleW(None).unwrap_or_default();
-        let class = WNDCLASSW { lpfnWndProc: Some(page_proc), hInstance: instance.into(), lpszClassName: w!("OverlayStudioPage"), ..Default::default() };
+        let class = WNDCLASSW { lpfnWndProc: Some(page_proc), hInstance: instance.into(), lpszClassName: w!("QuiverPage"), ..Default::default() };
         RegisterClassW(&class);
     }
     STATE.with(|s| *s.borrow_mut() = Some(State { compositor, _queue: queue, env: Env::Idle, pages: HashMap::new() }));
@@ -231,7 +231,7 @@ fn host_thread(rx: mpsc::Receiver<Task>, ready: mpsc::Sender<Result<u32, String>
 static DATA_FOLDER: OnceLock<std::path::PathBuf> = OnceLock::new();
 
 /// Where the output pages' WebView2 keeps its data. Set it before any page
-/// opens; without it, it's `Overlay Studio\Output Pages` in the user's
+/// opens; without it, it's `Quiver\Output Pages` in the user's
 /// local app data.
 pub fn set_data_folder(folder: std::path::PathBuf) {
     let _ = DATA_FOLDER.set(folder);
@@ -240,7 +240,7 @@ pub fn set_data_folder(folder: std::path::PathBuf) {
 fn user_data_folder() -> std::path::PathBuf {
     DATA_FOLDER.get().cloned().unwrap_or_else(|| {
         let base = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
-        base.join("Overlay Studio").join("Output Pages")
+        base.join("Quiver").join("Output Pages")
     })
 }
 
@@ -476,8 +476,8 @@ fn create_page(shared: Arc<Shared>, url: String, w: u32, h: u32) -> Result<Moved
             let x = GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN) + 400;
             CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
-                w!("OverlayStudioPage"),
-                w!("Overlay Studio page"),
+                w!("QuiverPage"),
+                w!("Quiver page"),
                 WS_POPUP,
                 x,
                 GetSystemMetrics(SM_YVIRTUALSCREEN),

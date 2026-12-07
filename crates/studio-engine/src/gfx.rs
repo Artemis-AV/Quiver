@@ -223,15 +223,17 @@ pub fn export_scene(templates: &Map<String, Value>, id: &str, media: &std::path:
             }
         }
     }
-    Ok(json!({ "overlayStudio": "scene", "version": 1, "template": t, "media": pictures }))
+    // "overlayStudio" too, so Overlay Studio (Quiver's name before) can still open it.
+    Ok(json!({ "quiver": "scene", "overlayStudio": "scene", "version": 1, "template": t, "media": pictures }))
 }
 
 /// Bring in a shared scene: its pictures into the media folder, and the
 /// template under an id of its own (a new one when that id is taken here).
 pub fn import_scene(bundle: &Value, templates: &Map<String, Value>, dir: &std::path::Path, media: &std::path::Path) -> Result<Value, String> {
     use base64::Engine;
-    if bundle["overlayStudio"] != "scene" || !bundle["template"].is_object() {
-        return Err("That file isn't an Overlay Studio scene.".into());
+    let marked = bundle["quiver"] == "scene" || bundle["overlayStudio"] == "scene";
+    if !marked || !bundle["template"].is_object() {
+        return Err("That file isn't a Quiver scene.".into());
     }
     if let Some(pictures) = bundle["media"].as_object() {
         std::fs::create_dir_all(media).map_err(|e| format!("Couldn't keep the scene's pictures: {e}"))?;

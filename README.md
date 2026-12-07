@@ -1,6 +1,6 @@
-# Overlay Studio
+# Quiver
 
-A Mac app for live sports graphics, in the spirit of Ross XPression and NewBlue Captivate: graphics made from templates (basketball, football and baseball scorebugs in the style of overlays.uno's "Bold" scorebug, lower thirds, full screens, tickers, sponsor and corner bugs), run from a rundown and buttons with preview and program monitors. It also renders web overlays (like a [Singular.live](https://www.singular.live) or overlays.uno output link), stacks everything into a picture, and sends that out:
+Quiver, by Artemis AV, is a Mac app for live sports graphics, in the spirit of Ross XPression and NewBlue Captivate: graphics made from templates (basketball, football and baseball scorebugs in the style of overlays.uno's "Bold" scorebug, lower thirds, full screens, tickers, sponsor and corner bugs), run from a rundown and buttons with preview and program monitors. It also renders web overlays (like a [Singular.live](https://www.singular.live) or overlays.uno output link), stacks everything into a picture, and sends that out:
 
 - **NDI with alpha**, for vMix, OBS, TriCaster and other NDI apps. See-through parts stay see-through.
 - **HDMI into a switcher**: full screen on a display connected to an ATEM or another switcher, over chroma green or any color, with an optional second display carrying the key.
@@ -8,22 +8,22 @@ A Mac app for live sports graphics, in the spirit of Ross XPression and NewBlue 
 
 It reads the score itself: point a camera or capture card at the gym's scoreboard (or use an NDI source, a recording, or ScoreSight's feed), draw a box around each number, and the scorebug follows the board. Buttons in the app, or on any phone on the network, keep score when there's no board to read.
 
-Overlay Studio 2 is a native Mac app written in Rust, with a Windows version in testing. Up to version 1.2 it was an Electron app, called Overlay Relay up to 1.1.
+Quiver is a native Mac app written in Rust, with a Windows version in testing. It was called Overlay Studio, and Overlay Relay before that, when it was an Electron app (up to version 1.2).
 
 **New to it?** [The guide](docs/README.md) explains everything step by step, from putting the first scorebug on air to designing your own graphics, for someone who's never done either.
 
 ## Install
 
-1. Download `Overlay-Studio-<version>-mac-arm64.zip` from [Releases](https://github.com/Artemis-AV/overlay-studio/releases) and unzip it.
-2. Move **Overlay Studio** into **Applications**.
+1. Download `Quiver-<version>-mac-arm64.zip` from [Releases](https://github.com/Artemis-AV/overlay-studio/releases) and unzip it.
+2. Move **Quiver** into **Applications**.
 3. Open it. The app isn't notarized by Apple, so the first launch is blocked: go to **System Settings → Privacy & Security** and choose **Open Anyway**. You only need to do this once.
-4. For NDI, install [NDI Tools](https://ndi.video/tools/), which includes the NDI runtime. Overlay Studio finds it automatically. Everything else works without it.
+4. For NDI, install [NDI Tools](https://ndi.video/tools/), which includes the NDI runtime. Quiver finds it automatically. Everything else works without it.
 
 Requires an Apple Silicon Mac running macOS 13 or later.
 
-Already using Overlay Relay or Overlay Studio 1.x? It updates itself to version 2 like any other update (see [Updates](#updates)).
+Already using Overlay Studio or Overlay Relay? It updates itself to Quiver like any other update, and keeps everything you set up (see [Updates](#updates)).
 
-**On Windows** (11, or 10 from version 1903; 64-bit), download `Overlay-Studio-<version>-windows-x64-setup.exe` from [Releases](https://github.com/Artemis-AV/overlay-studio/releases) and run it. It installs for the current user without an administrator password, and adds a Start menu shortcut and an uninstaller. The Windows version does everything the Mac version does, and updates itself the same way, from releases that carry its installer. [Overlay Studio on Windows](docs/10-windows.md) has the details, including [which PC to use](docs/10-windows.md#which-pc-to-use) for running all four channels at once.
+**On Windows** (11, or 10 from version 1903; 64-bit), download `Quiver-<version>-windows-x64-setup.exe` from [Releases](https://github.com/Artemis-AV/overlay-studio/releases) and run it. It installs for the current user without an administrator password, and adds a Start menu shortcut and an uninstaller. The Windows version does everything the Mac version does, and updates itself the same way, from releases that carry its installer. [Quiver on Windows](docs/10-windows.md) has the details, including [which PC to use](docs/10-windows.md#which-pc-to-use) for running all four channels at once.
 
 ## The show
 
@@ -116,17 +116,21 @@ Web overlays are rendered by the Mac's own web engine, in a hidden window behind
 
 The app checks this repository's releases when it opens and every six hours, and offers the update at the top of the window; you can also check from **Settings → Updates**. Installing downloads the release, checks its checksum, bundle ID, version and code signature, swaps the app in place and reopens it.
 
-On Windows, it downloads the release's `Overlay-Studio-<version>-windows-x64-setup.exe`, checks it against its `.sha256`, and as the app quits runs it with a progress bar and no questions (`/P /R /UPDATE`), which installs over the old copy and reopens the app. Windows only sees releases that carry the installer, so the Mac-only releases before it don't show up there.
+On Windows, it downloads the release's `Quiver-<version>-windows-x64-setup.exe`, checks it against its `.sha256`, and as the app quits runs it with a progress bar and no questions (`/P /R /UPDATE`), which installs over the old copy and reopens the app. Windows only sees releases that carry the installer, so the Mac-only releases before it don't show up there.
 
 To try an update without publishing one, set `updates.repo` in `settings.json` to the full path of a folder holding a `releases.json` (a list in GitHub's format, whose download links can be file names in that folder) and the files it names.
 
-**From Overlay Relay or Overlay Studio 1.x**: version 2 arrives as a normal update. On its first launch it renames itself to Overlay Studio in Applications (if it was still called Overlay Relay) and brings over your outputs, scoreboard, teams, logos and phone link. Outputs that showed the old scorebug page now use the built-in scorebug. If ScoreSight was feeding the old scoreboard, the reader keeps reading its feed. The bundle ID stays `com.artemis-av.overlay-relay`, so macOS permissions carry over.
+**From Overlay Studio**: Quiver arrives as a normal update. On its first launch it renames itself to Quiver in Applications and copies Overlay Studio's settings folder to its own (`~/Library/Application Support/Quiver`, or `%APPDATA%\Quiver` on Windows), so your outputs, scenes, rundown, teams and phone link stay as they were. The old folder is left as it was. On Windows the installer removes the old Overlay Studio copy, and opening at sign-in carries over.
 
-If macOS blocks the swap, turn on Overlay Studio under **System Settings → Privacy & Security → App Management** and update again.
+**From Overlay Relay**: the same update renames it to Quiver and brings over your outputs, scoreboard, teams, logos and phone link. Outputs that showed the old scorebug page now use the built-in scorebug. If ScoreSight was feeding the old scoreboard, the reader keeps reading its feed.
+
+The bundle ID stays `com.artemis-av.overlay-relay`, so macOS permissions carry over. Every earlier version's updater takes any release file ending in `-mac-arm64.zip` with an app inside, so `Quiver-<version>-mac-arm64.zip` reaches them all.
+
+If macOS blocks the swap, turn on Quiver (or the old name, before the update) under **System Settings → Privacy & Security → App Management** and update again.
 
 ## Changes and releases
 
-Changes arrive as pull requests. Every pull request and every merge into `main` is built and tested on a Mac: the engine and streaming tests, then the built app end to end (a real NDI receiver checks straight alpha, ffmpeg and SRT's own tools pull SRT and RTMP, a screenshot checks the display output, the reader reads a recorded scoreboard, and Overlay Relay 1.2.0's updater checks are run against the new build before it renames itself and imports the old settings). The Windows installer is built too, and installed, to check that the app it puts in place reports the right version. Merging never publishes anything.
+Changes arrive as pull requests. Every pull request and every merge into `main` is built and tested on a Mac: the engine and streaming tests, then the built app end to end (a real NDI receiver checks straight alpha, ffmpeg and SRT's own tools pull SRT and RTMP, a screenshot checks the display output, the reader reads a recorded scoreboard, and the updater checks of Overlay Relay 1.2.0 and Overlay Studio 2.1.0 are run against the new build, before it renames itself to Quiver and keeps the old settings). The Windows installer is built too, and installed, to check that the app it puts in place reports the right version. Merging never publishes anything.
 
 ### Publishing a release
 
@@ -152,15 +156,15 @@ Needs [Rust](https://rustup.rs) and, for the app, Node (for the Tauri command li
 
 ```sh
 cargo test --release                              # engine, streaming, reader and scorebug tests
-cd app && npx @tauri-apps/cli@2 build --bundles app   # target/release/bundle/macos/Overlay Studio.app
-python3 scripts/smoke_test.py "target/release/bundle/macos/Overlay Studio.app"   # end to end
+cd app && npx @tauri-apps/cli@2 build --bundles app   # target/release/bundle/macos/Quiver.app
+python3 scripts/smoke_test.py "target/release/bundle/macos/Quiver.app"   # end to end
 ```
 
 The streaming tests need `ffmpeg` and `srt-live-transmit` (`brew install ffmpeg srt`); they skip what isn't installed. Everything but the app itself also builds and tests on Linux.
 
 The window also runs in an ordinary browser against the real engine, with no Mac needed: `cargo run --release -p studio-engine --example ui_server`, then open http://127.0.0.1:18700/. The guide's pictures are made from it: `python3 scripts/docs_pictures.py` (it needs Playwright; see the script).
 
-It also builds for Windows 11 and 10 (x64, tested on 11), where everything works: outputs (NDI, SRT, RTMP and displays), web overlays, the reader with cameras, capture cards and video files, and text recognition. Settings live in `%APPDATA%\Overlay Studio`. It cross-builds with MinGW: `cargo build --release -p overlay-studio --target x86_64-pc-windows-gnu`, with `x86_64-w64-mingw32-gcc` as the linker (and `x86_64-w64-mingw32-g++`, `-ar` and `-windres` for the C, C++ and resource parts). The installer is Tauri's (NSIS, set up in `app/tauri.windows.conf.json`, with Overlay Studio's additions in `app/windows/installer-hooks.nsh`): on Windows, `cd app && npx @tauri-apps/cli@2 build` makes `target/release/bundle/nsis/Overlay Studio_<version>_x64-setup.exe`. From Linux, with NSIS installed (`apt install nsis`) and the MinGW variables set, `npx @tauri-apps/cli@2 build --target x86_64-pc-windows-gnu` does the same under `target/x86_64-pc-windows-gnu/`; a GNU build needs `WebView2Loader.dll` next to the exe, and the installer puts it there. The Windows code (`crates/studio-win`) only builds for Windows, apart from its plain helpers, which test everywhere.
+It also builds for Windows 11 and 10 (x64, tested on 11), where everything works: outputs (NDI, SRT, RTMP and displays), web overlays, the reader with cameras, capture cards and video files, and text recognition. Settings live in `%APPDATA%\Quiver`. It cross-builds with MinGW: `cargo build --release -p quiver --target x86_64-pc-windows-gnu`, with `x86_64-w64-mingw32-gcc` as the linker (and `x86_64-w64-mingw32-g++`, `-ar` and `-windres` for the C, C++ and resource parts). The installer is Tauri's (NSIS, set up in `app/tauri.windows.conf.json`, with Quiver's additions in `app/windows/installer-hooks.nsh`): on Windows, `cd app && npx @tauri-apps/cli@2 build` makes `target/release/bundle/nsis/Quiver_<version>_x64-setup.exe`. From Linux, with NSIS installed (`apt install nsis`) and the MinGW variables set, `npx @tauri-apps/cli@2 build --target x86_64-pc-windows-gnu` does the same under `target/x86_64-pc-windows-gnu/`; a GNU build needs `WebView2Loader.dll` next to the exe, and the installer puts it there. The Windows code (`crates/studio-win`) only builds for Windows, apart from its plain helpers, which test everywhere.
 
 ## How it works
 
@@ -176,5 +180,6 @@ It also builds for Windows 11 and 10 (x64, tested on 11), where everything works
 
 ## Notes
 
+- Artemis AV is Artemis Audio Visual LLC. Quiver is open source, under the MIT license in `LICENSE`.
 - NDI® is a registered trademark of Vizrt NDI AB. The NDI runtime isn't bundled.
 - The graphics use the Roboto, Barlow Condensed, Montserrat, Saira and Antonio typefaces (SIL Open Font License; the licenses are in `app/ui/gfx/fonts`).

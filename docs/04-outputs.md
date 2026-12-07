@@ -1,6 +1,6 @@
 # Outputs
 
-An **output** is a picture Overlay Studio sends out: the show's graphics (and any web overlays), at one size and frame rate, sent to any of:
+An **output** is a picture Quiver sends out: the show's graphics (and any web overlays), at one size and frame rate, sent to any of:
 
 - **NDI**: over your network, with transparency, into vMix, OBS, a TriCaster, Wirecast or any other NDI app. The easiest way in.
 - **SRT**: a video stream other computers and encoders pull over the network.
@@ -45,7 +45,7 @@ Turn on **NDI**, and the output shows up on your network as a source named after
 - **OBS**: install the DistroAV plugin, then add an **NDI Source** and pick it. Put it above your camera sources.
 - **TriCaster** and others: add it as a network source, and key it over your cameras.
 
-NDI needs the free [NDI Tools](https://ndi.video/tools/) installed on the Mac (Overlay Studio uses its NDI runtime). If it's missing, the card says so, with a link.
+NDI needs the free [NDI Tools](https://ndi.video/tools/) installed on the Mac (Quiver uses its NDI runtime). If it's missing, the card says so, with a link.
 
 **Use the background color on NDI too** sends a solid background instead of transparency (see [Background](#background)).
 
