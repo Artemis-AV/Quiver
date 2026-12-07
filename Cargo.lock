@@ -2711,6 +2711,7 @@ dependencies = [
  "studio-reader",
  "studio-render",
  "studio-stream",
+ "studio-win",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -3826,6 +3827,19 @@ dependencies = [
  "sha1",
  "sha2 0.10.9",
  "socket2 0.5.10",
+]
+
+[[package]]
+name = "studio-win"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "studio-render",
+ "studio-stream",
+ "webview2-com",
+ "windows",
+ "windows-core",
+ "windows-numerics",
 ]
 
 [[package]]

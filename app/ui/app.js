@@ -12,13 +12,10 @@ const SIZES = [[1920, 1080], [1280, 720], [3840, 2160], [1080, 1920]];
 const CHROMA = '#00b140';
 const GUIDE = 'https://github.com/Artemis-AV/overlay-studio/blob/main/docs/README.md';
 
-// The Windows test build is the interface only, so far.
 const IS_WINDOWS = /Windows/.test(navigator.userAgent);
 if (IS_WINDOWS) document.documentElement.classList.add('win');
-// Always a node (an empty one on the Mac): replaceChildren() would print a bare `false`.
-const winNote = (what) => (IS_WINDOWS
-  ? h('div', { class: 'win-note' }, `${what} aren’t in the Windows test build yet: it’s the interface (Show, Design and Game) so far. On the Mac, everything works.`)
-  : document.createTextNode(''));
+/** What to call the computer the app runs on. */
+const HOST = IS_WINDOWS ? 'PC' : 'Mac';
 
 // ---- helpers -------------------------------------------------------------------------
 
@@ -479,7 +476,7 @@ function chipsFor(st, id) {
   const want = Number(((S.settings.feeds || []).find((f) => f.id === id) || {}).fps) || 0;
   if (st.running && st.fps > 0) {
     const slow = want > 0 && st.fps < 0.9 * want;
-    const title = slow ? `${st.fps.toFixed(1)} of ${want} frames a second: this Mac is too busy. Close other apps, or pick a smaller size or a lower frame rate.` : 'Frames a second going out';
+    const title = slow ? `${st.fps.toFixed(1)} of ${want} frames a second: this ${HOST} is too busy. Close other apps, or pick a smaller size or a lower frame rate.` : 'Frames a second going out';
     out.push(h('span', { class: 'chip', title }, h('span', { class: `dot ${slow ? 'bad' : ''}` }), `${st.fps.toFixed(1)} fps`));
   }
   return out;
@@ -508,6 +505,8 @@ function updateGame() {
     G.img.removeAttribute('src');
     G.img.dataset.src = '';
   }
+  // A picture that stopped loading shows a broken-image mark in WebView2; keep it out of sight.
+  G.img.style.visibility = running ? '' : 'hidden';
   G.empty.hidden = !!running;
   G.empty.textContent = !feeds.length ? 'Add an output on the Outputs tab.' : S.phoneError ? S.phoneError : 'Turn on an output for this feed (NDI, SRT, RTMP or a display) to see it here.';
   G.chips.replaceChildren(...chipsFor(feedStatus(previewFeed), previewFeed));
@@ -653,7 +652,6 @@ function buildOutputs() {
   drafts.push(...keep.filter((d) => d.isNew));
   const page = document.getElementById('tab-outputs');
   page.replaceChildren(h('div', { class: 'feeds' },
-    winNote('Outputs'),
     h('div', { class: 'row', style: { marginBottom: '12px' } },
       h('div', {}, h('h2', { style: { margin: 0 } }, 'Outputs'), h('div', { class: 'dim small' }, 'Each output is a picture (a channel of the show’s graphics, and any web overlays) sent to NDI, SRT, RTMP or a display.')),
       h('span', { class: 'grow' }),
@@ -750,7 +748,7 @@ function feedCard(d) {
     layers,
     h('h3', {}, 'Send to'),
     dest('ndi', 'NDI', 'vMix, OBS, TriCaster and other NDI apps', [
-      h('div', { class: 'small' }, 'Shows up on the network as ', h('b', {}, `${f.name}`), ' from this Mac.'),
+      h('div', { class: 'small' }, 'Shows up on the network as ', h('b', {}, `${f.name}`), ` from this ${HOST}.`),
       h('div', { class: 'row', style: { marginTop: '6px' } }, h('label', { class: 'check' }, sw(f.ndiBackground, (on) => set('ndiBackground', on)), 'Use the background color on NDI too (no transparency)')),
       SRC && SRC.ndi && !SRC.ndi.ok && h('div', { class: 'err small', style: { marginTop: '6px' } }, SRC.ndi.error),
     ]),
@@ -760,7 +758,7 @@ function feedCard(d) {
       h('div', { class: 'field' }, h('label', {}, 'Passphrase'), h('div', {}, h('input', { type: 'password', value: f.srtPassphrase, placeholder: 'None', onchange: (e) => set('srtPassphrase', e.target.value) }), err('srtPassphrase'), h('div', { class: 'help' }, 'Optional: 10 to 79 characters. Receivers then need it too.'))),
       h('div', { class: 'urlbox' }, h('span', { class: 'dim' }, 'Receivers open'), h('code', {}, srtUrl), h('span', { class: 'faint small' }, 'as caller')),
     ]),
-    dest('rtmp', 'RTMP', 'players pull it from this Mac', [
+    dest('rtmp', 'RTMP', `players pull it from this ${HOST}`, [
       h('div', { class: 'field' }, h('label', {}, 'Stream key'), h('div', {}, h('input', { type: 'text', value: f.rtmpKey, placeholder: 'from the name', onchange: (e) => set('rtmpKey', e.target.value) }), err('rtmpKey'))),
       h('div', { class: 'urlbox' }, h('span', { class: 'dim' }, 'Players open'), h('code', {}, rtmpUrl)),
       S.rtmpError && h('div', { class: 'err small' }, S.rtmpError),
@@ -859,7 +857,7 @@ function buildReader() {
   const vid = h('div', { class: 'video' }, h('img', { alt: '', id: 'readerImg' }), h('div', { class: 'empty', id: 'readerEmpty' }, 'Waiting for video…'));
   if (video) attachBoxEditor(vid);
 
-  page.replaceChildren(winNote('Cameras and the scoreboard reader'), h('div', { class: 'reader' },
+  page.replaceChildren(h('div', { class: 'reader' },
     h('div', {},
       h('div', { class: 'card' },
         h('div', { class: 'row' }, h('h2', { style: { margin: 0 } }, 'Read the scoreboard'), h('span', { class: 'grow' }), h('span', { class: 'small dim', id: 'readerStatus' })),
@@ -958,13 +956,15 @@ function updateReader() {
   const r = R.reader;
   const status = document.getElementById('readerStatus');
   if (status) {
-    status.textContent = !r.enabled ? '' : !st ? 'Starting…' : st.error ? st.error : st.width ? `${st.width}×${st.height}, ${st.rate.toFixed(1)} readings a second` : `${st.rate.toFixed(1)} readings a second`;
+    const waiting = r.kind !== 'feed' && !st?.width;
+    status.textContent = !r.enabled ? '' : !st ? 'Starting…' : st.error ? st.error : st.width ? `${st.width}×${st.height}, ${st.rate.toFixed(1)} readings a second` : waiting ? 'Waiting for video…' : `${st.rate.toFixed(1)} readings a second`;
     status.className = `small ${st && st.error ? 'err' : 'dim'}`;
   }
   const img = document.getElementById('readerImg');
   const empty = document.getElementById('readerEmpty');
   if (img) {
-    const live = r.enabled && st && st.running && !st.error;
+    // Only once a picture has come in: until then the preview has nothing to show.
+    const live = r.enabled && st && st.running && !st.error && st.width > 0;
     if (st && st.width && st.height) img.parentElement.style.aspectRatio = `${st.width} / ${st.height}`;
     const src = local('/preview/reader');
     if (live && img.dataset.src !== src) {
@@ -975,6 +975,7 @@ function updateReader() {
       img.removeAttribute('src');
       img.dataset.src = '';
     }
+    img.style.visibility = live ? '' : 'hidden';
     empty.hidden = !!live;
     empty.textContent = !r.enabled ? 'Turn the reader on to see the video.' : (st && st.error) || 'Waiting for video…';
   }
@@ -1026,8 +1027,8 @@ function buildSettings() {
         u.status === 'available' && h('button', { class: 'btn primary', onclick: () => call('install_update') }, `Install ${u.latest.version} and restart`),
         h('span', { class: 'dim', id: 'updateStatus' }))),
     h('div', { class: 'card' },
-      h('h2', {}, 'This Mac'),
-      h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.openAtLogin, (on) => general({ openAtLogin: on })), 'Open Overlay Studio when you log in')),
+      h('h2', {}, `This ${HOST}`),
+      h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.openAtLogin, (on) => general({ openAtLogin: on })), IS_WINDOWS ? 'Open Overlay Studio when you sign in' : 'Open Overlay Studio when you log in')),
       h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: () => invoke('show_data_folder') }, 'Show settings folder'),
         SRC && h('span', { class: 'faint small' }, SRC.dataDir))),
     h('div', { class: 'card' },

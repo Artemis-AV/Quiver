@@ -1,12 +1,15 @@
 name: Build and release
 
-# Builds the Mac app and tests it end to end on a Mac, for every pull request
-# and every push to main. Merging never publishes anything.
+# Builds the Mac app and tests it end to end on a Mac, and builds the Windows
+# installer and checks it installs, for every pull request and every push to
+# main. Merging never publishes anything.
 #
 # A release is published only when Elijah's Publish Release command (kept on
 # his Mac, not in this repository) asks for one: a manual run of this workflow
 # on main with "Publish" on and the version to publish, which must be newer
-# than the latest release. Installed copies then update themselves.
+# than the latest release. The release carries both the Mac app and the
+# Windows installer, once both have built, and installed copies then update
+# themselves.
 
 on:
   push:
@@ -31,20 +34,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  mac:
-    runs-on: macos-15
-    timeout-minutes: 75
-    env:
-      MACOSX_DEPLOYMENT_TARGET: '13.0'
-      CARGO_TERM_COLOR: never
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.decide.outputs.version }}
+      publish: ${{ steps.decide.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
       - name: Decide the version and whether to publish
+        id: decide
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH_INPUT: ${{ inputs.publish }}
@@ -73,12 +72,30 @@ jobs:
             fi
             PUBLISH=true
           fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "Version $VERSION, publish: $PUBLISH"
+
+  mac:
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 75
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+      CARGO_TERM_COLOR: never
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Write the version into the build
+        run: |
           # The version comes from here, not from pull requests.
           sed -i '' "s/^version = \".*\"/version = \"$VERSION\"/" app/Cargo.toml
           python3 -c 'import json, sys; p = "app/tauri.conf.json"; c = json.load(open(p)); c["version"] = sys.argv[1]; open(p, "w").write(json.dumps(c, indent=2) + "\n")' "$VERSION"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "PUBLISH=$PUBLISH" >> "$GITHUB_ENV"
-          echo "Version $VERSION, publish: $PUBLISH"
 
       - uses: actions/cache@v4
         with:
@@ -134,10 +151,86 @@ jobs:
             dist/*.zip
             dist/*.zip.sha256
 
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CARGO_TERM_COLOR: never
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write the version into the build
+        run: |
+          # The version comes from here, not from pull requests.
+          python -c 'import re, sys; p = "app/Cargo.toml"; t = open(p).read(); open(p, "w").write(re.sub(r"(?m)^version = \".*\"", "version = \"%s\"" % sys.argv[1], t))' "$VERSION"
+          python -c 'import json, sys; p = "app/tauri.conf.json"; c = json.load(open(p)); c["version"] = sys.argv[1]; open(p, "w").write(json.dumps(c, indent=2) + "\n")' "$VERSION"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-
+
+      - name: Build the app and its installer
+        working-directory: app
+        run: npx --yes @tauri-apps/cli@2 build --ci
+
+      - name: Package the installer
+        run: |
+          mkdir -p dist
+          EXE="Overlay-Studio-$VERSION-windows-x64-setup.exe"
+          cp "target/release/bundle/nsis/Overlay Studio_${VERSION}_x64-setup.exe" "dist/$EXE"
+          (cd dist && sha256sum "$EXE" > "$EXE.sha256")
+          ls -l dist
+
+      - name: Install it, and check the installed app's version
+        shell: pwsh
+        run: |
+          $setup = "dist/Overlay-Studio-$env:VERSION-windows-x64-setup.exe"
+          Start-Process -FilePath $setup -ArgumentList '/S' -Wait
+          $app = "$env:LOCALAPPDATA\Overlay Studio\Overlay Studio.exe"
+          if (-not (Test-Path $app)) { throw "The installer didn't put the app at $app." }
+          $installed = (Get-Item $app).VersionInfo.ProductVersion
+          Write-Output "Installed $app, version $installed"
+          # The updater offers a release until the app reports its version.
+          if ($installed -ne $env:VERSION) { throw "The installed app says it's $installed, not $env:VERSION." }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            dist/*.exe
+            dist/*.exe.sha256
+
+  publish:
+    needs: [version, mac, windows]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-app
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: dist
+
       - name: Publish the release
-        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" dist/*.zip dist/*.zip.sha256 \
-            --target "$GITHUB_SHA" --title "Overlay Studio $VERSION" --generate-notes
+          ls -l dist
+          gh release create "v$VERSION" dist/*.zip dist/*.zip.sha256 dist/*.exe dist/*.exe.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Overlay Studio $VERSION" --generate-notes

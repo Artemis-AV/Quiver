@@ -261,8 +261,17 @@ impl RtmpServer {
                         }
                         let sh2 = sh.clone();
                         let _ = std::thread::Builder::new().name(format!("rtmp-conn-{addr}")).spawn(move || {
-                            if let Err(e) = connection(sh2, sock) {
-                                log::debug!("rtmp {addr}: {e}");
+                            let played = AtomicBool::new(false);
+                            let result = connection(sh2, sock, &played);
+                            let why = match &result {
+                                Ok(()) => "done".to_string(),
+                                Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => "it disconnected".to_string(),
+                                Err(e) => e.to_string(),
+                            };
+                            if played.load(Ordering::SeqCst) {
+                                log::info!("rtmp {addr}: stopped watching ({why})");
+                            } else {
+                                log::debug!("rtmp {addr}: {why}");
                             }
                         });
                     }
@@ -423,6 +432,7 @@ struct Conn {
     next_stream_id: u32,
     player: Option<(String, Arc<Player>)>,
     id: usize,
+    peer: String,
 }
 
 impl Conn {
@@ -533,6 +543,7 @@ impl Conn {
         stream.startup(&p);
         stream.players.push(p.clone());
         drop(streams);
+        log::info!("rtmp {}: watching {key}", self.peer);
         self.player = Some((key, p));
     }
 }
@@ -543,11 +554,16 @@ fn read_exact(r: &mut impl Read, n: usize) -> io::Result<Vec<u8>> {
     Ok(b)
 }
 
-fn connection(shared: Arc<Shared>, sock: TcpStream) -> io::Result<()> {
+fn connection(shared: Arc<Shared>, sock: TcpStream, played: &AtomicBool) -> io::Result<()> {
     sock.set_nodelay(true)?;
-    sock.set_read_timeout(Some(Duration::from_secs(15)))?;
     let mut w = sock.try_clone()?;
-    let mut r = BufReader::with_capacity(64 * 1024, sock.try_clone()?);
+    // The handshake gets 15 seconds; after it, a player can stay quiet for as
+    // long as it watches. The timeout is set and cleared on the socket that
+    // reads: on Windows a clone keeps its own, so clearing it on another
+    // handle left players cut off after 15 quiet seconds.
+    let reader = sock.try_clone()?;
+    reader.set_read_timeout(Some(Duration::from_secs(15)))?;
+    let mut r = BufReader::with_capacity(64 * 1024, reader);
     // Handshake: C0 C1 -> S0 S1 S2, then C2.
     let c0c1 = read_exact(&mut r, 1 + SIG)?;
     if c0c1[0] != 3 && c0c1[0] != 6 {
@@ -555,13 +571,14 @@ fn connection(shared: Arc<Shared>, sock: TcpStream) -> io::Result<()> {
     }
     w.write_all(&handshake_response(&c0c1[1..]))?;
     read_exact(&mut r, SIG)?;
-    sock.set_read_timeout(None)?;
+    r.get_ref().set_read_timeout(None)?;
 
     let (tx, rx) = sync_channel::<Out>(PLAYER_QUEUE);
     let writer_thread = std::thread::spawn(move || writer(w, rx));
     let id = shared.next_id.fetch_add(1, Ordering::SeqCst);
-    let mut conn = Conn { shared: shared.clone(), tx, in_chunk: 128, next_stream_id: 1, player: None, id };
-    let result = read_loop(&mut conn, &mut r);
+    let peer = sock.peer_addr().map(|a| a.to_string()).unwrap_or_default();
+    let mut conn = Conn { shared: shared.clone(), tx, in_chunk: 128, next_stream_id: 1, player: None, id, peer };
+    let result = read_loop(&mut conn, &mut r, played);
     conn.stop();
     drop(conn);
     let _ = sock.shutdown(Shutdown::Both);
@@ -569,7 +586,7 @@ fn connection(shared: Arc<Shared>, sock: TcpStream) -> io::Result<()> {
     result
 }
 
-fn read_loop(conn: &mut Conn, r: &mut impl Read) -> io::Result<()> {
+fn read_loop(conn: &mut Conn, r: &mut impl Read, played: &AtomicBool) -> io::Result<()> {
     let mut streams: HashMap<u32, ChunkStream> = HashMap::new();
     let mut bytes_in: u64 = 0;
     let mut last_ack: u64 = 0;
@@ -648,6 +665,9 @@ fn read_loop(conn: &mut Conn, r: &mut impl Read) -> io::Result<()> {
                 let body = if kind == MSG_COMMAND_AMF3 && !payload.is_empty() { &payload[1..] } else { &payload[..] };
                 if let Ok(values) = amf0::decode(body) {
                     conn.on_command(values, stream_id)?;
+                    if conn.player.is_some() {
+                        played.store(true, Ordering::SeqCst);
+                    }
                 }
             }
             _ => {} // acks, bandwidth, data: nothing to do for a play-only server

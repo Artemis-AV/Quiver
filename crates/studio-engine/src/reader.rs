@@ -169,6 +169,8 @@ fn video_loop(cfg: &ReaderSettings, env: &ReaderEnv, sh: &Shared, mut src: Box<d
     let every = Duration::from_millis((1000 / cfg.rate.max(1)) as u64);
     let mut last_read = Instant::now() - every;
     let mut last_frame = Instant::now();
+    // NDI takes a few seconds to find and connect to a source, so wait longer for the first picture.
+    let mut grace = Duration::from_secs(10);
     let mut last_preview = Instant::now() - Duration::from_secs(1);
     let mut last_kept = Instant::now() - Duration::from_secs(1);
     let mut count = 0u32;
@@ -176,12 +178,13 @@ fn video_loop(cfg: &ReaderSettings, env: &ReaderEnv, sh: &Shared, mut src: Box<d
     let mut rgba = Vec::new();
     while !sh.stop.load(Ordering::SeqCst) {
         let Some(frame) = src.next(Duration::from_millis(300)) else {
-            if last_frame.elapsed() > Duration::from_secs(3) {
+            if last_frame.elapsed() > grace {
                 set_status(sh, |s| s.error = Some("No video is coming in.".into()));
             }
             continue;
         };
         last_frame = Instant::now();
+        grace = Duration::from_secs(3);
         set_status(sh, |s| {
             s.error = None;
             s.width = frame.width;

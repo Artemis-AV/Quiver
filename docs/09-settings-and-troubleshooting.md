@@ -14,13 +14,13 @@
 
 **Updates**: the version you have, **Check for updates automatically**, and **Check now**. When there's an update, **Install … and restart** installs it.
 
-**This Mac**: **Open Overlay Studio when you log in**, and **Show settings folder**, which opens the folder with everything Overlay Studio keeps: its settings, team logos, pictures (`media`), your scenes (`templates`) and a log (`overlay-studio.log`).
+**This Mac** (**This PC** on Windows): **Open Overlay Studio when you log in**, and **Show settings folder**, which opens the folder with everything Overlay Studio keeps: its settings, team logos, pictures (`media`), your scenes (`templates`) and a log (`overlay-studio.log`).
 
 **Help**: **Open the guide** opens this guide in your browser.
 
 ## Updates
 
-Overlay Studio checks for a new version when it opens and every six hours after that. When there is one, a bar at the top of the window says so, with **What's new** and **Install and restart**. Installing downloads the new version, checks that it's genuine, swaps it in and reopens the app. The outputs come back by themselves, and so does whatever was on air.
+Overlay Studio checks for a new version when it opens and every six hours after that. When there is one, a bar at the top of the window says so, with **What's new** and **Install and restart**. Installing downloads the new version, checks that it's genuine, swaps it in and reopens the app. (On Windows it runs the new installer, which shows its progress and then reopens the app.) The outputs come back by themselves, and so does whatever was on air.
 
 Don't update in the middle of a game: the outputs stop for the few seconds the app takes to restart.
 
@@ -30,7 +30,7 @@ If macOS blocks the update, open **System Settings → Privacy & Security → Ap
 
 Quit Overlay Studio, and copy the whole settings folder (`~/Library/Application Support/Overlay Studio`) to the same place on the other Mac, then install the app there. Everything comes along: outputs, teams and logos, the show, your scenes and pictures, and the phone link.
 
-To share just a scene, use **Export…** and **Import…** in the designer instead.
+To share just a scene, use **Export…** and **Import…** in the designer instead. (On Windows, the folder is `%APPDATA%\Overlay Studio`: see [Where Overlay Studio keeps things](10-windows.md#where-overlay-studio-keeps-things).)
 
 ## Troubleshooting
 

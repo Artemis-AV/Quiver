@@ -10,7 +10,7 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use futures_util::stream::{self, Stream};
+use futures_util::stream::{self, Stream, StreamExt};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::convert::Infallible;
@@ -139,22 +139,32 @@ async fn events(State(st): State<AppState>, Query(k): Query<Key>) -> Result<Sse<
 async fn preview(State(st): State<AppState>, Path(id): Path<String>, Query(k): Query<Key>) -> Reply {
     let s = studio(&st, &k.key)?;
     let id = id.trim_end_matches(".mjpg").to_string();
-    let rx = s.previews.watch(&id);
+    let mut rx = s.previews.watch(&id);
     drop(s);
-    let body = stream::unfold(rx, |mut rx| async move {
+    // Start with the picture as it is now: an output that isn't changing
+    // (a still scorebug) has no next frame to wait for.
+    rx.mark_changed();
+    // Each frame is followed at once by the next part's boundary and headers:
+    // Chromium shows a part only when the next part's headers arrive, and a
+    // still picture has no next frame to bring them.
+    const NEXT: &[u8] = b"--frame\r\nContent-Type: image/jpeg\r\n\r\n";
+    let first = stream::once(async { Ok::<_, Infallible>(NEXT.to_vec()) });
+    let frames = stream::unfold(rx, |mut rx| async move {
         loop {
             if rx.changed().await.is_err() {
                 return None;
             }
             let jpeg = rx.borrow_and_update().clone();
             if let Some(j) = jpeg {
-                let mut part = format!("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n", j.len()).into_bytes();
+                let mut part = Vec::with_capacity(j.len() + NEXT.len() + 2);
                 part.extend_from_slice(&j);
                 part.extend_from_slice(b"\r\n");
+                part.extend_from_slice(NEXT);
                 return Some((Ok::<_, Infallible>(part), rx));
             }
         }
     });
+    let body = first.chain(frames);
     Ok((
         [(header::CONTENT_TYPE, "multipart/x-mixed-replace; boundary=frame"), (header::CACHE_CONTROL, "no-store")],
         Body::from_stream(body),

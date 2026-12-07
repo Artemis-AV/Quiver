@@ -1,5 +1,4 @@
-//! Overlay Studio: the window around the engine. On the Mac it does
-//! everything; on Windows, for now, it's the interface without the outputs.
+//! Overlay Studio: the window around the engine, on the Mac and on Windows.
 
 // No console window behind the app on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -111,10 +110,7 @@ mod app {
 
     #[cfg(windows)]
     fn set_open_at_login(on: bool) -> Result<(), String> {
-        if on {
-            return Err("Opening at login isn't on Windows yet.".into());
-        }
-        Ok(())
+        studio_win::system::set_open_at_login(on)
     }
 
     #[cfg(target_os = "macos")]
@@ -258,7 +254,7 @@ mod app {
         studio_mac::fonts::families()
     }
 
-    /// The fonts Windows 11 comes with (any other installed font can be typed in).
+    /// The fonts installed on this PC.
     #[cfg(windows)]
     #[tauri::command]
     fn font_families() -> Vec<String> {
@@ -295,7 +291,9 @@ mod app {
 
     #[tauri::command]
     async fn pick_video_file(app: tauri::AppHandle) -> Result<Option<String>, String> {
-        let picked = app.dialog().file().set_title("Choose a video of the scoreboard").add_filter("Video", &["mov", "mp4", "m4v"]).blocking_pick_file();
+        // Windows reads more kinds of file than the Mac does.
+        let kinds: &[&str] = if cfg!(windows) { &["mp4", "mov", "m4v", "wmv", "avi", "mkv"] } else { &["mov", "mp4", "m4v"] };
+        let picked = app.dialog().file().set_title("Choose a video of the scoreboard").add_filter("Video", kinds).blocking_pick_file();
         Ok(picked.and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().to_string()))
     }
 
@@ -351,18 +349,13 @@ mod app {
         Ok(())
     }
 
-    #[cfg(target_os = "macos")]
+    /// Download and check the update, then quit: on the Mac a script swaps
+    /// in the new app, and on Windows the installer runs as the app quits.
     #[tauri::command]
     async fn install_update(app: tauri::AppHandle, studio: S<'_>) -> Result<(), String> {
         let u = studio.updater.clone();
         std::thread::spawn(move || u.install(move || app.exit(0)));
         Ok(())
-    }
-
-    #[cfg(windows)]
-    #[tauri::command]
-    async fn install_update() -> Result<(), String> {
-        Err("Updates aren't on Windows yet: download the new test build.".into())
     }
 
     /// Open a link or a folder the way the system does.
@@ -389,6 +382,11 @@ mod app {
     }
 
     pub fn run() {
+        // The log first, so even a failed start leaves a trace.
+        let paths = Paths::standard();
+        studio_engine::logfile::init(&paths.log_file(), env!("CARGO_PKG_VERSION"), crate::platform::PANIC_HOOK);
+        #[cfg(windows)]
+        studio_win::crash::install(studio_engine::logfile::path());
         if rename_from_overlay_relay() {
             return;
         }
@@ -404,9 +402,15 @@ mod app {
 
         let app = tauri::Builder::default()
             .plugin(tauri_plugin_dialog::init())
-            .setup(|app| {
+            .setup(move |app| {
                 let version = app.package_info().version.to_string();
-                let studio = Studio::start(new_platform(), Paths::standard(), &version);
+                // The output pages' WebView2 data goes with the window's, in
+                // the folder the uninstaller clears when asked to.
+                #[cfg(windows)]
+                if let Ok(local) = app.path().app_local_data_dir() {
+                    studio_win::web::set_data_folder(local.join("Output Pages"));
+                }
+                let studio = Studio::start(new_platform(), paths, &version);
                 app.manage(studio);
                 Ok(())
             })
@@ -469,6 +473,9 @@ mod app {
                 let studio = handle.state::<Arc<Studio>>().inner().clone();
                 std::thread::spawn(move || {
                     studio.shutdown();
+                    // An update waiting to install (Windows) starts now, with
+                    // everything stopped and saved.
+                    studio.updater.run_pending();
                     std::process::exit(0);
                 });
             }

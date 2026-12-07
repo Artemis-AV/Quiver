@@ -95,6 +95,23 @@ impl WebLayer for StandIn {
     }
 }
 
+/// Does a JPEG arrive on a feed's preview stream within `secs`?
+fn preview_jpeg(port: u16, feed_id: &str, key: &str, secs: u64) -> bool {
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(secs))).unwrap();
+    write!(s, "GET /preview/{feed_id}?key={key} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+    let mut got = Vec::new();
+    let mut buf = [0u8; 8192];
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(secs) && !got.windows(2).any(|w| w == [0xff, 0xd9]) {
+        match s.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => got.extend_from_slice(&buf[..n]),
+        }
+    }
+    got.windows(3).any(|w| w == [0xff, 0xd8, 0xff])
+}
+
 fn have(cmd: &str, arg: &str) -> bool {
     Command::new(cmd).arg(arg).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok()
 }
@@ -244,19 +261,11 @@ fn scorebug_over_srt_and_rtmp_with_phone_control() {
     assert!(px(&frame, 1920, 300, 600)[1] > 200);
 
     // A preview for the app and phones.
-    let mut s = TcpStream::connect(("127.0.0.1", phone_port)).unwrap();
-    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-    write!(s, "GET /preview/{feed_id}?key={key} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
-    let mut got = Vec::new();
-    let mut buf = [0u8; 8192];
-    let t = Instant::now();
-    while t.elapsed() < Duration::from_secs(5) && !got.windows(2).any(|w| w == [0xff, 0xd9]) {
-        match s.read(&mut buf) {
-            Ok(0) | Err(_) => break,
-            Ok(n) => got.extend_from_slice(&buf[..n]),
-        }
-    }
-    assert!(got.windows(3).any(|w| w == [0xff, 0xd8, 0xff]), "a JPEG arrives on the preview stream");
+    assert!(preview_jpeg(phone_port, &feed_id, &key, 5), "a JPEG arrives on the preview stream");
+    // Someone who starts watching a picture that isn't changing gets it at
+    // once, not when it next changes (Windows' capture brings no frame
+    // while a page is still).
+    assert!(preview_jpeg(phone_port, &feed_id, &key, 2), "a second viewer of a still picture gets it right away");
 
     // The show: a lower third into the rundown, on air, and off.
     let lt = Graphic { name: "Coach".into(), template: "lower-third-name".into(), layer: "lower-third".into(), ..Graphic::default() };

@@ -6,6 +6,7 @@ pub mod clock;
 pub mod feed;
 pub mod gfx;
 pub mod http;
+pub mod logfile;
 pub mod paths;
 pub mod platform;
 pub mod preview;

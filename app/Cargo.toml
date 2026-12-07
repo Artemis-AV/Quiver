@@ -26,6 +26,9 @@ studio-render = { path = "../crates/studio-render" }
 studio-stream = { path = "../crates/studio-stream" }
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 
+[target.'cfg(windows)'.dependencies]
+studio-win = { path = "../crates/studio-win" }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-service-management = "0.3"
 objc2-foundation = "0.3"

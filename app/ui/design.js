@@ -905,7 +905,7 @@ function canvasDrag(e) {
     }
   }
   const skip = d.kind === 'move' ? d.items.map((i) => pkey(i.path)) : [pkey(d.path)];
-  const lines = e.metaKey ? { xs: [], ys: [] } : snapLines(skip);
+  const lines = e.metaKey || e.ctrlKey ? { xs: [], ys: [] } : snapLines(skip); // ⌘ (Ctrl on Windows) turns snapping off
   if (d.kind === 'move') {
     if (e.shiftKey) {
       // Straight across or straight down.
@@ -1599,26 +1599,26 @@ function publishRow(el, key, type, suggested, options) {
     : row('', h('button', { class: 'btn small', title: 'Let the operator fill this in, on the Show tab', onclick: () => publish(el, key, type, suggested, options) }, 'Publish as a field…'));
 }
 
-let macFonts = null;
+let systemFonts = null;
 async function loadFonts() {
-  if (macFonts) return;
+  if (systemFonts) return;
   try {
-    macFonts = await invoke('font_families');
+    systemFonts = await invoke('font_families');
   } catch {
-    macFonts = [];
+    systemFonts = [];
   }
   const list = document.getElementById('d-fonts');
   if (list) list.replaceChildren(...fontNames().map((f) => h('option', { value: f })));
 }
 
-const fontNames = () => [...new Set([...BUILT_IN_FONTS, ...FONTS.map(([v]) => v).filter(Boolean), ...(macFonts || [])])];
+const fontNames = () => [...new Set([...BUILT_IN_FONTS, ...FONTS.map(([v]) => v).filter(Boolean), ...(systemFonts || [])])];
 
-/** A font family box: one that comes with the app, or any font on this Mac (type to find it). */
+/** A font family box: one that comes with the app, or any font on this computer (type to find it). */
 function fontBox(el) {
   loadFonts();
   return h('input', {
     type: 'text', list: 'd-fonts', class: 'd-font', value: el.font || '', placeholder: 'Roboto',
-    title: `${BUILT_IN_FONTS.join(', ')} come with the app. Any font installed on this Mac works too (install it with Font Book).`,
+    title: `${BUILT_IN_FONTS.join(', ')} come with the app. Any font installed on this ${HOST} works too (${IS_WINDOWS ? 'install it from Settings → Personalization → Fonts' : 'install it with Font Book'}).`,
     oninput: (e) => setProp(el, 'font', e.target.value.trim() === '' || e.target.value.trim() === 'Roboto' ? undefined : e.target.value.trim(), 'font'),
   });
 }

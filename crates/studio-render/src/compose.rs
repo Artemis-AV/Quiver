@@ -99,6 +99,12 @@ impl Compositor {
             if std::mem::take(&mut clear) {
                 self.canvas.fill(tiny_skia::Color::TRANSPARENT);
             }
+            if opacity >= 1.0 && (f.width, f.height) == (cw, ch) {
+                // The usual case for an overlay on top: drawn straight over,
+                // skipping the see-through parts.
+                over(self.canvas.data_mut(), &f.rgba);
+                continue;
+            }
             let (sx, sy) = (cw as f32 / f.width as f32, ch as f32 / f.height as f32);
             let same = (sx - 1.0).abs() < 1e-6 && (sy - 1.0).abs() < 1e-6;
             let paint = PixmapPaint {
@@ -112,6 +118,40 @@ impl Compositor {
             self.canvas.fill(tiny_skia::Color::TRANSPARENT);
         }
         &self.canvas
+    }
+}
+
+/// Premultiplied source-over of a whole frame onto one the same size: what
+/// `draw_pixmap` does there, several times faster. Overlays are mostly clear,
+/// so four pixels at a time are skipped while clear and copied while solid.
+fn over(dst: &mut [u8], src: &[u8]) {
+    const ALPHA: u128 = 0xff00_0000_ff00_0000_ff00_0000_ff00_0000;
+    for (d, s) in dst.chunks_exact_mut(16).zip(src.chunks_exact(16)) {
+        let v = u128::from_le_bytes(s.try_into().unwrap());
+        if v & ALPHA == 0 {
+            continue;
+        }
+        if v & ALPHA == ALPHA {
+            d.copy_from_slice(s);
+            continue;
+        }
+        over_pixels(d, s);
+    }
+    let tail = dst.len() / 16 * 16;
+    over_pixels(&mut dst[tail..], &src[tail..]);
+}
+
+fn over_pixels(dst: &mut [u8], src: &[u8]) {
+    for (d, s) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+        let keep = 255 - s[3] as u32;
+        if keep == 255 {
+            continue;
+        }
+        for (d, &s) in d.iter_mut().zip(s) {
+            // d * keep / 255, rounded
+            let x = *d as u32 * keep + 128;
+            *d = (s as u32 + ((x + (x >> 8)) >> 8)).min(255) as u8;
+        }
     }
 }
 
@@ -167,5 +207,45 @@ mod tests {
         // Nothing visible at all: a clear canvas, not the last frame.
         c.set_layers(&[]);
         assert!(c.compose(0.0).data().iter().all(|&b| b == 0));
+    }
+
+    #[test]
+    fn layers_on_top_match_drawing_them() {
+        // Premultiplied pixels of every kind (clear, solid and in between),
+        // in runs so whole groups of four are clear or solid too.
+        let (w, h) = (37u32, 23u32);
+        let mut seed = 7u32;
+        let mut next = move || {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (seed >> 16) as u8
+        };
+        let mut frame = |runs: bool| {
+            let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+            let mut a = 0u8;
+            for i in 0..w * h {
+                if !runs || i % 9 == 0 {
+                    a = match next() % 4 {
+                        0 => 0,
+                        1 => 255,
+                        _ => next(),
+                    };
+                }
+                let c = |v: u8| (v as u32 * a as u32 / 255) as u8;
+                rgba.extend_from_slice(&[c(next()), c(next()), c(next()), a]);
+            }
+            Arc::new(WebFrame { width: w, height: h, rgba })
+        };
+        let (bottom, top) = (frame(false), frame(true));
+        let mut c = Compositor::new(w, h);
+        c.set_layers(&["bottom".into(), "top".into()]);
+        c.set_web_frame("bottom", bottom.clone());
+        c.set_web_frame("top", top.clone());
+        let fast = c.compose(0.0).data().to_vec();
+        let mut drawn = Pixmap::new(w, h).unwrap();
+        for f in [&bottom, &top] {
+            drawn.draw_pixmap(0, 0, PixmapRef::from_bytes(&f.rgba, w, h).unwrap(), &PixmapPaint::default(), Transform::identity(), None);
+        }
+        let worst = fast.iter().zip(drawn.data()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
+        assert!(worst <= 1, "off by {worst}");
     }
 }

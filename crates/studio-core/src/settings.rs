@@ -219,7 +219,8 @@ pub enum DigitStyle {
     /// Seven-segment digits (LED or bulb scoreboards).
     #[default]
     Segments,
-    /// Ordinary printed or LED-matrix text, read with Apple's text recognition.
+    /// Ordinary printed or LED-matrix text, read with the system's text
+    /// recognition (Apple's on the Mac, Windows' own on Windows).
     Text,
 }
 

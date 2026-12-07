@@ -12,7 +12,7 @@ You can also design your own graphics on the **Design** tab, or change the ones 
 
 ## What you need
 
-- A Mac with Apple Silicon (an M1 chip or newer) running macOS 13 or later.
+- A Mac with Apple Silicon (an M1 chip or newer) running macOS 13 or later. (Or a Windows PC: see [Overlay Studio on Windows](10-windows.md).)
 - For NDI (the easiest way into vMix, OBS or a TriCaster): the free [NDI Tools](https://ndi.video/tools/), which include the NDI runtime. Overlay Studio finds it by itself.
 - For an ATEM or another switcher: a way to connect the Mac's HDMI (or USB-C) display output to the switcher's input.
 

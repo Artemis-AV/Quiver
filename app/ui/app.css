@@ -407,7 +407,6 @@ input.d-num.wide { width: 100%; }
 
 /* Windows: no traffic lights to leave room for. */
 .win .topbar { padding-left: 14px; }
-.win-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 9px; background: #1b2a42; border: 1px solid #2a4570; color: var(--text); }
 
 /* Channels: CG 1 to CG 4, each in its own color. */
 .c1 { --chan: #6cb2ff; }
