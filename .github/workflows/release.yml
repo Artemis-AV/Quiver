@@ -4,12 +4,11 @@ name: Build and release
 # installer and checks it installs, for every pull request and every push to
 # main. Merging never publishes anything.
 #
-# A release is published only when Elijah's Publish Release command (kept on
-# his Mac, not in this repository) asks for one: a manual run of this workflow
-# on main with "Publish" on and the version to publish, which must be newer
-# than the latest release. The release carries both the Mac app and the
-# Windows installer, once both have built, and installed copies then update
-# themselves.
+# A release is published only when the maintainer asks for one: a manual run
+# of this workflow on main with "Publish" on and the version to publish, which
+# must be newer than the latest release. The release carries both the Mac app
+# and the Windows installer, once both have built, and installed copies then
+# update themselves.
 
 on:
   push:

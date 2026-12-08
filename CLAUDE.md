@@ -1,6 +1,6 @@
 # Working on Quiver
 
-Elijah reviews, merges and publishes. Claude proposes changes as pull requests and never merges or publishes.
+The maintainer reviews, merges and publishes. Claude proposes changes as pull requests and never merges or publishes.
 
 ## Changes
 
@@ -15,8 +15,8 @@ Elijah reviews, merges and publishes. Claude proposes changes as pull requests a
 
 ## Versions and releases
 
-- Pull requests don't change version numbers. The version is picked when publishing: Elijah's `Publish Release.command` offers the next fix, feature or big-change version (or the version in `app/Cargo.toml` when that's ahead of the latest release, as for 2.0.0), and the workflow writes it into the build.
-- Releases are Elijah's step. He runs `Publish Release.command`, which he keeps in `~/Developer/Overlay Studio` on his Mac; it isn't in this repo. It starts the **Build and release** workflow on `main` with its `publish` and `version` inputs, and the workflow builds, tests and publishes that version; installed copies then update themselves. Keep those inputs as they are, since changing them means changing his copy of the command too.
+- Pull requests don't change version numbers. The version is picked when publishing: the maintainer's publish command offers the next fix, feature or big-change version (or the version in `app/Cargo.toml` when that's ahead of the latest release, as for 2.0.0), and the workflow writes it into the build.
+- Releases are the maintainer's step, with a publish command kept outside this repo. It starts the **Build and release** workflow on `main` with its `publish` and `version` inputs, and the workflow builds, tests and publishes that version; installed copies then update themselves. Keep those inputs as they are, since the command depends on them.
 - Never publish a release, create or push a tag, or start the workflow with **Publish** on. Merging to `main` only builds and tests.
 
 ## Testing

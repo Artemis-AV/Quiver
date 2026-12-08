@@ -134,21 +134,9 @@ Changes arrive as pull requests. Every pull request and every merge into `main` 
 
 ### Publishing a release
 
-1. Merge the pull requests that should go out.
-2. Double-click **Publish Release.command** in `~/Developer/Overlay Studio` (it's kept on your Mac, not in this repository). It shows what's on `main` and the latest release, and asks which version this is: the next fix, the next feature release, or a big change (press Return for the first choice). Then type `y`.
-3. GitHub builds that version on a Mac and on Windows, runs every test, and publishes the release, with the Mac app and the Windows installer, only if they all pass. The window follows along (about 15 minutes) and ends with the release link. You can close it early; the release still goes out.
+Releases are published by the maintainer, from GitHub: **Actions → Build and release → Run workflow** on `main`, with **Publish a release** checked and the version typed in. GitHub builds that version on a Mac and on Windows, runs every test, and publishes the release, with the Mac app and the Windows installer, only if they all pass.
 
 Installed copies offer the update within six hours, or right away from **Settings → Updates → Check now**.
-
-The command uses only what comes with macOS. The first time, it asks for a GitHub token and keeps it in your Keychain as "Overlay Studio releases". To make one, go to github.com/settings/personal-access-tokens/new:
-
-- **Name**: Overlay Studio releases
-- **Repository access**: Only select repositories, then **overlay-studio**
-- **Repository permissions**: **Actions**: Read and write, and **Contents**: Read-only
-
-If GitHub stops accepting the token (for example, once it expires), the command removes it and asks for a new one next time.
-
-Without the command (on another Mac, say), you can start the same thing on GitHub: **Actions → Build and release → Run workflow** on `main`, with **Publish a release** checked and the version typed in.
 
 ## Build from source
 
