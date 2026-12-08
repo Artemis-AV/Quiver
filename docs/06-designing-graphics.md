@@ -34,7 +34,7 @@ A scene is made of **objects**:
 - **Text**: a line (or lines) of text.
 - **Rectangle**: a box, in a color or a gradient, with rounded corners, a border and a shadow if you like.
 - **Shape**: a circle, an oval, a triangle, a diamond, a chevron, a slanted bar or a football.
-- **Image**: a picture: a team logo, a sponsor's logo, a photo.
+- **Image**: a picture, like a team logo, a sponsor's logo or a photo.
 - **Group**: objects kept together, to move, animate and hide as one.
 - **Ticker**: text crawling along a line.
 - **Rotator**: pictures (or lines of text) shown one after another.
@@ -97,7 +97,7 @@ A new, empty scene called *New graphic* appears at the top of the list, under *N
 2. Set **Across, down** to `150`, `760`, and **Width, height** to `12`, `100`. It sits over the left end of the bar (it's above the bar in the Objects list, so it's in front).
 3. Under **Look**, click the color square and pick a gold or yellow.
 
-Tip: to see your work bigger, change the zoom in the top bar from **Fit** to **75%**, and scroll the canvas to the lower third. **⌘0** goes back to Fit.
+Tip: to see your work bigger, change the zoom in the top bar from **Fit** to **75%**, and scroll the canvas to the lower third. **⌘0** (**Ctrl+0** on Windows) goes back to Fit.
 
 ![The bar and the stripe](images/course-2-bar.png)
 
@@ -164,7 +164,7 @@ Each blue bar is an object's **on** animation; the red bars on the right are the
 
 ### Step 8: Save
 
-Click **Save** at the top right (or press **⌘S**). *Coach* moves to **Lower thirds** in the list of scenes, with a *Custom* tag.
+Click **Save** at the top right (or press **⌘S**, or **Ctrl+S** on Windows). *Coach* moves to **Lower thirds** in the list of scenes, with a *Custom* tag.
 
 ### Step 9: Put it on air
 
@@ -214,7 +214,7 @@ While you design, the canvas shows everything, including parts that only show so
 **+ Add → Image** adds a picture. It starts as the home team's logo. Under **Picture**, choose:
 
 - **Home logo** or **Away logo**: the logos from the Game tab.
-- **A picture**, then **Choose…** to pick a picture from your Mac (a PNG with a see-through background is best for logos). It's copied into Quiver.
+- **A picture**, then **Choose…** to pick a picture from your computer (a PNG with a see-through background is best for logos). It's copied into Quiver.
 - A published picture field, if the scene has one.
 
 **Fit** decides what happens when the picture's shape isn't the box's shape: **Whole picture** (all of it, with space around it), **Fill the box** (cropped to fill it) or **Stretch**.
@@ -239,7 +239,7 @@ From the Show tab, **Edit design** in a graphic's editor opens its scene in the 
 
 **Export…** saves the open scene to a file (`Coach.scene.json`), with every picture it uses inside it. Send it to someone else with Quiver, and they click **Import…** to add it to their app. (Save the scene before exporting it.)
 
-Fonts aren't inside the file: if the scene uses a font that doesn't come with the app (Roboto, Barlow Condensed, Montserrat, Saira Condensed and Antonio do), the other Mac needs that font installed too.
+Fonts aren't inside the file: if the scene uses a font that doesn't come with the app (Roboto, Barlow Condensed, Montserrat, Saira Condensed and Antonio do), the other computer needs that font installed too.
 
 ## Tips for good broadcast graphics
 
@@ -249,7 +249,7 @@ Fonts aren't inside the file: if the scene uses a font that doesn't come with th
 - **Leave the scorebug alone.** Lower thirds should end above 860 down, so they don't cover the scorebug or its caption.
 - **Short animations.** 300 to 600 milliseconds feels lively; over a second feels slow. Stagger objects by 100 to 200 milliseconds so they arrive one after another. Leave faster than you arrive.
 - **Plan for long names.** Type the longest name you can think of as the sample. A text's **Too long?** setting squeezes or shrinks long text to fit its box.
-- **Name your objects** (bar, name, logo...). The Objects list and the scene director are much easier to read.
-- **Undo is your friend.** **⌘Z** undoes, **⇧⌘Z** redoes, and **Revert** goes back to the last save.
+- **Name your objects** (bar, name, logo…). The Objects list and the scene director are much easier to read.
+- **Undo is your friend.** **⌘Z** undoes and **⇧⌘Z** redoes (**Ctrl+Z** and **Ctrl+Shift+Z** on Windows), and **Revert** goes back to the last save.
 
 Next: the [designer reference](07-designer-reference.md), with every setting and shortcut.

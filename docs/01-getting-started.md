@@ -12,15 +12,27 @@ You can also design your own graphics on the **Design** tab, or change the ones 
 
 ## What you need
 
-- A Mac with Apple Silicon (an M1 chip or newer) running macOS 13 or later. (Or a Windows PC: see [Quiver on Windows](10-windows.md).)
-- For NDI (the easiest way into vMix, OBS or a TriCaster): the free [NDI Tools](https://ndi.video/tools/), which include the NDI runtime. Quiver finds it by itself.
-- For an ATEM or another switcher: a way to connect the Mac's HDMI (or USB-C) display output to the switcher's input.
+- **On a Mac**: a Mac with Apple Silicon (an M1 chip or newer) running macOS 13 or later.
+- **On Windows**: a PC with 64-bit Windows 11, or Windows 10 version 1903 or later. To run all four channels at once, see [Which PC to use](10-windows.md#which-pc-to-use).
+- For NDI (the easiest way into vMix, OBS or a TriCaster), the free [NDI Tools](https://ndi.video/tools/) for Mac or Windows. They include the NDI runtime, and Quiver finds it by itself.
+- For an ATEM or another switcher, a way to connect the computer's HDMI, USB-C or DisplayPort output to the switcher's input.
 
 ## Install
 
-1. Download Quiver for Mac from [artemis-av.com/download](https://artemis-av.com/download/). It's a zip file (`Quiver-<version>-mac-arm64.zip`): double-click it to unzip it.
+### On a Mac
+
+1. Download Quiver for Mac from [artemis-av.com/download](https://artemis-av.com/download/). It comes as a zip file (`Quiver-<version>-mac-arm64.zip`), so double-click it to unzip it.
 2. Drag **Quiver** into your **Applications** folder.
 3. Open it. The first time, macOS blocks it because it isn't notarized by Apple. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about Quiver. You only do this once.
+
+### On Windows
+
+1. Download the Windows installer from [artemis-av.com/download](https://artemis-av.com/download/) (`Quiver-<version>-windows-x64-setup.exe`) and open it.
+2. If Windows says it protected your PC, click **More info**, then **Run anyway**. (Windows says this about installers that aren't signed.)
+3. Click through the installer. It installs Quiver just for you, so it doesn't need an administrator's password, and adds it to the Start menu.
+4. Open Quiver. The first time an output or the phone page starts, Windows Defender Firewall asks whether Quiver may use the network. Allow it on **private networks**, or phones, NDI receivers and players on other computers can't reach it.
+
+[Quiver on Windows](10-windows.md) has more about installing on a PC.
 
 After that, the app keeps itself up to date (see [Settings and troubleshooting](09-settings-and-troubleshooting.md#updates)).
 
@@ -35,7 +47,7 @@ Along the top are six tabs:
 | **Game** | The sport, the teams, the score and the clock, and the scorebug's look and position. |
 | **Outputs** | Where the graphics go: NDI, SRT, RTMP or a display. |
 | **Scoreboard reader** | Reading the score off the gym's scoreboard with a camera. |
-| **Settings** | Phone control, NDI, the RTMP server, updates. |
+| **Settings** | Phone control, NDI, the RTMP server, your Artemis AV account and updates. |
 
 At the top right, two lights show at a glance:
 
@@ -55,7 +67,7 @@ When an update is ready, a bar across the top of the window offers it.
 3. Leave the picture at **1920 × 1080** and pick the frame rate your show runs at (most US shows run at **29.97** or **59.94**).
 4. Leave **NDI** on, and click **Add output**.
 
-In vMix, add an input, choose **NDI**, and pick the source with your Mac's name and *Graphics* in it. In OBS, add an **NDI Source** (with the DistroAV plugin). Put it above your camera, and the see-through parts of the graphics show your camera underneath.
+In vMix, add an input, choose **NDI**, and pick the source with your computer's name and *Graphics* in it. In OBS, add an **NDI Source** (with the DistroAV plugin). Put it above your camera, and the see-through parts of the graphics show your camera underneath.
 
 Using an ATEM or another switcher with HDMI instead? See [Outputs](04-outputs.md#display-hdmi-into-a-switcher).
 
@@ -87,12 +99,14 @@ To take it off, click **Clear** on its row in the rundown, or press the **−** 
 
 ### 6. Closing and quitting
 
-Closing the window doesn't stop anything: the outputs keep running, and Quiver stays in the Dock. Click its Dock icon to open the window again. **⌘Q** (or **Quiver → Quit**) quits the app and stops the outputs. (On Windows, closing the window quits: see [Quiver on Windows](10-windows.md#whats-different-on-windows).)
+On a Mac, closing the window doesn't stop anything. The outputs keep running, and Quiver stays in the Dock; click its Dock icon to open the window again. **⌘Q** (or **Quiver → Quit**) quits the app and stops the outputs.
+
+On Windows, closing the window quits Quiver and stops the outputs. During a game, minimize the window instead.
 
 ## Where everything is saved
 
 Everything saves as you go: the teams and score, the rundown and buttons, the outputs, and your own designs. Graphics that were on air when you quit are back on air when you open the app again.
 
-It's all kept in a folder on your Mac: `~/Library/Application Support/Quiver`. **Settings → Show settings folder** opens it in Finder. Your own designs are in its `templates` folder, and the pictures you've added (logos, sponsors) are in its `media` folder.
+It's all kept in a folder on your computer: `~/Library/Application Support/Quiver` on a Mac, or `%APPDATA%\Quiver` on Windows. **Settings → This Mac → Show settings folder** opens it in Finder (on Windows, **Settings → This PC → Show settings folder** opens it in File Explorer). Your own designs are in its `templates` folder, and the pictures you've added (logos, sponsors) are in its `media` folder.
 
 Next: [Game day](02-game-day.md).

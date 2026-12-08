@@ -36,17 +36,17 @@ The line under the switch says how it's going: when it last synced, and how much
 - Deleting a graphic or a scene on one computer deletes it on the others.
 - With no internet (at a gym, say), Quiver works the same. The line under the switch says it can't reach artemis-av.com, and Quiver syncs once it can.
 
-**The first sync.** The first time a computer syncs, what's on it and what's in your account are put together, and nothing is deleted. Graphics that are on both are kept once. If both have teams set up, your account's are used. To be safe, Quiver first copies its settings and scenes into the settings folder, under `Before sync` (**Settings → Show settings folder**).
+**The first sync.** The first time a computer syncs, what's on it and what's in your account are put together, and nothing is deleted. Graphics that are on both are kept once. If both have teams set up, your account's are used. To be safe, Quiver first copies its settings and scenes into the settings folder, under `Before sync` (**Settings → This Mac → Show settings folder**, or **This PC** on Windows).
 
 **Changed on two computers at once.** Changes to different graphics are all kept. If the same graphic changed on both computers, the version that reached your account first stays, and the other is kept right after it, with "(copy)" after its name, so nothing is lost. The same goes for a scene changed in the designer on both. For the teams, the version in your account wins.
 
 ## Space
 
-Each account keeps up to 250 MB, which is plenty for a season's graphics. Pictures take most of it. If it fills up, Quiver says so: remove pictures you don't use from the `media` folder (**Settings → Show settings folder**), and they're removed from your account and your other computers too.
+Each account keeps up to 250 MB, which is plenty for a season's graphics. Pictures take most of it. If it fills up, Quiver says so: remove pictures you don't use from the `media` folder (**Settings → This Mac → Show settings folder**, or **This PC** on Windows), and they're removed from your account and your other computers too.
 
 ## Signing out
 
-- Turn off **Sync this Mac with your account** to stop syncing this computer for now. **Sign out** signs this computer out. Either way, everything on this computer stays on it.
+- Turn off **Sync this Mac with your account** (**this PC** on Windows) to stop syncing this computer for now. **Sign out** signs this computer out. Either way, everything on this computer stays on it.
 - Your account page on artemis-av.com lists every computer Quiver is signed in on, with **Sign out** for each: for a computer that's lost or sold, say.
 - Changing your password signs Quiver out on every computer, too. Sign in again on each one: sync carries on where it left off.
 - **Delete the library** on your account page deletes what Quiver keeps in your account, and signs Quiver out on all your computers so none of them puts it straight back. Each computer keeps everything it has. Deleting your account deletes the library too.

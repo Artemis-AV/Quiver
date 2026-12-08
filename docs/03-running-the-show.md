@@ -109,7 +109,7 @@ The boxes in the editor:
   - A menu of choices.
   - **Team**: the two teams' names to pick from. The graphic uses that team's name, colors and logo.
   - A **color**. Colors that follow a team color say *The team color*; picking a color of your own replaces it, and **Use the team color** puts it back.
-  - **Pictures**: **Choose…** (or **Add pictures…** for several, like sponsor logos) picks pictures from your Mac. They're copied into Quiver, so moving or deleting the originals later doesn't matter. Click a picture's **×** to remove it.
+  - **Pictures**: **Choose…** (or **Add pictures…** for several, like sponsor logos) picks pictures from your computer. They're copied into Quiver, so moving or deleting the originals later doesn't matter. Click a picture's **×** to remove it.
   
   Boxes that say *From the game* fill in by themselves (with the team names, say). Type something to use your own text instead.
 - Under **On air**:
@@ -129,11 +129,11 @@ Click **✎** on its row or button (or cue it and press **E**). Change what you 
 - If the graphic is on air, the button says **Save (changes it on air)**: the graphic on air changes in place, straight away, without animating off and on again. Handy for fixing a typo on air.
 - **Remove** deletes the graphic from the show (it asks first). The scorebug can't be removed.
 
-**⌘Return** saves from any box, and **Esc** closes the editor without saving.
+**⌘Return** (**Ctrl+Enter** on Windows) saves from any box, and **Esc** closes the editor without saving.
 
 ## Take IDs and the keyboard
 
-Every graphic has a **Take ID**: a number up to five digits, shown in yellow on its row or button. Type a Take ID on the keyboard and press **Enter** to cue that graphic, however long the rundown is. Operators call this **Fast Recall**. It's how a show runs fast: print a sheet with your Take IDs (101 for the starting-lineup graphics, 201 for coaches...), and you never have to hunt through the list.
+Every graphic has a **Take ID**: a number up to five digits, shown in yellow on its row or button. Type a Take ID on the keyboard and press **Enter** to cue that graphic, however long the rundown is. Operators call this **Fast Recall**. It's how a show runs fast: print a sheet with your Take IDs (101 for the starting-lineup graphics, 201 for coaches…), and you never have to hunt through the list.
 
 The Take ID box in the show bar shows the number as you type it. If no graphic has that number, it says so. A number you started typing and forgot about is dropped after a few seconds, so a later **Enter** doesn't recall something by accident.
 

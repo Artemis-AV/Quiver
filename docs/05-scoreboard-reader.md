@@ -6,11 +6,13 @@ The scoreboard reader watches the gym's (or the stadium's) scoreboard through a 
 
 ## What you need
 
-Something that shows the Mac the scoreboard:
+Something that shows Quiver the scoreboard:
 
-- A **camera** connected to the Mac (a webcam, or a camera through a capture card), pointed at the scoreboard.
+- A **camera** connected to the computer (a webcam, or a camera through a capture card), pointed at the scoreboard. On Windows, USB cameras and capture cards work, and so do Blackmagic Design cards with their *Desktop Video* driver.
+  - **On a Mac**, the first time you pick a camera, macOS asks whether Quiver may use it. Click **Allow**. If you clicked **Don't Allow**, turn Quiver on in **System Settings → Privacy & Security → Camera**.
+  - **On Windows**, if no cameras show up, open **Settings → Privacy & security → Camera** and turn on **Camera access** and **Let desktop apps access your camera**.
 - An **NDI** source: a camera on your network, or a camera input from vMix.
-- A **video file** of the scoreboard (a .mov or .mp4). Handy for setting up the boxes before the game, from a recording of last week's game.
+- A **video file** of the scoreboard (a .mov or .mp4, or on Windows also .m4v, .wmv, .avi or .mkv). It's handy for setting up the boxes before the game, from a recording of last week's game.
 - **ScoreSight** or another program that already reads the board and publishes the numbers (see [ScoreSight or a data feed](#scoresight-or-a-data-feed)).
 
 The camera doesn't need to be good, but the numbers should be sharp and fill a reasonable part of the picture. Zoom in on the board, keep the camera still (a tripod or a clamp), and avoid glare across the digits.
@@ -40,7 +42,7 @@ With a number selected, its box has two settings:
 
 - **Digits**:
   - **Seven-segment** for the usual scoreboard digits made of seven bars (LED or light bulbs, red, amber or white). The reader checks which bars are lit, which is quick and reliable.
-  - **Printed or matrix** for anything else: digits made of dots (an LED matrix), a video board, or printed numbers. These use the Mac's built-in text recognition.
+  - **Printed or matrix** for anything else: digits made of dots (an LED matrix), a video board, or printed numbers. These use the computer's built-in text recognition (Apple's on a Mac, and Windows' own on a PC).
 - **Lean**: many scoreboards' digits slant a little. The reader measures the slant when you draw a box; **Detect** measures it again (after you move the box, say).
 
 ## How a reading goes on air
@@ -49,7 +51,7 @@ The reader doesn't trust a single look. A changed score, foul count, period, dow
 
 While a change is waiting, the list says *(checking …)*.
 
-**Readings a second** (on the right) is how often it looks. 5 to 10 is plenty for a clock; lower it on an older Mac.
+**Readings a second** (on the right) is how often it looks. 5 to 10 is plenty for a clock; lower it on an older computer.
 
 ## Readings and buttons together
 

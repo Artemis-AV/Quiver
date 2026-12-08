@@ -2,6 +2,8 @@
 
 Everything in the **Design** tab, one part at a time. New to the designer? Start with the course in [Designing graphics](06-designing-graphics.md).
 
+Keyboard shortcuts show the Mac keys first and the Windows keys after a slash, like **⌘S** / **Ctrl+S**. **Option** on a Mac is **Alt** on Windows.
+
 ![The designer](images/design-tour.png)
 
 ## The top bar
@@ -9,17 +11,17 @@ Everything in the **Design** tab, one part at a time. New to the designer? Start
 | Control | What it does |
 | --- | --- |
 | Scene name | The open scene's name, with *Not saved yet* (a new scene) or *Changed, not saved*. |
-| **↶** **↷** | Undo and redo (**⌘Z**, **⇧⌘Z**). Typing in one box, or one drag, is one step. |
+| **↶** **↷** | Undo and redo (**⌘Z** / **Ctrl+Z**, **⇧⌘Z** / **Ctrl+Shift+Z**). Typing in one box, or one drag, is one step. |
 | **+ Add** | Adds an object: Text, Rectangle, Shape, Image, Group, Ticker, Rotator or Clock. It goes into the selected group, or just in front of the selected object, or on top. |
 | **All parts** | Shows the parts that only appear sometimes (like the caption), with sample numbers where the game has none. Untick it to see the scene as it would be on air right now. |
 | **Safe areas** | Shows the title-safe area (5% in) and action-safe area (3.5% in). |
 | Background | What's behind the frame on the canvas: **Checkerboard** (see-through), **Black**, **Green** or **White**. Only for the canvas; it doesn't change the scene. |
-| Zoom | **Fit** (the whole frame), or 25% to 200%. **⌘** and scroll zooms too. |
+| Zoom | **Fit** (the whole frame), or 25% to 200%. **⌘** / **Ctrl** and scroll zooms too. |
 | **Import…** | Brings in a scene someone exported. |
 | **Export…** | Saves the open scene, and the pictures it uses, to one file to share (save it first). |
 | **?** | The keyboard shortcuts. |
 | **Revert** | Puts the scene back to how it was last saved. |
-| **Save** | Saves the scene (**⌘S**). Graphics on air made from it change straight away. |
+| **Save** | Saves the scene (**⌘S** / **Ctrl+S**). Graphics on air made from it change straight away. |
 
 ## Scenes
 
@@ -34,7 +36,7 @@ The two menus above the list narrow it, like the Show tab's template picker: the
 
 To delete one of your own scenes, open it, select nothing, and click **Delete this scene** at the bottom of the scene's settings. For a changed built-in scene, the button is **Go back to the original** instead. Built-in scenes themselves can't be deleted.
 
-Scenes are kept in the `templates` folder of the settings folder (**Settings → Show settings folder**).
+Scenes are kept in the `templates` folder of the settings folder (**Settings → This Mac → Show settings folder**, or **This PC** on Windows).
 
 ## Objects
 
@@ -51,13 +53,13 @@ The **Objects** list shows the open scene's objects, *front first*: the top of t
 
 The canvas is the 1920 × 1080 frame, drawn by the same engine that draws the outputs, so what you see is what goes on air (with your live game data).
 
-- **Click** an object to select it. Clicking selects the object itself, even inside a group; **Alt**-click selects the group around it.
+- **Click** an object to select it. Clicking selects the object itself, even inside a group; **Option**-click / **Alt**-click selects the group around it.
 - **Shift**-click adds to or takes from the selection.
 - **Drag on an empty spot** to draw a box: everything entirely inside it is selected.
 - **Drag** a selected object to move it.
-  - Things snap to the frame's edges and middle, the safe areas, and other objects' edges and middles. A blue line shows what it snapped to. Hold **⌘** while dragging to turn snapping off.
+  - Things snap to the frame's edges and middle, the safe areas, and other objects' edges and middles. A blue line shows what it snapped to. Hold **⌘** / **Ctrl** while dragging to turn snapping off.
   - Hold **Shift** to move straight across or straight down.
-  - Hold **Alt** as you start dragging to leave a copy behind.
+  - Hold **Option** / **Alt** as you start dragging to leave a copy behind.
 - **Drag a handle** (the white squares) to resize. Hold **Shift** on a corner handle to keep the shape.
 - **Arrow keys** nudge by 1 pixel; with **Shift**, by 10.
 - **Double-click** a text object to jump to its text box in the inspector.
@@ -66,7 +68,7 @@ The canvas is the 1920 × 1080 frame, drawn by the same engine that draws the ou
 
 The right side shows the settings of what's selected. Every number box can be typed in; empty boxes use the default shown in gray.
 
-At the top: the object's kind and name, and buttons to bring it forward (**↑**, **⌘]**), send it back (**↓**, **⌘[**), duplicate it (**⧉**, **⌘D**), ungroup it (**⊟**, groups only) and delete it (**×**).
+At the top: the object's kind and name, and buttons to bring it forward (**↑**, **⌘]** / **Ctrl+]**), send it back (**↓**, **⌘[** / **Ctrl+[**), duplicate it (**⧉**, **⌘D** / **Ctrl+D**), ungroup it (**⊟**, groups only) and delete it (**×**).
 
 ### Position (every object)
 
@@ -87,7 +89,7 @@ At the top: the object's kind and name, and buttons to bring it forward (**↑**
 | **Text** | What it says. Text in `{ }` is filled in on air: a field like `{name}`, or game data like `{game.home.score}`. |
 | **Insert…** | Puts a field or game data at the cursor: your published fields, the scene's team fields, and *The game* (see [Game data](#game-data)). |
 | **Publish as a field…** | Makes the text a blank the operator fills in on the Show tab (see [Published fields](#published-fields)). Once published, **Unpublish** makes it fixed text again. |
-| **Font** | Roboto, Barlow Condensed, Montserrat, Saira Condensed and Antonio come with the app, so they look the same everywhere. Any font installed on the Mac works too: type its name (the list suggests them). Install fonts with Font Book. Under it, the weight, from Regular to Black (each font has some of them: Roboto from Bold to Black, the others from Semibold to Extra bold, and Antonio up to Bold). |
+| **Font** | Roboto, Barlow Condensed, Montserrat, Saira Condensed and Antonio come with the app, so they look the same everywhere. Any font installed on the computer works too; type its name (the list suggests them). On a Mac, install fonts with Font Book. On Windows, right-click the font file and choose **Install**, then restart Quiver. Under it, the weight, from Regular to Black (each font has some of them: Roboto from Bold to Black, the others from Semibold to Extra bold, and Antonio up to Bold). |
 | **Size** | The text's size in pixels, and **spacing** between letters (0.05 is a little wider, −0.02 a little tighter). |
 | **Color** | See [Colors](#colors). |
 | **Align** | Left, center or right; and top, middle or bottom in its box. |
@@ -116,7 +118,7 @@ Images also have **Animation**, but no **Look** (fill, corners, border).
 | Setting | What it does |
 | --- | --- |
 | **Shows** | **Count down minutes** (from when the graphic goes on air), **Count down to a time** (like 7:00 PM today), **Count up** (from when it goes on air), or **Time of day**. **Publish as a field…** lets the operator choose. |
-| **Minutes** | (Count down minutes.) How long: 5 counts down 5:00, 4:59... |
+| **Minutes** | (Count down minutes.) How long: 5 counts down 5:00, 4:59… |
 | **Until** | (Count down to a time.) The time: `7:00 PM`, `7pm` or `19:00`. Without AM or PM, the next one. |
 | **At zero** | What it shows when the countdown is over, like *Starting now* (0:00 if empty). |
 | **Format** | (Time of day.) 7:42, 7:42 PM, 19:42 or 7:42:05. |
@@ -181,7 +183,7 @@ An object's **Off** plays the animation backwards (a wipe from left leaves towar
 
 ### Several objects
 
-With several objects selected: **Line up** (with each other, and even spacing for three or more), **Group** (**⌘G**), **Duplicate** and **Delete**.
+With several objects selected: **Line up** (with each other, and even spacing for three or more), **Group** (**⌘G** / **Ctrl+G**), **Duplicate** and **Delete**.
 
 ### The scene (nothing selected)
 
@@ -225,7 +227,7 @@ Each field has:
 
 ## Colors
 
-Every color setting has the same control: a color square, the opacity (100% solid, 0% clear), and a menu:
+Every color setting has the same control: a color square, the opacity (100% solid, 0% clear) and a menu with these choices.
 
 | Choice | The color |
 | --- | --- |
@@ -250,7 +252,7 @@ These fill in by themselves when written in `{ }` in text, colors, pictures or c
 | `{game.home.timeouts}` | Football: timeouts left. |
 | `{game.home.possession}` | Football: has the ball. Baseball: is batting. |
 | `{game.status}` | Where the game is, for a status line: *2nd · 4:32*, *End of 2nd* when the clock reaches zero, *Top 5th* in baseball. |
-| `{game.period}` | The period or quarter: 1st, 2nd, 3rd, 4th, OT... |
+| `{game.period}` | The period or quarter: 1st, 2nd, 3rd, 4th, OT… |
 | `{game.clock}` | The game clock: 6:24, or 59.8 under a minute. |
 | `{game.shotClock}` | The shot clock (basketball) or play clock (football); empty when it's off. |
 | `{game.playClock}` | Football: the play clock (the same as `game.shotClock`). |
@@ -309,21 +311,21 @@ The built-in **Starting lineup** and **Team stats** full screens show what these
 
 These work on the Design tab when you're not typing in a box (**?** in the top bar shows them too):
 
-| Keys | What they do |
-| --- | --- |
-| Click, **Shift**-click | Select, add to the selection |
-| **Alt**-click | Select a group |
-| Drag | Move; **Shift** keeps it straight, **⌘** turns snapping off, **Alt** leaves a copy |
-| **Arrows** | Nudge 1 pixel (**Shift**: 10) |
-| **⌘Z**, **⇧⌘Z** | Undo, redo |
-| **⌘C**, **⌘X**, **⌘V**, **⌘D** | Copy, cut, paste, duplicate |
-| **⌘A** | Select everything |
-| **⌘G**, **⇧⌘G** | Group, ungroup |
-| **⌘]**, **⌘[** | Bring forward, send back (with **Shift**: to the front, to the back) |
-| **Delete** | Delete |
-| **Tab**, **Esc** | Next object; up to the group, then nothing |
-| **⌘0**, **⌘1**, **⌘+**, **⌘−** | Fit, 100%, zoom in, zoom out (or **⌘** and scroll) |
-| **⌘S** | Save |
+| On a Mac | On Windows | What they do |
+| --- | --- | --- |
+| Click, **Shift**-click | Click, **Shift**-click | Select, add to the selection |
+| **Option**-click | **Alt**-click | Select a group |
+| Drag | Drag | Move. **Shift** keeps it straight, **⌘** / **Ctrl** turns snapping off, and **Option** / **Alt** leaves a copy |
+| **Arrows** | **Arrows** | Nudge 1 pixel (10 with **Shift**) |
+| **⌘Z**, **⇧⌘Z** | **Ctrl+Z**, **Ctrl+Shift+Z** | Undo, redo |
+| **⌘C**, **⌘X**, **⌘V**, **⌘D** | **Ctrl+C**, **Ctrl+X**, **Ctrl+V**, **Ctrl+D** | Copy, cut, paste, duplicate |
+| **⌘A** | **Ctrl+A** | Select everything |
+| **⌘G**, **⇧⌘G** | **Ctrl+G**, **Ctrl+Shift+G** | Group, ungroup |
+| **⌘]**, **⌘[** | **Ctrl+]**, **Ctrl+[** | Bring forward, send back (to the front or the back with **Shift**) |
+| **Delete** | **Delete** | Delete |
+| **Tab**, **Esc** | **Tab**, **Esc** | Next object; up to the group, then nothing |
+| **⌘0**, **⌘1**, **⌘+**, **⌘−** | **Ctrl+0**, **Ctrl+1**, **Ctrl++**, **Ctrl+−** | Fit, 100%, zoom in, zoom out (or **⌘** / **Ctrl** and scroll) |
+| **⌘S** | **Ctrl+S** | Save |
 
 ## The scene director
 
@@ -331,7 +333,7 @@ The bar at the bottom shows every animation in time. **▾** folds it away.
 
 - **▶ On** plays the scene going on air; **▶ Off** plays it coming off. A yellow line follows along.
 - Each row is an object (with **Whole scene** at the top). Blue bars are **on** animations, on the left; red bars are **off** animations, on the right; **ON AIR** in the middle is the time the graphic spends on air.
-- Drag a bar to change when it starts; drag its left or right end to change how long it takes. Times snap to 50 ms (hold **Alt** for 10 ms).
+- Drag a bar to change when it starts; drag its left or right end to change how long it takes. Times snap to 50 ms (hold **Option** / **Alt** for 10 ms).
 - Double-click an empty spot in a row to add a fade there.
 - Drag along the ruler to scrub: the canvas shows that moment, frozen. Click the canvas or press **Esc** to go back.
 - A faded red bar on the **Whole scene** row is *the in, backwards*: the scene's off animation when you haven't chosen one.
