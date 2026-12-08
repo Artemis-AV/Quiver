@@ -70,7 +70,7 @@ When an output can't keep up, the frame rate light on its card on the **Outputs*
 
 ## Install
 
-1. Download `Quiver-<version>-windows-x64-setup.exe` from the [Releases](https://github.com/Artemis-AV/overlay-studio/releases) page and open it.
+1. Download the installer from [artemis-av.com/download](https://artemis-av.com/download/) (`Quiver-<version>-windows-x64-setup.exe`) and open it.
 2. Windows may say it protected your PC, because the installer isn't signed. Click **More info**, then **Run anyway**.
 3. Click through the installer. It installs just for you, so it doesn't need an administrator's password, into `%LOCALAPPDATA%\Quiver`. It adds Quiver to the Start menu, and to the desktop if you leave that ticked at the end. If the PC is missing WebView2, the installer downloads it.
 4. Open Quiver. The first time an output, the RTMP server or the phone page starts, Windows Defender Firewall asks whether Quiver may use the network. Allow it on **private networks**, or phones, NDI receivers and players on other computers can't reach it. (Allowing it may need an administrator.)
@@ -93,6 +93,7 @@ Open **Settings → Apps → Installed apps**, click **…** next to **Quiver**,
 
 ## What's different on Windows
 
+- **Closing the window quits** Quiver and stops the outputs, so leave the window open (minimize it) during a game. On a Mac, closing the window keeps everything running.
 - **Keyboard**: where the guide says **⌘**, use **Ctrl**: **Ctrl+Z** undoes, **Ctrl+Shift+Z** redoes, **Ctrl+S** saves a scene, and holding **Ctrl** while dragging turns snapping off.
 - **Settings → This PC** (instead of *This Mac*): **Open Quiver when you sign in**, and **Show settings folder**.
 - **Fonts**: graphics can use any font installed on the PC. To install one, right-click the font file and choose **Install**, or drag it onto **Settings → Personalization → Fonts**, then restart Quiver. If it still doesn't appear in the designer, install it for all users instead (right-click the font file; it may be under **Show more options**).

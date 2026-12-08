@@ -10,7 +10,7 @@ let previewFeed = null;
 const FPS = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60'];
 const SIZES = [[1920, 1080], [1280, 720], [3840, 2160], [1080, 1920]];
 const CHROMA = '#00b140';
-const GUIDE = 'https://github.com/Artemis-AV/overlay-studio/blob/main/docs/README.md';
+const GUIDE = 'https://artemis-av.com/guide/';
 
 const IS_WINDOWS = /Windows/.test(navigator.userAgent);
 if (IS_WINDOWS) document.documentElement.classList.add('win');
