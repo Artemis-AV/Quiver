@@ -178,6 +178,11 @@ label.check { display: inline-flex; gap: 7px; align-items: center; }
 
 /* Settings */
 .settings { max-width: 760px; margin: 0 auto; }
+/* The Artemis AV account: the code to compare with the website's, and what syncs. */
+.signin-code { font: 600 26px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .18em; text-align: center; margin: 12px 0; padding: 12px; background: #0c0e10; border: 1px solid var(--line); border-radius: 8px; -webkit-user-select: text; user-select: text; }
+.sync-note { margin: 4px 0 0 42px; }
+.sync-parts { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 0 42px; }
+.notice { background: #2a2414; border: 1px solid #5c4a1a; border-radius: 7px; padding: 8px 10px; margin-bottom: 10px; }
 
 .toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 10; }
 .toast { background: #262b33; border: 1px solid var(--line2); border-radius: 9px; padding: 10px 14px; max-width: 420px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }

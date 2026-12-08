@@ -1001,6 +1001,7 @@ function buildSettings() {
   const ndi = SRC && SRC.ndi;
   const page = document.getElementById('tab-settings');
   page.replaceChildren(h('div', { class: 'settings' },
+    h('div', { class: 'card', id: 'accountCard' }),
     h('div', { class: 'card' },
       h('h2', {}, 'Phone control'),
       h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.phone.enabled, (on) => general({ phone: { enabled: on } })), 'Let phones and tablets on this network keep score')),
@@ -1035,15 +1036,114 @@ function buildSettings() {
       h('h2', {}, 'Help'),
       h('div', { class: 'dim' }, 'The guide explains everything step by step, from the first scorebug on air to designing your own graphics.'),
       h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: () => invoke('open_external', { url: GUIDE }).catch((e) => toast(errText(e), true)) }, 'Open the guide')))));
+  accountSig = '';
   updateSettings();
 }
 
 function updateSettings() {
+  renderAccount();
   const el = document.getElementById('updateStatus');
   if (!el) return;
   const u = S.update || {};
   const txt = { checking: 'Checking…', 'up-to-date': 'You have the latest version.', available: `${u.latest && u.latest.version} is available.`, error: u.error || '' }[u.status] || '';
   if (el.textContent !== txt) el.textContent = txt;
+}
+
+// ---- Settings: the Artemis AV account, and sync -------------------------------------------
+
+let accountSig = '';
+
+function syncWhen(ms) {
+  if (!ms) return '';
+  const mins = Math.round((Date.now() - ms) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins === 1) return 'a minute ago';
+  if (mins < 60) return `${mins} minutes ago`;
+  return new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+function megabytes(b) {
+  if (b < 1048576) return `${Math.ceil(b / 1024)} KB`;
+  return `${(b / 1048576).toFixed(b >= 104857600 ? 0 : 1)} MB`;
+}
+
+async function accountSignIn() {
+  try {
+    const r = await invoke('account_sign_in');
+    invoke('open_external', { url: r.link }).catch((e) => toast(errText(e), true));
+    refresh();
+  } catch (e) {
+    toast(errText(e), true);
+  }
+}
+
+/** The status line under the account: how syncing is going. Returns its text and class. */
+function syncStatusText(a) {
+  const st = a.status || {};
+  if (!a.signedIn || !a.sync.on) return ['', 'dim'];
+  const used = st.used != null && st.limit ? `. ${megabytes(st.used)} of ${megabytes(st.limit)} used` : '';
+  switch (st.state) {
+    case 'syncing': return ['Syncing…', 'dim'];
+    case 'ok': return [`Up to date, synced ${syncWhen(st.last)}${used}`, 'dim'];
+    case 'offline': return [st.message, 'dim'];
+    case 'error': return [st.message, 'err'];
+    default: return ['Getting ready to sync…', 'dim'];
+  }
+}
+
+function accountParts(a) {
+  const parts = [h('h2', {}, 'Your Artemis AV account')];
+  if (a.notice) parts.push(h('div', { class: 'notice small' }, a.notice));
+  if (a.signingIn) {
+    parts.push(
+      h('div', { class: 'dim' }, `Finish signing in on ${a.website}: your browser opened it. Check that it shows this code, then choose Allow.`),
+      h('div', { class: 'signin-code' }, a.signingIn.code),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => invoke('open_external', { url: a.signingIn.link }).catch((e) => toast(errText(e), true)) }, 'Open the page again'),
+        h('button', { class: 'btn', onclick: () => call('account_cancel_sign_in').catch(() => {}) }, 'Cancel')));
+    return parts;
+  }
+  if (!a.signedIn) {
+    parts.push(
+      h('div', { class: 'dim' }, 'Sign in to keep your graphics, templates and teams in your account and use them on your other computers. Quiver works the same without an account.'),
+      h('div', { class: 'row', style: { marginTop: '10px' } },
+        h('button', { class: 'btn primary', onclick: accountSignIn }, 'Sign in…'),
+        h('span', { class: 'faint small' }, `No account yet? You can make one on ${a.website} as you sign in.`)));
+    return parts;
+  }
+  const choose = (patch) => call('account_set_sync', { choice: Object.assign({}, a.sync, patch) }).catch(() => {});
+  parts.push(
+    h('div', {}, 'Signed in as ', h('strong', {}, a.name || a.email), a.name ? h('span', { class: 'dim' }, ` (${a.email})`) : null),
+    h('div', { class: 'row', style: { marginTop: '12px' } }, h('label', { class: 'check' }, sw(a.sync.on, (on) => choose({ on })), `Sync this ${HOST} with your account`)),
+    h('div', { class: 'faint small sync-note' }, 'Changes on one computer show up on your others within half a minute. Outputs, the phone link, the reader and the game itself (score and clock) stay on each computer.'));
+  if (a.sync.on) {
+    parts.push(h('div', { class: 'sync-parts' },
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a.sync.graphics, onchange: (e) => choose({ graphics: e.target.checked }) }), 'Graphics, templates and pictures'),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a.sync.teams, onchange: (e) => choose({ teams: e.target.checked }) }), 'Teams, logos and the scorebug’s look')));
+  }
+  parts.push(h('div', { class: 'row', style: { marginTop: '12px' } },
+    a.sync.on && h('button', { class: 'btn', onclick: () => call('account_sync_now').catch(() => {}) }, 'Sync now'),
+    h('button', { class: 'btn', onclick: async () => { if (await ask(`Sign out of your Artemis AV account? This ${HOST} stops syncing. Everything on it stays here.`, { ok: 'Sign out' })) call('account_sign_out').catch(() => {}); } }, 'Sign out'),
+    h('span', { id: 'syncStatus', class: 'small dim' })));
+  return parts;
+}
+
+/** Fill in the account card: rebuilt when what it offers changes, its status line updated in place. */
+function renderAccount() {
+  const card = document.getElementById('accountCard');
+  if (!card || !S || !S.account) return;
+  const a = S.account;
+  const sig = JSON.stringify([a.signedIn, a.name, a.email, a.signingIn, a.notice, a.sync, a.website]);
+  if (sig !== accountSig) {
+    accountSig = sig;
+    card.replaceChildren(...accountParts(a).filter(Boolean));
+  }
+  const st = document.getElementById('syncStatus');
+  if (st) {
+    const [text, cls] = syncStatusText(a);
+    if (st.textContent !== text) st.textContent = text;
+    st.className = `small ${cls}`;
+  }
 }
 
 // Live previews cost the outputs a little: stop them while the window is hidden.

@@ -1,6 +1,7 @@
 //! The running app: settings, the scoreboard, the show's graphics, feeds, the
 //! reader, the RTMP, graphics and phone servers, and saving.
 
+use crate::account::Account;
 use crate::clock;
 use crate::feed::{needs_restart, FeedEnv, FeedHandle, FeedStatus};
 use crate::gfx::{game_context, load_templates, GfxServer, Hub};
@@ -36,6 +37,8 @@ pub struct Studio {
     templates: RwLock<serde_json::Map<String, Value>>,
     pub previews: Arc<PreviewHub>,
     pub updater: Arc<Updater>,
+    /// The Artemis AV account, and syncing with it.
+    pub account: Arc<Account>,
     feeds: Mutex<Vec<FeedHandle>>,
     rtmp: Mutex<Option<Arc<RtmpServer>>>,
     rtmp_error: Mutex<Option<String>>,
@@ -97,6 +100,7 @@ impl Studio {
             templates: RwLock::new(templates),
             previews: Arc::new(PreviewHub::default()),
             updater: Arc::new(Updater::new(version, &paths)),
+            account: Account::load(&paths, version),
             paths,
             settings: RwLock::new(Settings::default()),
             feeds: Mutex::new(Vec::new()),
@@ -119,6 +123,7 @@ impl Studio {
         studio.apply(&empty, &settings, true);
         let weak = Arc::downgrade(&studio);
         *studio.chores.lock().unwrap() = Some(std::thread::spawn(move || chores(weak)));
+        studio.account.start(Arc::downgrade(&studio));
         studio
     }
 
@@ -251,6 +256,61 @@ impl Studio {
         let all = load_templates(&self.paths.templates());
         *self.templates.write().unwrap() = all.clone();
         self.hub.set_templates(Value::Object(all));
+    }
+
+    // ---- what syncs with the account (see sync.rs) ------------------------------------------
+
+    /// The show's graphics as they sync.
+    pub fn library_show(&self) -> studio_core::library::Show {
+        studio_core::library::Show::of(&self.playout.lock().unwrap())
+    }
+
+    /// The scoreboard's settings (the setup that syncs is taken from these).
+    pub fn library_setup(&self) -> studio_core::ScoreboardConfig {
+        self.scoreboard.lock().unwrap().cfg.clone()
+    }
+
+    /// Use a show from the account: its rundown, buttons and scorebug settings.
+    /// What's on air stays on air (changing with it, as when edited here).
+    pub fn take_show(&self, show: &studio_core::library::Show) {
+        let mut p = self.playout.lock().unwrap();
+        show.apply_to(&mut p);
+        drop(p);
+        self.publish();
+        self.save();
+    }
+
+    /// Use the teams and the scorebug's setup from the account (the game here
+    /// keeps its own score and clock). Their logo files have to be here already.
+    pub fn take_setup(&self, setup: &Value) -> Result<(), String> {
+        let patch = studio_core::library::setup_patch(setup);
+        let [home, away] = studio_core::library::setup_logos(setup);
+        let mut sb = self.scoreboard.lock().unwrap();
+        sb.update(&patch, clock::now_ms())?;
+        for (side, logo) in [(studio_core::Side::Home, home), (studio_core::Side::Away, away)] {
+            if logo.is_empty() || (is_logo_name(&logo) && self.paths.logos().join(&logo).is_file()) {
+                sb.set_logo(side, &logo);
+            }
+        }
+        drop(sb);
+        self.after_logo_change();
+        self.publish();
+        Ok(())
+    }
+
+    /// Templates came from the account: the designer and the graphics follow.
+    pub fn templates_changed(&self) {
+        self.reload_templates();
+    }
+
+    /// The name for this computer's copy of a graphic changed on both sides.
+    pub fn copy_name(&self, g: &studio_core::playout::Graphic) -> String {
+        let name = if g.name.is_empty() {
+            self.templates.read().unwrap().get(&g.template).and_then(|t| t["name"].as_str()).unwrap_or(&g.template).to_string()
+        } else {
+            g.name.clone()
+        };
+        format!("{name} (copy)")
     }
 
     /// Save a template from the designer; graphics using it change on air.
@@ -545,6 +605,7 @@ impl Studio {
             "rtmpError": *self.rtmp_error.lock().unwrap(),
             "phoneError": *self.http_error.lock().unwrap(),
             "update": self.updater.state(),
+            "account": self.account.state(),
         })
     }
 
@@ -555,6 +616,7 @@ impl Studio {
         if let Some(t) = self.chores.lock().unwrap().take() {
             let _ = t.join();
         }
+        self.account.stop();
         self.save();
         *self.reader.lock().unwrap() = None;
         self.feeds.lock().unwrap().clear();

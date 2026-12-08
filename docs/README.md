@@ -10,6 +10,7 @@ This guide explains everything in Quiver, from putting a scorebug on air for the
 - **Getting the graphics into vMix, OBS, an ATEM or a stream?** [Outputs](04-outputs.md).
 - **Want the scorebug to follow the gym's scoreboard by itself?** [The scoreboard reader](05-scoreboard-reader.md).
 - **Making your own graphics?** Start with [Designing graphics](06-designing-graphics.md), a step-by-step course. The [designer reference](07-designer-reference.md) has every setting.
+- **Using Quiver on more than one computer?** Sign in and turn on sync: [Your account and sync](11-account-and-sync.md).
 
 ## Contents
 
@@ -23,6 +24,7 @@ This guide explains everything in Quiver, from putting a scorebug on air for the
 8. [Built-in templates](08-templates.md): every graphic that comes with the app, and what you fill in for each.
 9. [Settings and troubleshooting](09-settings-and-troubleshooting.md): phone control, NDI, updates, and what to do when something isn't working.
 10. [Quiver on Windows](10-windows.md): installing and updating the Windows version, which PC to use for running all four channels at once, what's different on a PC, and fixing problems that only come up there.
+11. [Your account and sync](11-account-and-sync.md): signing in to your Artemis AV account (if you want to), and keeping your graphics, scenes and teams the same on all your computers.
 
 ## Words to know
 

@@ -102,6 +102,14 @@ fn stamp() -> String {
     format!("{y:04}-{m:02}-{day:02} {:02}:{:02}:{:02}.{:03}", rem / 3600, rem / 60 % 60, rem % 60, d.subsec_millis())
 }
 
+/// Now in UTC as a folder name, like 2026-12-05 05-12-01 (they sort by time).
+pub fn folder_stamp() -> String {
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+    let (days, rem) = ((secs / 86_400) as i64, secs % 86_400);
+    let (y, m, day) = civil(days);
+    format!("{y:04}-{m:02}-{day:02} {:02}-{:02}-{:02}", rem / 3600, rem / 60 % 60, rem % 60)
+}
+
 /// Days since 1970-01-01 to a calendar date (Howard Hinnant's algorithm).
 fn civil(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;

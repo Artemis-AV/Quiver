@@ -328,6 +328,31 @@ impl Playout {
         }
     }
 
+    /// Bring the graphics on air up to date with the lists, after the lists
+    /// were replaced (by sync): each changes on air in place, or moves with
+    /// its channel or layer, as when it's changed here. One that's gone from
+    /// the lists stays on air until it's cleared.
+    pub fn refresh_live(&mut self) {
+        let keys: Vec<String> = self.live.keys().cloned().collect();
+        for key in keys {
+            let id = self.live[&key].graphic.id.clone();
+            let Some((_, g)) = self.find(&id) else { continue };
+            if self.live[&key].graphic == *g {
+                continue;
+            }
+            let g = g.clone();
+            let l = self.live.remove(&key).unwrap_or_default();
+            let to = slot(g.channel, &g.layer);
+            let serial = if key == to {
+                l.serial
+            } else {
+                self.serial += 1;
+                self.serial
+            };
+            self.live.insert(to, Live { graphic: g, serial, since: l.since });
+        }
+    }
+
     /// Give every graphic a Take ID of its own, keeping the ones it has:
     /// a missing or repeated one becomes the next free number.
     fn assign_takes(&mut self) {

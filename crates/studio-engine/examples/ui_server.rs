@@ -102,6 +102,26 @@ async fn invoke(State(s): State<Arc<Studio>>, Path(cmd): Path<String>, Json(args
                 Value::Null
             }
             "pick_media" => json!([]),
+            // The account: signing in goes to QUIVER_ACCOUNT_SERVER (a website
+            // running on this machine, say) when it's set.
+            "account_sign_in" => s.account.sign_in().map_err(e)?,
+            "account_cancel_sign_in" => {
+                s.account.cancel_sign_in();
+                Value::Null
+            }
+            "account_sign_out" => {
+                s.account.sign_out();
+                Value::Null
+            }
+            "account_set_sync" => {
+                let c = serde_json::from_value(args["choice"].clone()).map_err(|x| e(x.to_string()))?;
+                s.account.set_sync(c).map_err(e)?;
+                Value::Null
+            }
+            "account_sync_now" => {
+                s.account.poke();
+                Value::Null
+            }
             _ => Value::Null,
         })
     })();
