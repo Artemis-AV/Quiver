@@ -1,6 +1,6 @@
 # Quiver on Windows
 
-Quiver runs on 64-bit Windows 11, and on Windows 10 from version 1903, as well as on the Mac. Everything else in this guide works the same on a PC: the show, the designer, the game, all four kinds of output and the scoreboard reader. This page covers what you need, which PC to get for running all four channels at once, installing and updating, and the few things that work differently on Windows.
+Quiver runs on 64-bit Windows 11, and on Windows 10 from version 1903, as well as on the Mac. Everything works the same on a PC, including the show, the designer, the game, all four kinds of output and the scoreboard reader, and the rest of the guide gives the Windows steps next to the Mac ones. This page covers what you need, which PC to get for running all four channels at once, installing and updating, and the few things that work differently on Windows.
 
 - [What you need](#what-you-need)
 - [Which PC to use](#which-pc-to-use)
@@ -94,7 +94,7 @@ Open **Settings → Apps → Installed apps**, click **…** next to **Quiver**,
 ## What's different on Windows
 
 - **Closing the window quits** Quiver and stops the outputs, so leave the window open (minimize it) during a game. On a Mac, closing the window keeps everything running.
-- **Keyboard**: where the guide says **⌘**, use **Ctrl**: **Ctrl+Z** undoes, **Ctrl+Shift+Z** redoes, **Ctrl+S** saves a scene, and holding **Ctrl** while dragging turns snapping off.
+- **Keyboard**: **Ctrl** does what **⌘** does on a Mac, and **Alt** what **Option** does. **Ctrl+Z** undoes, **Ctrl+Shift+Z** redoes, **Ctrl+S** saves a scene, and holding **Ctrl** while dragging turns snapping off.
 - **Settings → This PC** (instead of *This Mac*): **Open Quiver when you sign in**, and **Show settings folder**.
 - **Fonts**: graphics can use any font installed on the PC. To install one, right-click the font file and choose **Install**, or drag it onto **Settings → Personalization → Fonts**, then restart Quiver. If it still doesn't appear in the designer, install it for all users instead (right-click the font file; it may be under **Show more options**).
 - **Video files**: the reader plays MP4, MOV, M4V, WMV, AVI and MKV files that Windows can play. HEVC (H.265) video needs Microsoft's *HEVC Video Extensions* from the Microsoft Store.

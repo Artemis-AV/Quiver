@@ -77,7 +77,7 @@ Under a minute, the clock shows tenths of a second (*59.8*), the way gym clocks 
 
 The **On the scorebug** card changes what the scorebug shows and where it is:
 
-- **Look**: which scorebug design to use: the standard one, or the Slate, Glass, Edge or Ivory look ([pictures of them all](08-templates.md#looks)). The current sport's designs come first, and the other sports' are under **Other sports**. When you change the sport, the scorebug changes to the new sport's design in the same look. Designs you make yourself in the [designer](06-designing-graphics.md) show up here too.
+- **Look**: which scorebug design to use, the standard one or the Slate, Glass, Edge or Ivory look ([pictures of them all](08-templates.md#looks)). The current sport's designs come first, and the other sports' are under **Other sports**. When you change the sport, the scorebug changes to the new sport's design in the same look. Designs you make yourself in the [designer](06-designing-graphics.md) show up here too.
 - **Channel** (once you use more than one [channel](03-running-the-show.md#channels)): which channel the scorebug goes to, so which outputs show it.
 - **Caption**: a line of text above the scorebug, like *Timeout Hornets*, *Senior night* or *Live from Prairie Creek*. Turn on **Show the caption** to put it on air. It slides up from behind the scorebug.
 - **Fouls** (basketball) and **Shot clock** or **Play clock**: whether the scorebug shows them.
@@ -109,9 +109,9 @@ When the reader is off, everything comes from your buttons (and phones), and the
 
 ## Keeping score from a phone
 
-Someone else can keep score on a phone or tablet: at the scorer's table, say, while you run the graphics.
+Someone else can keep score on a phone or tablet, at the scorer's table, say, while you run the graphics.
 
-1. Make sure the phone is on the same Wi-Fi network as the Mac.
+1. Make sure the phone is on the same Wi-Fi network as the computer running Quiver. On Windows, Quiver also has to be allowed through Windows Defender Firewall on private networks, and the network set to private (see [Quiver on Windows](10-windows.md#phones-ndi-receivers-or-players-on-other-computers-cant-connect)).
 2. Scan the code under **Score from a phone** on the Game tab with the phone's camera (or type the address under it into the phone's browser).
 3. The phone shows the same buttons for the sport you're on, with a preview of the output at the bottom.
 
@@ -124,7 +124,7 @@ Only someone with the link can change the score. To cut off everyone who has it 
 The phone link's address also takes commands, so you can run the score and the show from a Stream Deck (with Bitfocus Companion's *Generic HTTP* module) or a script. Send a `POST` with a JSON body to the phone link's address with `/api/action`, `/api/show` or `/api/scoreboard` in front of `?key=…`:
 
 ```
-http://<your Mac's address>:18120/api/action?key=<the key from the phone link>
+http://<the computer's address>:18120/api/action?key=<the key from the phone link>
 ```
 
 **Score and clock** (`/api/action`):
