@@ -73,6 +73,16 @@ impl Paths {
     pub fn updates(&self) -> PathBuf {
         self.data.join("updates")
     }
+
+    /// The Artemis AV account this computer is signed in to, if any.
+    pub fn account(&self) -> PathBuf {
+        self.data.join("account.json")
+    }
+
+    /// What this computer and its account's library last agreed on.
+    pub fn sync_state(&self) -> PathBuf {
+        self.data.join("sync.json")
+    }
 }
 
 /// The data folder in `support`: Quiver's, after copying the folder of an

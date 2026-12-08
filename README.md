@@ -112,6 +112,12 @@ Each number shows what the reader sees and what goes on air. A changed score, fo
 
 Web overlays are rendered by the Mac's own web engine, in a hidden window behind the desktop, and captured with transparency at the output's frame rate. Animations driven by script (like Singular's) are captured as they play; CSS animations and transitions are stepped from script, so they show too. A page that isn't changing costs almost nothing. Page audio isn't sent.
 
+## Your account and sync
+
+Signing in is optional. **Settings → Your Artemis AV account → Sign in…** opens artemis-av.com, where the person allows this computer, signed in as themselves (Quiver never sees their password, and gets a key that's only good for syncing). With **Sync** on, the show's rundown and buttons, the scorebug's settings, scenes made or changed in the designer, pictures, and the teams and scorebug's look are kept in the account's library and on every computer signed in to it. Outputs, the phone link, the reader and the game itself stay on each computer. See [the guide](docs/11-account-and-sync.md).
+
+The library is a list of items, each a file by its SHA-256 (`crates/studio-core/src/library.rs`). Each computer keeps the list it last agreed with the account on (`sync.json` in the data folder) and syncs a couple of seconds after a change and every 20 seconds: it takes the account's changes, merges the show graphic by graphic when both sides changed it (keeping the other version as a copy when both changed the same graphic), keeps both versions of a scene changed on both sides, then sends its own (`crates/studio-engine/src/sync.rs`). The list only replaces the revision it was made from, so two computers syncing at once can't lose each other's changes. The key is in `account.json`, readable only by the person, and isn't synced. The website's side (`/link` and `/api/quiver/…`) is in the website's repository; set `QUIVER_ACCOUNT_SERVER` to use another server (one running on your computer, say).
+
 ## Updates
 
 The app checks this repository's releases when it opens and every six hours, and offers the update at the top of the window; you can also check from **Settings → Updates**. Installing downloads the release, checks its checksum, bundle ID, version and code signature, swaps the app in place and reopens it.
@@ -164,6 +170,7 @@ It also builds for Windows 11 and 10 (x64, tested on 11), where everything works
 - **Reader** (`crates/studio-reader`): finds the digits in each box, splits them into cells (and colons and decimal points), and reads each cell from which of its seven segments are lit, judging lit against the board's brightest numbers so unlit segments that still glow faintly don't count.
 - **Mac** (`crates/studio-mac`): VideoToolbox, NDI through whichever runtime is installed (nothing NDI is bundled), display outputs, web overlays through WebKit, cameras and video files through AVFoundation, and Vision for printed digits.
 - **Windows** (`crates/studio-win`): what the Mac does with its frameworks, done with Windows': Media Foundation's H.264 encoder, web pages in off-screen WebView2 views captured with Windows Graphics Capture, display outputs as borderless windows over a monitor, cameras, capture cards and video files through Media Foundation's source reader, Windows' text recognition for printed digits (each box goes in a few times over, as black on white, since it misses lone numbers), DirectWrite's font list, a power request while live, and the Run key for opening at sign-in. NDI uses the Mac's loader, which also knows where NDI Tools installs the runtime on Windows.
+- **Account and sync** (`crates/studio-engine/src/account.rs`, `cloud.rs`, `sync.rs`): signing in through the website with a code, and syncing the show, scenes, pictures and teams with the account's library in the background.
 - **App** (`app/`): a Tauri window around the engine; phones use the same engine through its small web server. `app/src/platform.rs` connects the engine to the Mac layer, and `app/src/platform_windows.rs` to the Windows one.
 
 ## Notes

@@ -2,6 +2,8 @@
 
 ## The Settings tab
 
+**Your Artemis AV account**: **Sign in…** to your account, if you want to, and **Sync this Mac with your account** to keep your graphics, scenes and teams the same on all your computers. See [Your account and sync](11-account-and-sync.md).
+
 **Phone control**
 
 - **Let phones and tablets on this network keep score**: turns the [phone page](02-game-day.md#keeping-score-from-a-phone) on and off. When it's off, only this Mac can reach it.
@@ -31,6 +33,8 @@ If macOS blocks the update, open **System Settings → Privacy & Security → Ap
 ## Moving to another Mac
 
 Quit Quiver, and copy the whole settings folder (`~/Library/Application Support/Quiver`) to the same place on the other Mac, then install the app there. Everything comes along: outputs, teams and logos, the show, your scenes and pictures, and the phone link.
+
+Or sign in to your Artemis AV account on both and turn on sync: the show, your scenes and pictures, and the teams come across, and stay the same on both from then on. Outputs and the phone link stay on each computer. See [Your account and sync](11-account-and-sync.md).
 
 To share just a scene, use **Export…** and **Import…** in the designer instead. (On Windows, the folder is `%APPDATA%\Quiver`: see [Where Quiver keeps things](10-windows.md#where-quiver-keeps-things).)
 

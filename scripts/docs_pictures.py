@@ -684,13 +684,42 @@ def pictures_frame(browser):
 
 def pictures_windows(browser):
     """The Settings tab as the Windows version shows it."""
-    page = open_app(browser, viewport={"width": 1320, "height": 1000}, windows=True)
-    # The dev server calls itself 3.0.0; the Windows version starts at 2.0.0.
-    page.evaluate("const prev = window.__DOCS__.state; window.__DOCS__.state = (s) => Object.assign(prev(s), { version: '2.0.0' }); 0")
+    page = open_app(browser, viewport={"width": 1320, "height": 1140}, windows=True)
+    # The dev server calls itself 3.0.0; the Windows version starts at 2.0.0 (and is up to date).
+    page.evaluate("const prev = window.__DOCS__.state; window.__DOCS__.state = (s) => Object.assign(prev(s), { version: '2.0.0', update: { status: 'up-to-date' } }); 0")
     tab(page, "outputs")  # loads the PC's displays, cameras and NDI
     tab(page, "settings")
     page.wait_for_timeout(900)
     save(shot_png(page.screenshot()), "windows-settings.png", colors=256)
+    report(page)
+
+
+# Signed in, as the account card shows it (the dev server isn't signed in to anything).
+ACCOUNT = {
+    "signedIn": True, "name": "Dana Price", "email": "dana@example.com", "device": "Dana's MacBook Air", "website": "artemis-av.com",
+    "signingIn": None, "notice": None, "sync": {"on": True, "graphics": True, "teams": True},
+    "status": {"state": "ok", "message": "", "last": 0, "used": 13_002_342, "limit": 262_144_000},
+}
+
+
+def account_as(page, account):
+    page.evaluate("""(a) => { const prev = window.__DOCS__.state; window.__DOCS__.state = (s) => {
+        const st = prev(s); st.account = JSON.parse(JSON.stringify(a));
+        if (st.account.status) st.account.status.last = Date.now() - 2 * 60 * 1000;
+        return st; }; }""", account)
+
+
+def pictures_account(browser):
+    """The account card on the Settings tab: signing in, and signed in with sync on."""
+    page = open_app(browser, viewport={"width": 1320, "height": 900})
+    signing_in = dict(ACCOUNT, signedIn=False, name="", email="", signingIn={"code": "BCDF-GHJK", "link": "https://artemis-av.com/link?code=BCDF-GHJK"})
+    account_as(page, signing_in)
+    tab(page, "settings")
+    page.wait_for_timeout(900)
+    save(shot_png(page.screenshot(clip=union_clip(page, ["#accountCard"], pad=12))), "account-sign-in.png", colors=128)
+    account_as(page, ACCOUNT)
+    page.wait_for_timeout(900)
+    save(shot_png(page.screenshot(clip=union_clip(page, ["#accountCard"], pad=12))), "account-sync.png", colors=128)
     report(page)
 
 
@@ -1079,6 +1108,7 @@ GROUPS = {
     "templates": pictures_templates,
     "looks": pictures_looks,
     "windows": pictures_windows,
+    "account": pictures_account,
 }
 
 

@@ -130,7 +130,7 @@ The reader works as [The scoreboard reader](05-scoreboard-reader.md) explains, w
 
 Paste a path into File Explorer's address bar to open it, or use **Settings → This PC → Show settings folder**.
 
-To move everything to another PC, quit Quiver, copy the whole `%APPDATA%\Quiver` folder to the same place on the other PC, and install Quiver there. Display outputs and cameras may need picking again if the other PC's are different. To share just a scene, use **Export…** and **Import…** in the designer.
+To move everything to another PC, quit Quiver, copy the whole `%APPDATA%\Quiver` folder to the same place on the other PC, and install Quiver there. Display outputs and cameras may need picking again if the other PC's are different. To share just a scene, use **Export…** and **Import…** in the designer. To keep the show, your scenes and the teams the same on a PC and a Mac (or two PCs), sign in on both and turn on sync: see [Your account and sync](11-account-and-sync.md).
 
 ## Troubleshooting on Windows
 

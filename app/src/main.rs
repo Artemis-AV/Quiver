@@ -392,6 +392,38 @@ mod app {
         open_with_system(studio.data_dir())
     }
 
+    // ---- the Artemis AV account, and sync ----------------------------------------------------
+
+    /// Start signing in: the code to show, and the page to open in the browser.
+    #[tauri::command]
+    async fn account_sign_in(studio: S<'_>) -> Result<Value, String> {
+        let account = studio.account.clone();
+        tauri::async_runtime::spawn_blocking(move || account.sign_in()).await.map_err(|e| e.to_string())?
+    }
+
+    #[tauri::command]
+    async fn account_cancel_sign_in(studio: S<'_>) -> Result<(), String> {
+        studio.account.cancel_sign_in();
+        Ok(())
+    }
+
+    #[tauri::command]
+    async fn account_sign_out(studio: S<'_>) -> Result<(), String> {
+        studio.account.sign_out();
+        Ok(())
+    }
+
+    #[tauri::command]
+    async fn account_set_sync(studio: S<'_>, choice: studio_engine::account::Choice) -> Result<(), String> {
+        studio.account.set_sync(choice)
+    }
+
+    #[tauri::command]
+    async fn account_sync_now(studio: S<'_>) -> Result<(), String> {
+        studio.account.poke();
+        Ok(())
+    }
+
     pub fn run() {
         // The log first, so even a failed start leaves a trace.
         let paths = Paths::standard();
@@ -472,7 +504,12 @@ mod app {
                 check_updates,
                 install_update,
                 open_external,
-                show_data_folder
+                show_data_folder,
+                account_sign_in,
+                account_cancel_sign_in,
+                account_sign_out,
+                account_set_sync,
+                account_sync_now
             ])
             .build(tauri::generate_context!())
             .expect("Quiver couldn't start");

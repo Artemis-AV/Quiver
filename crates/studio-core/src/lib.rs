@@ -5,6 +5,7 @@ pub mod clock;
 pub mod feed;
 pub mod fields;
 pub mod lenient;
+pub mod library;
 pub mod migrate;
 pub mod playout;
 pub mod scoreboard;
