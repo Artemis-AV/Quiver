@@ -1,6 +1,6 @@
 # Quiver
 
-Quiver, by Artemis AV, is a Mac app for live sports graphics, in the spirit of Ross XPression and NewBlue Captivate: graphics made from templates (basketball, football and baseball scorebugs in the style of overlays.uno's "Bold" scorebug, lower thirds, full screens, tickers, sponsor and corner bugs), run from a rundown and buttons with preview and program monitors. It also renders web overlays (like a [Singular.live](https://www.singular.live) or overlays.uno output link), stacks everything into a picture, and sends that out:
+Quiver, by Artemis AV, is a Mac and Windows app for live sports graphics, in the spirit of Ross XPression and NewBlue Captivate: graphics made from templates (basketball, football and baseball scorebugs in the style of overlays.uno's "Bold" scorebug, lower thirds, full screens, tickers, sponsor and corner bugs), run from a rundown and buttons with preview and program monitors. It also renders web overlays (like a [Singular.live](https://www.singular.live) or overlays.uno output link), stacks everything into a picture, and sends that out:
 
 - **NDI with alpha**, for vMix, OBS, TriCaster and other NDI apps. See-through parts stay see-through.
 - **HDMI into a switcher**: full screen on a display connected to an ATEM or another switcher, over chroma green or any color, with an optional second display carrying the key.
@@ -8,13 +8,15 @@ Quiver, by Artemis AV, is a Mac app for live sports graphics, in the spirit of R
 
 It reads the score itself: point a camera or capture card at the gym's scoreboard (or use an NDI source, a recording, or ScoreSight's feed), draw a box around each number, and the scorebug follows the board. Buttons in the app, or on any phone on the network, keep score when there's no board to read.
 
-Quiver is a native Mac app written in Rust, with a Windows version in testing. It was called Overlay Studio, and Overlay Relay before that, when it was an Electron app (up to version 1.2).
+Quiver is a native app written in Rust, for Apple Silicon Macs and Windows PCs. It was called Overlay Studio, and Overlay Relay before that, when it was an Electron app (up to version 1.2).
 
-**New to it?** [The guide](docs/README.md) explains everything step by step, from putting the first scorebug on air to designing your own graphics, for someone who's never done either.
+**New to it?** [The guide](https://artemis-av.com/guide/) explains everything step by step, from putting the first scorebug on air to designing your own graphics, for someone who's never done either. It's written in [`docs`](docs/README.md), so it reads here on GitHub too.
+
+Questions? Ask the [community](https://artemis-av.com/community/), or see [Support](https://artemis-av.com/support/) for a private answer.
 
 ## Install
 
-1. Download `Quiver-<version>-mac-arm64.zip` from [Releases](https://github.com/Artemis-AV/overlay-studio/releases) and unzip it.
+1. Download Quiver for Mac from [artemis-av.com/download](https://artemis-av.com/download/) (`Quiver-<version>-mac-arm64.zip`, also on [Releases](https://github.com/Artemis-AV/quiver/releases)) and unzip it.
 2. Move **Quiver** into **Applications**.
 3. Open it. The app isn't notarized by Apple, so the first launch is blocked: go to **System Settings → Privacy & Security** and choose **Open Anyway**. You only need to do this once.
 4. For NDI, install [NDI Tools](https://ndi.video/tools/), which includes the NDI runtime. Quiver finds it automatically. Everything else works without it.
@@ -23,7 +25,7 @@ Requires an Apple Silicon Mac running macOS 13 or later.
 
 Already using Overlay Studio or Overlay Relay? It updates itself to Quiver like any other update, and keeps everything you set up (see [Updates](#updates)).
 
-**On Windows** (11, or 10 from version 1903; 64-bit), download `Quiver-<version>-windows-x64-setup.exe` from [Releases](https://github.com/Artemis-AV/overlay-studio/releases) and run it. It installs for the current user without an administrator password, and adds a Start menu shortcut and an uninstaller. The Windows version does everything the Mac version does, and updates itself the same way, from releases that carry its installer. [Quiver on Windows](docs/10-windows.md) has the details, including [which PC to use](docs/10-windows.md#which-pc-to-use) for running all four channels at once.
+**On Windows** (11, or 10 from version 1903; 64-bit), download the installer from [artemis-av.com/download](https://artemis-av.com/download/) (`Quiver-<version>-windows-x64-setup.exe`, also on [Releases](https://github.com/Artemis-AV/quiver/releases)) and run it. It installs for the current user without an administrator password, and adds a Start menu shortcut and an uninstaller. The Windows version does everything the Mac version does, and updates itself the same way, from releases that carry its installer. [Quiver on Windows](https://artemis-av.com/guide/windows/) has the details, including [which PC to use](https://artemis-av.com/guide/windows/#which-pc-to-use) for running all four channels at once.
 
 ## The show
 
@@ -40,7 +42,7 @@ Graphics sit on six layers, bottom to top: scorebug, corner bug, second bug, tic
 
 **Channels**, like XPression's CG 1 and CG 2, carry different graphics to different places at the same time: the stream and the gym's videoboard, say. There are four, CG 1 to CG 4, each with its own six layers. Each graphic goes to a channel (CG 1 unless you pick another in its editor; the scorebug's is on the Game tab), and each output shows a channel. Once more than one is in use, rundown rows and buttons are tagged with their channel, Program has a tab for each channel (and switches to a graphic's channel when you take it), and the layer lights get a row per channel, each with its own clear. **Clear all** clears every channel.
 
-Templates fill in from the game: team names, colors and logos, the score and the clock (a lower third's stripe follows the home team's color unless you pick one). The templates that come with the app ([all of them, with pictures](docs/08-templates.md)):
+Templates fill in from the game: team names, colors and logos, the score and the clock (a lower third's stripe follows the home team's color unless you pick one). The templates that come with the app ([all of them, with pictures](https://artemis-av.com/guide/templates/)):
 
 - **Scorebugs** for basketball, football, and baseball and softball, picked and placed on the Game tab.
 - **Lower thirds**: Name and title, Clean, Player, Two people, Headline, Score update, Sponsor.
@@ -51,10 +53,10 @@ Templates fill in from the game: team names, colors and logos, the score and the
 
 ## Designing graphics
 
-The **Design** tab makes and changes templates (it calls them scenes). Every template that comes with the app was made with it, and [the guide](docs/06-designing-graphics.md) teaches it from scratch.
+The **Design** tab makes and changes templates (it calls them scenes). Every template that comes with the app was made with it, and [the guide](https://artemis-av.com/guide/designing-graphics/) teaches it from scratch.
 
 - **Scenes**: every scene, by type; the two menus above the list show only one type or one look. **New** starts an empty one and **Duplicate** copies the open one. A built-in scene you change keeps your version, and **Go back to the original** undoes it.
-- **Objects**: text, rectangles and shapes, pictures, tickers, rotators, clocks and countdowns, and groups, on the 1920 × 1080 frame. Drag them to move and resize them; the inspector on the right has every setting, from fonts (the five that come with the app, or any installed on the Mac) and colors to the game data a text shows, like `{game.home.score}`.
+- **Objects**: text, rectangles and shapes, pictures, tickers, rotators, clocks and countdowns, and groups, on the 1920 × 1080 frame. Drag them to move and resize them; the inspector on the right has every setting, from fonts (the five that come with the app, or any installed on the computer) and colors to the game data a text shows, like `{game.home.score}`.
 - **Published fields**: the blanks the Show tab fills in for each graphic, like a name and a title.
 - **Animation**: how each object comes on and goes off (fades, wipes, slides, pushes, zooms and more), timed on the **scene director** along the bottom: drag the bars, then play the scene on and off.
 - **Undo and redo**, safe areas, and **Export…** and **Import…** to share a scene as a file, pictures included.
@@ -63,7 +65,7 @@ The **Design** tab makes and changes templates (it calls them scenes). Every tem
 
 ## Game day
 
-The **Game** tab has everything for the game itself ([the guide](docs/02-game-day.md) has every button):
+The **Game** tab has everything for the game itself ([the guide](https://artemis-av.com/guide/game-day/) has every button):
 
 - **Sport**: basketball, football, baseball or softball. Each has its own buttons and scorebug; the phone page and the reader follow the sport.
 - **Teams**: names, colors and logos (click the square to choose an image; right-click it to remove the logo). Names shrink to fit.
@@ -74,10 +76,10 @@ The **Game** tab has everything for the game itself ([the guide](docs/02-game-da
 - **On the scorebug**: its look (the standard one, Slate, Glass, Edge or Ivory), a caption line, whether fouls and the shot or play clock show, and where the scorebug sits (bottom, top or middle) and its size.
 - **Put the scorebug on air** wipes it in; click again to take it off (the same as the scorebug's button on the Show tab). The output preview shows exactly what's being sent.
 - **Score from a phone**: scan the code with a phone or tablet on the same Wi-Fi for the same buttons there. Only people with the link can change the score; **Settings → Phone control → New link** cuts off old ones.
-- **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`, `{"type":"clear-all","channel":2}`; name a graphic by its Take ID with `{"type":"take","item":"12"}`, `{"type":"off","item":"12"}` or `{"type":"cue","item":"12"}`, and move the cue with `{"type":"cue-next"}` and `{"type":"cue-previous"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`, `{"type":"pitch","result":"strike"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck. [The guide](docs/02-game-day.md#stream-deck-companion-and-scripts) lists them all.
+- **From a Stream Deck or a script**: the phone link's address also takes commands. POST JSON to `/api/show?key=…` to run the show (`{"type":"take"}`, `{"type":"clear","layer":"lower-third"}`, `{"type":"clear-all"}`, `{"type":"clear-all","channel":2}`; name a graphic by its Take ID with `{"type":"take","item":"12"}`, `{"type":"off","item":"12"}` or `{"type":"cue","item":"12"}`, and move the cue with `{"type":"cue-next"}` and `{"type":"cue-previous"}`) and to `/api/action?key=…` for the score and clock (`{"type":"score","team":"home","delta":2}`, `{"type":"clock","op":"toggle"}`, `{"type":"pitch","result":"strike"}`). Bitfocus Companion's Generic HTTP module can send these from a Stream Deck. [The guide](https://artemis-av.com/guide/game-day/#stream-deck-companion-and-scripts) lists them all.
 - **New game** resets the scores, fouls, timeouts, downs, the inning, the count, the period and the clock. **Swap sides** swaps the teams (and the reader's boxes) when they were set up the wrong way round.
 
-Closing the window keeps everything running; **⌘Q** quits and stops the outputs.
+On a Mac, closing the window keeps everything running, and **⌘Q** quits and stops the outputs. On Windows, closing the window quits.
 
 ## Outputs
 
@@ -86,15 +88,15 @@ Each output on the **Outputs** tab is a picture at one size and frame rate:
 - **Graphics**: the show's graphics and any web overlays, stacked (lower in the list is in front). The show's graphics come from a channel (CG 1 unless you pick another), and can be limited to some layers, for an output that should only carry the scorebug, say. **+ Graphics** adds another channel to the same output. Paste an overlay's output link as a web overlay. Each has a switch to show or hide it on that output, which takes effect right away.
 - **Send to**, any together:
   - **NDI**: shows up on the network under the output's name, with transparency.
-  - **SRT**: receivers open `srt://<this Mac>:<port>` as callers (in vMix, an SRT input in Caller mode; in OBS, a Media Source with `srt://<mac>:9000?mode=caller`). Set the latency (120 ms by default) and, if you like, a passphrase of 10 to 79 characters. Several receivers can connect at once.
-  - **RTMP**: players open `rtmp://<this Mac>:1935/live/<stream key>`.
+  - **SRT**: receivers open `srt://<this computer>:<port>` as callers (in vMix, an SRT input in Caller mode; in OBS, a Media Source with `srt://<computer>:9000?mode=caller`). Set the latency (120 ms by default) and, if you like, a passphrase of 10 to 79 characters. Several receivers can connect at once.
+  - **RTMP**: players open `rtmp://<this computer>:1935/live/<stream key>`.
   - **Display**: full screen on a display, such as an HDMI output into an ATEM. Pick a second display under **Key on** for a switcher's fill + key inputs.
 - **Background**: fills the see-through parts on SRT, RTMP and the display (and on NDI too, if you turn that on). Pick **chroma green** to key it out on an ATEM.
-- **Quality**: SRT and RTMP are encoded by the Mac's hardware H.264 encoder at about 0.1 bits per pixel (roughly 6 Mbps at 1080p30) unless you set a bitrate. Nothing is encoded while no one is watching.
+- **Quality**: SRT and RTMP are encoded by the system's H.264 encoder (VideoToolbox's hardware encoder on a Mac, Media Foundation's on Windows) at about 0.1 bits per pixel (roughly 6 Mbps at 1080p30) unless you set a bitrate. Nothing is encoded while no one is watching.
 
-The status lights show how many receivers are watching each output, and explain anything that's wrong (a port in use, no NDI runtime, a page that won't load). Next to them is the frame rate going out, which turns amber if the Mac can't keep up.
+The status lights show how many receivers are watching each output, and explain anything that's wrong (a port in use, no NDI runtime, a page that won't load). Next to them is the frame rate going out, which turns amber if the computer can't keep up.
 
-While any output or the reader is running, the Mac doesn't sleep and its displays stay on, so a display output into a switcher never goes dark.
+While any output or the reader is running, the computer doesn't sleep and its displays stay on, so a display output into a switcher never goes dark.
 
 ## Scoreboard reader
 
@@ -102,7 +104,7 @@ The **Scoreboard reader** tab reads the score off the gym's scoreboard:
 
 1. Pick where the video comes from: a **camera or capture card**, an **NDI** source, or a **video file** (handy for setting up before the game). Then turn the reader on.
 2. Click a number in the list (the scores, the clock and the rest of the sport's numbers: fouls, downs, the count...), then drag a box around it on the video. Move or resize boxes any time.
-3. Seven-segment boards (LED or bulb, red, amber or white) are read segment by segment. For printed numbers, LED matrices or video boards, set a box's digits to **Printed or matrix**, which uses Apple's text recognition. Slanted digits are straightened automatically; **Detect** measures the lean again.
+3. Seven-segment boards (LED or bulb, red, amber or white) are read segment by segment. For printed numbers, LED matrices or video boards, set a box's digits to **Printed or matrix**, which uses the system's text recognition (Apple's Vision on a Mac, Windows' own on a PC). Slanted digits are straightened automatically; **Detect** measures the lean again.
 
 Each number shows what the reader sees and what goes on air. A changed score, foul count or period must read the same twice before it goes on air, which filters out misreads. On the **Game** tab, **Where the numbers come from** switches any number between **Auto** (the scoreboard when it has a reading, your buttons otherwise) and **Buttons** only.
 
@@ -110,11 +112,11 @@ Each number shows what the reader sees and what goes on air. A changed score, fo
 
 ## Web overlays
 
-Web overlays are rendered by the Mac's own web engine, in a hidden window behind the desktop, and captured with transparency at the output's frame rate. Animations driven by script (like Singular's) are captured as they play; CSS animations and transitions are stepped from script, so they show too. A page that isn't changing costs almost nothing. Page audio isn't sent.
+Web overlays are rendered by the system's own web engine (WebKit, in a hidden window behind the desktop, on a Mac; WebView2, off screen, on Windows) and captured with transparency at the output's frame rate. Animations driven by script (like Singular's) are captured as they play; CSS animations and transitions are stepped from script, so they show too. A page that isn't changing costs almost nothing. Page audio isn't sent.
 
 ## Your account and sync
 
-Signing in is optional. **Settings → Your Artemis AV account → Sign in…** opens artemis-av.com, where the person allows this computer, signed in as themselves (Quiver never sees their password, and gets a key that's only good for syncing). With **Sync** on, the show's rundown and buttons, the scorebug's settings, scenes made or changed in the designer, pictures, and the teams and scorebug's look are kept in the account's library and on every computer signed in to it. Outputs, the phone link, the reader and the game itself stay on each computer. See [the guide](docs/11-account-and-sync.md).
+Signing in is optional. **Settings → Your Artemis AV account → Sign in…** opens artemis-av.com, where the person allows this computer, signed in as themselves (Quiver never sees their password, and gets a key that's only good for syncing). With **Sync** on, the show's rundown and buttons, the scorebug's settings, scenes made or changed in the designer, pictures, and the teams and scorebug's look are kept in the account's library and on every computer signed in to it. Outputs, the phone link, the reader and the game itself stay on each computer. Each account keeps up to 250 MB. See [the guide](https://artemis-av.com/guide/account-and-sync/).
 
 The library is a list of items, each a file by its SHA-256 (`crates/studio-core/src/library.rs`). Each computer keeps the list it last agreed with the account on (`sync.json` in the data folder) and syncs a couple of seconds after a change and every 20 seconds: it takes the account's changes, merges the show graphic by graphic when both sides changed it (keeping the other version as a copy when both changed the same graphic), keeps both versions of a scene changed on both sides, then sends its own (`crates/studio-engine/src/sync.rs`). The list only replaces the revision it was made from, so two computers syncing at once can't lose each other's changes. The key is in `account.json`, readable only by the person, and isn't synced. The website's side (`/link` and `/api/quiver/…`) is in the website's repository; set `QUIVER_ACCOUNT_SERVER` to use another server (one running on your computer, say).
 

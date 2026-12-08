@@ -6,6 +6,7 @@ The maintainer reviews, merges and publishes. Claude proposes changes as pull re
 
 - Every change goes through a pull request, code and Markdown alike: work on a branch, push it, open a PR against `main`. Never push to `main`.
 - Keep `README.md` current in the same PR when a change affects how the app is used or released.
+- The guide (`docs`) is also the website's guide, artemis-av.com/guide: the website builds it from `main` each time the website deploys. The README links to the website's copy; links inside `docs` stay relative.
 - In the PR description, say what changed in plain words and how it was tested.
 
 ## Names

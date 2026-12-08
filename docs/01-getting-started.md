@@ -18,7 +18,7 @@ You can also design your own graphics on the **Design** tab, or change the ones 
 
 ## Install
 
-1. Download `Quiver-<version>-mac-arm64.zip` from the [Releases](https://github.com/Artemis-AV/overlay-studio/releases) page and double-click it to unzip it.
+1. Download Quiver for Mac from [artemis-av.com/download](https://artemis-av.com/download/). It's a zip file (`Quiver-<version>-mac-arm64.zip`): double-click it to unzip it.
 2. Drag **Quiver** into your **Applications** folder.
 3. Open it. The first time, macOS blocks it because it isn't notarized by Apple. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about Quiver. You only do this once.
 
@@ -87,7 +87,7 @@ To take it off, click **Clear** on its row in the rundown, or press the **−** 
 
 ### 6. Closing and quitting
 
-Closing the window doesn't stop anything: the outputs keep running, and Quiver stays in the Dock. Click its Dock icon to open the window again. **⌘Q** (or **Quiver → Quit**) quits the app and stops the outputs.
+Closing the window doesn't stop anything: the outputs keep running, and Quiver stays in the Dock. Click its Dock icon to open the window again. **⌘Q** (or **Quiver → Quit**) quits the app and stops the outputs. (On Windows, closing the window quits: see [Quiver on Windows](10-windows.md#whats-different-on-windows).)
 
 ## Where everything is saved
 
