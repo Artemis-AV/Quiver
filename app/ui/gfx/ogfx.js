@@ -411,9 +411,12 @@
       const s = Object.assign({}, ctx);
       const given = (this.item && this.item.fields) || {};
       const fields = {};
+      // A field left empty shows the template's sample, except in a graphic
+      // linked to a roster: there an empty cell in the spreadsheet stays empty.
+      const linked = !!given.roster;
       for (const f of this.tpl.fields || []) {
         let v = given[f.id];
-        if (v === undefined || v === null || v === '') v = f.default ?? '';
+        if (v === undefined || v === null || (v === '' && !(linked && f.id in given))) v = f.default ?? '';
         fields[f.id] = fill(v, ctx);
       }
       for (const [k, v] of Object.entries(given)) if (!(k in fields)) fields[k] = v;

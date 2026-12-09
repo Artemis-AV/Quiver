@@ -22,6 +22,44 @@ Each team has a card: the home team on the left, the away team on the right.
 
 Got home and away the wrong way round? **Swap sides** (under **Game**, at the bottom) swaps everything that belongs to a team: names, colors, logos, scores, fouls, timeouts and who has the ball, along with the scoreboard reader's boxes.
 
+## Rosters from a spreadsheet
+
+Player lower thirds, the Player spotlight and starting lineups can fill themselves in from each team's roster, kept in a spreadsheet. Quiver reads Excel workbooks (`.xlsx`, `.xlsm` and `.xls`), OpenDocument spreadsheets (`.ods`) and CSV files. Keep the roster up to date in the spreadsheet, and the graphics follow it, even on air.
+
+### Setting up the spreadsheet
+
+Give each team its own sheet (or its own file), with a row for each player and the column names in the first row. These are the columns Quiver uses:
+
+| Column | What goes in it | Other names it knows |
+| --- | --- | --- |
+| **#** | The player's number. | *No.*, *Number*, *Jersey* |
+| **Name** | The player's name. | *Player*, or separate **First** and **Last** columns |
+| **Position** | *Guard*, *Forward*, *G* | *Pos* |
+| **Grade** | *Senior*, *Junior* | *Class*, *Year*, *Yr* |
+| **Height** | *6'2"* | *Ht* |
+| **Details** | The line under the name on a Player lower third, like *Senior · Guard · 6'2"*. Leave this column out and Quiver puts it together from Grade, Position and Height. | *Info* |
+| **Stat** | The stat on a Player lower third, like *14.0 PPG · 8.0 RPG*. | *Stats* |
+| **Starter** | An **x** next to each starter (*yes* or *1* work too). | *Starters*, *Lineup* |
+
+Other columns, like season stats and notes, can stay. A column named after one of a graphic's fields fills that field too (a **Heading** column fills the Player spotlight's heading, say), and the rest are ignored. Rows with neither a name nor a number are skipped, so blank rows are fine.
+
+Quiver reads the file on this computer. A roster kept in Google Sheets or Numbers needs downloading or exporting as an Excel file first (Numbers saves its own kind of file, which Quiver can't read).
+
+### Linking it to a team
+
+1. On the **Game** tab, under the team's score, click **Link a roster…** and choose the spreadsheet.
+2. If it's a workbook with more than one sheet, pick the team's sheet in the menu next to the file's name. Both teams can link the same workbook, each with its own sheet.
+
+![A team's card with its roster linked: the file, its sheet, and what was read](images/rosters-game.png)
+
+The team's card then shows the file, the sheet, and what was read (*15 players, 5 starters*). Click the file's name to open it, **Change…** to link a different file, or **×** to unlink it (graphics keep what they say).
+
+Quiver reads the spreadsheet again each time it's saved, and linked graphics change within a second, on air too. When the starting lineups come in, put an **x** next to each starter and save (**⌘S** on a Mac, **Ctrl+S** on Windows). If a save can't be read (say, a sheet was renamed), the team's card says what's wrong in red, and the graphics keep the last roster that could be read.
+
+For a doubleheader, keep one workbook with a sheet for each team, and switch both teams' sheets between games.
+
+To put players on air, see [Graphics from a roster](03-running-the-show.md#graphics-from-a-roster).
+
 ## Basketball
 
 - **+1**, **+2**, **+3** add points; **−1** takes one away (for a mistake). **Set score…** types in the score directly.

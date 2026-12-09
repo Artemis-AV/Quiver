@@ -19,6 +19,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use studio_core::migrate::from_overlay_relay;
 use studio_core::playout::{channel_name, Playout, PlayoutAction, CHANNELS, SCOREBUG};
+use studio_core::roster::{self, Roster, RosterLink, Rosters};
 use studio_core::scoreboard::{is_logo_name, Position};
 use studio_core::settings::{Feed, FeedErrors, Settings};
 use studio_core::{Action, Scoreboard, Side};
@@ -47,9 +48,44 @@ pub struct Studio {
     http_error: Mutex<Option<String>>,
     pub runtime: tokio::runtime::Runtime,
     notices: Mutex<Vec<String>>,
+    /// Each team's roster, as last read from its spreadsheet.
+    rosters: Mutex<RosterSlots>,
     stop: AtomicBool,
     chores: Mutex<Option<JoinHandle<()>>>,
     me: std::sync::OnceLock<std::sync::Weak<Studio>>,
+}
+
+/// A team's roster as last read from its spreadsheet.
+#[derive(Default)]
+struct RosterSlot {
+    link: RosterLink,
+    roster: Option<Roster>,
+    /// The workbook's sheets (kept when the one asked for isn't there).
+    sheets: Vec<String>,
+    error: Option<String>,
+    /// The file's modified time and size when it was last read.
+    stamp: Option<(std::time::SystemTime, u64)>,
+    /// When it was last read, in milliseconds since 1970 (for the app).
+    read_at: u64,
+}
+
+#[derive(Default)]
+struct RosterSlots {
+    home: RosterSlot,
+    away: RosterSlot,
+}
+
+impl RosterSlots {
+    fn get_mut(&mut self, side: Side) -> &mut RosterSlot {
+        match side {
+            Side::Home => &mut self.home,
+            Side::Away => &mut self.away,
+        }
+    }
+}
+
+fn epoch_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
 /// Load settings, or import Overlay Relay's the first time.
@@ -111,6 +147,7 @@ impl Studio {
             http_error: Mutex::new(None),
             runtime,
             notices: Mutex::new(note.into_iter().collect()),
+            rosters: Mutex::new(RosterSlots::default()),
             stop: AtomicBool::new(false),
             chores: Mutex::new(None),
             me: std::sync::OnceLock::new(),
@@ -121,6 +158,9 @@ impl Studio {
         let empty = Settings { feeds: Vec::new(), ..settings.clone() };
         *studio.settings.write().unwrap() = settings.clone();
         studio.apply(&empty, &settings, true);
+        studio.refresh_rosters(true);
+        studio.apply_rosters();
+        studio.publish();
         let weak = Arc::downgrade(&studio);
         *studio.chores.lock().unwrap() = Some(std::thread::spawn(move || chores(weak)));
         studio.account.start(Arc::downgrade(&studio));
@@ -209,8 +249,10 @@ impl Studio {
     pub fn show(&self, action: &PlayoutAction) -> Result<(), String> {
         let mut p = self.playout.lock().unwrap();
         p.act(action, clock::now_ms())?;
-        let on = p.is_live(SCOREBUG);
         drop(p);
+        // A graphic saved with a roster link takes the roster's values now.
+        self.apply_rosters();
+        let on = self.playout.lock().unwrap().is_live(SCOREBUG);
         // The score controls' "on air" follows the scorebug.
         let mut sb = self.scoreboard.lock().unwrap();
         if sb.cfg.show.bug != on {
@@ -256,6 +298,135 @@ impl Studio {
         let all = load_templates(&self.paths.templates());
         *self.templates.write().unwrap() = all.clone();
         self.hub.set_templates(Value::Object(all));
+    }
+
+    // ---- rosters from spreadsheets (see studio_core::roster) ----------------------------------
+
+    /// Link a team's roster to a spreadsheet and sheet (or unlink it, with an
+    /// empty path), and read it straight away.
+    pub fn set_roster(&self, side: Side, link: RosterLink) -> Result<(), String> {
+        self.update(|s| *s.rosters.get_mut(side) = link)?;
+        self.refresh_rosters(true);
+        self.apply_rosters();
+        self.publish();
+        self.save();
+        Ok(())
+    }
+
+    /// The spreadsheet a team's roster comes from, if there is one.
+    pub fn roster_path(&self, side: Side) -> Option<std::path::PathBuf> {
+        let link = self.settings.read().unwrap().rosters.get(side).clone();
+        link.is_set().then(|| std::path::PathBuf::from(link.path))
+    }
+
+    /// Read each team's roster again if its spreadsheet changed, or if
+    /// `force`. Returns whether anything about the rosters changed.
+    fn refresh_rosters(&self, force: bool) -> bool {
+        let links = self.settings.read().unwrap().rosters.clone();
+        let mut changed = false;
+        for side in [Side::Home, Side::Away] {
+            let link = links.get(side).clone();
+            let stamp = {
+                let mut slots = self.rosters.lock().unwrap();
+                let slot = slots.get_mut(side);
+                if slot.link != link {
+                    *slot = RosterSlot { link: link.clone(), ..RosterSlot::default() };
+                    changed = true;
+                }
+                if !link.is_set() {
+                    continue;
+                }
+                let meta = std::fs::metadata(&link.path).ok();
+                let stamp = meta.map(|m| (m.modified().unwrap_or(std::time::UNIX_EPOCH), m.len()));
+                if !force && stamp.is_some() && stamp == slot.stamp {
+                    continue;
+                }
+                stamp
+            };
+            // Read it without holding the lock: a big workbook takes a moment.
+            let path = std::path::PathBuf::from(&link.path);
+            let result = roster::read(&path, &link.sheet);
+            let sheets = if result.is_err() { roster::sheet_names(&path).unwrap_or_default() } else { Vec::new() };
+            let mut slots = self.rosters.lock().unwrap();
+            let slot = slots.get_mut(side);
+            if slot.link != link {
+                continue;
+            }
+            // Only a change to the file reads it again, even after a problem
+            // (saving it again, fixed, is a change).
+            slot.stamp = stamp;
+            match result {
+                Ok(r) => {
+                    slot.sheets = r.sheets.clone();
+                    if slot.roster.as_ref() != Some(&r) || slot.error.is_some() {
+                        changed = true;
+                    }
+                    slot.roster = Some(r);
+                    slot.error = None;
+                    slot.read_at = epoch_ms();
+                }
+                Err(e) => {
+                    if slot.error.as_deref() != Some(e.as_str()) {
+                        log::warn!("roster: {e}");
+                        changed = true;
+                    }
+                    slot.error = Some(e);
+                    if !sheets.is_empty() {
+                        slot.sheets = sheets;
+                    }
+                }
+            }
+        }
+        changed
+    }
+
+    /// Fill the graphics linked to a roster (on air too) from what the
+    /// rosters say now. Returns whether any graphic changed.
+    fn apply_rosters(&self) -> bool {
+        let rosters = {
+            let slots = self.rosters.lock().unwrap();
+            Rosters { home: slots.home.roster.clone(), away: slots.away.roster.clone() }
+        };
+        if rosters.home.is_none() && rosters.away.is_none() {
+            return false;
+        }
+        // Each template's fields a roster can fill, taken before the show is locked.
+        let fields: std::collections::HashMap<String, Vec<String>> =
+            self.templates.read().unwrap().iter().map(|(id, t)| (id.clone(), roster::fillable_fields(t))).collect();
+        let mut p = self.playout.lock().unwrap();
+        let mut changed = false;
+        for g in p.graphics_mut() {
+            if !g.fields.contains_key(roster::LINK) {
+                continue;
+            }
+            let ids = fields.get(&g.template).map(Vec::as_slice).unwrap_or(&[]);
+            changed |= roster::fill(&mut g.fields, ids, &rosters);
+        }
+        changed
+    }
+
+    /// The rosters, for the app: each team's file, sheet, columns and players.
+    fn rosters_state(&self) -> Value {
+        let slots = self.rosters.lock().unwrap();
+        let one = |s: &RosterSlot| {
+            if !s.link.is_set() {
+                return Value::Null;
+            }
+            let file = Path::new(&s.link.path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let r = s.roster.as_ref();
+            json!({
+                "path": s.link.path,
+                "file": file,
+                "sheet": r.map(|r| r.sheet.clone()).unwrap_or_else(|| s.link.sheet.clone()),
+                "sheets": s.sheets,
+                "columns": r.map(|r| json!(r.columns)).unwrap_or(json!([])),
+                "keys": r.map(|r| r.keys()).unwrap_or_default(),
+                "players": r.map(|r| json!(r.players)).unwrap_or(json!([])),
+                "error": s.error,
+                "readAt": s.read_at,
+            })
+        };
+        json!({ "home": one(&slots.home), "away": one(&slots.away) })
     }
 
     // ---- what syncs with the account (see sync.rs) ------------------------------------------
@@ -606,6 +777,7 @@ impl Studio {
             "phoneError": *self.http_error.lock().unwrap(),
             "update": self.updater.state(),
             "account": self.account.state(),
+            "rosters": self.rosters_state(),
         })
     }
 
@@ -636,6 +808,7 @@ impl Studio {
 fn chores(studio: std::sync::Weak<Studio>) {
     let mut dirty_at: Option<u64> = None;
     let mut update_check_at = clock::now_ms() + 8_000;
+    let mut roster_check_at = 0;
     loop {
         std::thread::sleep(Duration::from_millis(100));
         let Some(s) = studio.upgrade() else { return };
@@ -659,6 +832,15 @@ fn chores(studio: std::sync::Weak<Studio>) {
             }
             drop(sb);
             dirty_at = Some(now);
+        }
+        // Once a second: a roster spreadsheet saved since it was last read
+        // is read again, and the graphics linked to it follow.
+        if now >= roster_check_at {
+            roster_check_at = now + 1000;
+            s.refresh_rosters(false);
+            if s.apply_rosters() {
+                dirty_at = Some(now);
+            }
         }
         s.publish();
         if dirty_at.is_some_and(|t| now - t > 1000) {

@@ -28,6 +28,7 @@ mod app {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex, OnceLock};
     use studio_core::playout::PlayoutAction;
+    use studio_core::roster::{RosterLink, EXTENSIONS};
     use studio_core::settings::{Feed, ReaderSettings, Settings};
     use studio_core::{Action, Side};
     use studio_engine::{Paths, Studio};
@@ -199,6 +200,37 @@ mod app {
         let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
         studio.set_logo(side(&team), &bytes)?;
         Ok(true)
+    }
+
+    /// Link a team's roster to a spreadsheet the operator picks.
+    #[tauri::command]
+    async fn pick_roster(app: tauri::AppHandle, studio: S<'_>, team: String) -> Result<bool, String> {
+        let picked = app.dialog().file().set_title("Choose the roster spreadsheet").add_filter("Spreadsheets", &EXTENSIONS).blocking_pick_file();
+        let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(false) };
+        studio.set_roster(side(&team), RosterLink { path: path.to_string_lossy().to_string(), sheet: String::new() })?;
+        Ok(true)
+    }
+
+    /// Read a team's roster from another sheet of the same workbook.
+    #[tauri::command]
+    async fn set_roster_sheet(studio: S<'_>, team: String, sheet: String) -> Result<(), String> {
+        let side = side(&team);
+        let Some(path) = studio.roster_path(side) else { return Err("Link a roster spreadsheet first.".into()) };
+        studio.set_roster(side, RosterLink { path: path.to_string_lossy().to_string(), sheet })
+    }
+
+    #[tauri::command]
+    async fn clear_roster(studio: S<'_>, team: String) -> Result<(), String> {
+        studio.set_roster(side(&team), RosterLink::default())
+    }
+
+    /// Open a team's roster spreadsheet in the app that edits it.
+    #[tauri::command]
+    async fn open_roster(studio: S<'_>, team: String) -> Result<(), String> {
+        match studio.roster_path(side(&team)) {
+            Some(path) => open_with_system(&path),
+            None => Ok(()),
+        }
     }
 
     /// Run the show: take, clear, change the rundown and buttons.
@@ -487,6 +519,10 @@ mod app {
                 update_scoreboard,
                 pick_logo,
                 clear_logo,
+                pick_roster,
+                set_roster_sheet,
+                clear_roster,
+                open_roster,
                 show,
                 graphics,
                 template_origins,

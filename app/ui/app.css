@@ -98,10 +98,10 @@ label.check { display: inline-flex; gap: 7px; align-items: center; }
 .onair.on { background: var(--on); border-color: var(--on); color: #fff; }
 .outputs-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 
-.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .team { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 12px; border-top: 4px solid var(--team, #444); }
 .team .head { display: flex; gap: 8px; align-items: center; }
-.team .name { flex: 1; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.team .name { flex: 1; min-width: 0; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
 .logo { width: 34px; height: 34px; border-radius: 7px; background: #0e1013 center / contain no-repeat; border: 1px dashed var(--line2); flex: none; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 18px; }
 .logo.has { border-style: solid; }
 .score { font-size: 64px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.05; margin: 8px 0; }
@@ -432,3 +432,11 @@ input.d-num.wide { width: 100%; }
 .lchan-name { border: 1px solid var(--line2); background: #1d2126; color: var(--chan); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 6px; min-height: 26px; }
 .lchan.sel .lchan-name { background: #262c34; border-color: var(--chan); }
 .chan-pick { min-width: 74px; }
+
+/* Rosters: a team's spreadsheet on the Game tab, and picking players in the show. */
+.roster-link { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.roster-link .row { flex-wrap: wrap; row-gap: 6px; }
+.roster-link select { flex: 0 0 auto; max-width: 150px; }
+.roster-link .btn.link { flex: 1 1 60px; min-width: 48px; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rname .rplayer { margin-left: 8px; max-width: 230px; font-size: 12px; padding: 2px 4px; vertical-align: middle; }
+.tfield.from-roster input, .tfield.from-roster textarea { background: transparent; border-style: dashed; color: var(--dim); cursor: default; }

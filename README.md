@@ -34,7 +34,7 @@ The **Show** tab runs the graphics:
 - **Preview and Program**: Preview shows the graphic Take puts on air next; Program shows what the outputs are showing.
 - **Take** (or the Space bar) puts the next rundown graphic on air and moves down the list. **Clear all** takes everything off. The row of layers shows what's on air on each one; click a layer's × to clear it.
 - **Take IDs and the keyboard**, as on XPression: every graphic has a Take ID (up to five digits, in yellow). Type one and press **Enter** to cue that graphic (Fast Recall), then **Enter** takes it and stays on it, and **+** or **Space** takes it and moves down. **−** takes the cued graphic off and **Shift −** takes everything off; **↑** **↓**, **Home** and **End** move the cue, and **E** edits it. **⌨ Keys** (or **?**) lists them all.
-- **Rundown**: the graphics you'll take during the game, in order. Click one to make it next, double-click to take it now, and use its buttons to take, clear, move or edit it.
+- **Rundown**: the graphics you'll take during the game, in order. Click one to make it next, double-click to take it now, and use its buttons to take, clear, move or edit it. A player graphic linked to a team's roster has a menu of players on its row: pick one, and it's cued, ready to take.
 - **Buttons**: graphics you turn on and off with a click, like the scorebug, a sponsor bug or a LIVE bug.
 - **+ Add** picks a template (narrowed by **Type** and **Style**: pick Lower thirds to see every style's, or Glass to see that look's graphics), then fills in its fields (names, titles, ticker items, sponsor logos) with a live preview. A graphic can clear itself after some seconds, and can be moved or resized.
 
@@ -69,6 +69,7 @@ The **Game** tab has everything for the game itself ([the guide](https://artemis
 
 - **Sport**: basketball, football, baseball or softball. Each has its own buttons and scorebug; the phone page and the reader follow the sport.
 - **Teams**: names, colors and logos (click the square to choose an image; right-click it to remove the logo). Names shrink to fit.
+- **Rosters**: link each team to a spreadsheet (an Excel workbook, an OpenDocument spreadsheet or a CSV file, with a row per player) and pick its sheet. Player lower thirds and the Player spotlight pick their player from it, and a Starting lineup lists the players marked as starters. Save the spreadsheet and linked graphics change within a second, on air too.
 - **Basketball**: +1, +2, +3 and −1, fouls up and down (with a BONUS flag from the 5th team foul), the shot clock (30, 24, 14 and off), and **Set score…** for corrections.
 - **Football**: +6, +3, +2, +1 and −1, timeouts, who has the ball, the down and distance (with Goal and 1st & 10), the ball's yard line, a flag, and the play clock (40, 25 and off).
 - **Baseball and softball**: runs, the inning and half, balls, strikes and fouls (the count resets for each batter, and a walk or a strikeout ends the at-bat), outs (the third ends the half-inning) and runners on base.

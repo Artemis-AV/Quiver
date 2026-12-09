@@ -8,6 +8,7 @@ pub mod lenient;
 pub mod library;
 pub mod migrate;
 pub mod playout;
+pub mod roster;
 pub mod scoreboard;
 pub mod settings;
 

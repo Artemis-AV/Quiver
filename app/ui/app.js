@@ -304,6 +304,7 @@ function teamBlock(side, sport) {
         h('button', { class: 'btn icon', onclick: () => act({ type: 'fouls', team: side, delta: 1 }) }, '+'),
         bonus,
         h('span', { class: 'grow' }), setScore);
+  const roster = h('div', { class: 'roster-link' });
   const root = h('div', { class: 'team' },
     h('div', { class: 'head' }, logo, name, color),
     score,
@@ -312,8 +313,45 @@ function teamBlock(side, sport) {
       h('button', { class: 'btn', onclick: () => act({ type: 'score', team: side, delta: -1 }) }, '−1')),
     ball && h('div', { class: 'row', style: { marginTop: '8px' } }, ball),
     extra,
-    src);
-  return { root, name, color, logo, score, fouls, bonus, timeouts, ball, batting, src };
+    src,
+    roster);
+  return { root, name, color, logo, score, fouls, bonus, timeouts, ball, batting, src, roster };
+}
+
+/**
+ * A team's roster spreadsheet, under its score: link one, pick its sheet, and
+ * see what was read. Graphics linked to the roster (a player's lower third, a
+ * starting lineup) fill in from it, and follow it whenever it's saved.
+ */
+function renderRosterLink(el, side) {
+  const r = (S.rosters || {})[side] || null;
+  const sig = JSON.stringify(r && [r.path, r.sheet, r.sheets, r.error, r.players.length, r.players.filter((p) => p.starter).length, r.readAt]);
+  if (el.dataset.sig === sig) return;
+  el.dataset.sig = sig;
+  const team = side;
+  const pick = () => call('pick_roster', { team }).catch(() => {});
+  if (!r) {
+    el.replaceChildren(h('div', { class: 'row' },
+      h('button', { class: 'btn small', title: 'An Excel workbook or a CSV file with a row for each player', onclick: pick }, 'Link a roster…'),
+      h('span', { class: 'faint small' }, 'For player lower thirds and starting lineups')));
+    return;
+  }
+  const starters = r.players.filter((p) => p.starter).length;
+  const read = r.readAt ? new Date(r.readAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '';
+  el.replaceChildren(
+    h('div', { class: 'row' },
+      h('span', { class: 'dim small' }, 'Roster'),
+      h('button', { class: 'btn small link', title: `${r.path}\nClick to open it`, onclick: () => call('open_roster', { team }).catch(() => {}) }, r.file),
+      r.sheets && r.sheets.length > 1 && h('select', { title: 'The sheet the players come from', onchange: (e) => call('set_roster_sheet', { team, sheet: e.target.value }).catch(() => {}) },
+        r.sheets.map((s) => h('option', { value: s, selected: s === r.sheet }, s))),
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn small', title: 'Link another spreadsheet', onclick: pick }, 'Change…'),
+      h('button', { class: 'btn icon', title: 'Unlink the roster (graphics keep what they say)', onclick: async () => {
+        if (await ask(`Unlink ${r.file}? Graphics linked to it keep what they say now.`, { ok: 'Unlink' })) call('clear_roster', { team }).catch(() => {});
+      } }, '×')),
+    r.error
+      ? h('div', { class: 'small err' }, r.error)
+      : h('div', { class: 'faint small' }, `${r.players.length} player${r.players.length === 1 ? '' : 's'}, ${starters} starter${starters === 1 ? '' : 's'}.${read ? ` Read at ${read}, and again whenever it’s saved.` : ''}`));
 }
 
 /** Football's down, distance, ball on and flag. */
@@ -533,6 +571,7 @@ function updateGame() {
     t.logo.textContent = tc.logo ? '' : '+';
     const f = field(`${side}Score`);
     t.src.textContent = f && f.source === 'reader' ? 'From the scoreboard' : '';
+    renderRosterLink(t.roster, side);
   }
   G.clock.textContent = d.clock;
   G.period.textContent = d.period;

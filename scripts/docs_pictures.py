@@ -10,8 +10,8 @@ preview. Run it from the repository after building the dev server:
     python3 scripts/docs_pictures.py show game  # some of them
 
 It starts the dev server itself (on port 18711) and needs Playwright with
-Chromium (pip install playwright, then playwright install chromium), Pillow
-and segno (for the QR code).
+Chromium (pip install playwright, then playwright install chromium), Pillow,
+segno (for the QR code) and openpyxl (for a roster spreadsheet).
 """
 import base64
 import io
@@ -626,6 +626,51 @@ def pictures_game(browser):
     report(page)
 
 
+def pictures_rosters(browser):
+    """A team's card with its roster spreadsheet linked, and a Player lower third picked from it."""
+    import tempfile
+    import openpyxl
+    book = Path(tempfile.mkdtemp()) / "Hornets basketball.xlsx"
+    wb = openpyxl.Workbook()
+    head = ["#", "Name", "Position", "Grade", "Height", "Stat", "Starter"]
+    sheets = {
+        "Varsity": [
+            (3, "Jordan Smith", "Guard", "Senior", "6'0\"", "14.5 PPG · 4.0 APG", "x"),
+            (11, "Ty Moore", "Guard", "Junior", "5'11\"", "9.0 PPG · 3.5 SPG", "x"),
+            (23, "Cam Ellis", "Forward", "Senior", "6'4\"", "12.0 PPG · 8.5 RPG", "x"),
+            (31, "Drew Patel", "Forward", "Sophomore", "6'2\"", "7.5 PPG · 6.0 RPG", "x"),
+            (44, "Marcus Lee", "Center", "Junior", "6'7\"", "10.0 PPG · 2.5 BPG", "x"),
+            (5, "Eli Brooks", "Guard", "Freshman", "5'9\"", "", ""),
+            (12, "Sam Ortiz", "Forward", "Junior", "6'1\"", "", ""),
+            (20, "Nate Rivera", "Guard", "Sophomore", "5'10\"", "", ""),
+        ],
+        "JV": [(2, "Luke Hart", "Guard", "Sophomore", "5'8\"", "", "x")],
+    }
+    for i, (name, rows) in enumerate(sheets.items()):
+        ws = wb.active if i == 0 else wb.create_sheet()
+        ws.title = name
+        ws.append(head)
+        for r in rows:
+            ws.append(list(r))
+    wb.save(book)
+    invoke("pick_roster", {"team": "home", "path": str(book)})
+    page = open_app(browser, previews={"*": program_png(browser)})
+    tab(page, "game")
+    page.wait_for_timeout(1500)
+    save(shot_png(page.locator(".team").first.screenshot()), "rosters-game.png", colors=256)
+    tab(page, "show")
+    page.locator(".show-lists .card").first.locator("button:text-is('+ Add')").click()
+    page.wait_for_timeout(2500)
+    page.locator(".tpl-card:has(.tpl-name:text-is('Player'))").first.click()
+    page.wait_for_timeout(700)
+    page.locator(".editor .field select").first.select_option(label="23 · Cam Ellis")
+    page.wait_for_timeout(1200)
+    save(shot_png(page.locator(".modal-box").screenshot()), "rosters-editor.png", colors=256)
+    page.keyboard.press("Escape")
+    invoke("clear_roster", {"team": "home"})
+    report(page)
+
+
 def pictures_phone(browser):
     st = invoke("state")
     port = re.search(r":(\d+)/", st["phoneLink"]).group(1)
@@ -1101,6 +1146,7 @@ GROUPS = {
     "show": pictures_show,
     "channels": pictures_channels,
     "game": pictures_game,
+    "rosters": pictures_rosters,
     "phone": pictures_phone,
     "outputs": pictures_outputs,
     "reader": pictures_reader,
