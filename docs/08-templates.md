@@ -4,6 +4,8 @@ These templates come with Quiver. Each one fills in the teams' names, colors, lo
 
 Fields that hold a list take one item per line, like a ticker's items or a lineup's players. Some lines have parts, separated by commas: `23, Jordan Smith, Guard`.
 
+**Player**, **Player spotlight** and **Starting lineup** can also fill themselves in from a team's roster spreadsheet, instead of being typed: see [Rosters from a spreadsheet](02-game-day.md#rosters-from-a-spreadsheet) and [Graphics from a roster](03-running-the-show.md#graphics-from-a-roster).
+
 ## Looks
 
 A *look* is a set of graphics designed to go together. The templates on this page are the standard look. Four more looks each have a scorebug for every sport, a **Name and title** lower third and a **Matchup with score** full screen:
@@ -54,7 +56,7 @@ All of them go on the **Lower third** layer and sit above the scorebug.
 | **Clean** | A quiet name and title for anyone: a name on a dark panel, with a bar in a team color. | Name, Title, Color |
 | **Headline** | A label over a headline, with a line of detail: *Up next*, *Breaking*, *Injury update*. | Label, Headline, Detail (the two teams, unless you type something), Label color |
 | **Name and title** | A name with a title under it, with a stripe in the home team's color. | Name, Title, Stripe color |
-| **Player** | A player, in their team's colors with the team logo: number, name, details and a stat. | Team, Number, Name, Details, Stat |
+| **Player** | A player, in their team's colors with the team logo: number, name, details and a stat. | Team, Number, Name, Details, Stat (or a player from a linked roster) |
 | **Score update** | Both teams and the score in a corner box, with a label: *Halftime*, *Final*, *End of the 1st*. | Label, Label color |
 | **Sponsor** | A sponsor's logo with a message and their website: *Brought to you by*. | Label, Logo, Message, Website or phone, Color |
 | **Two people** | Two names side by side: your broadcast crew, two coaches, two captains. | First name, First role, Second name, Second role, Color |
@@ -69,10 +71,10 @@ All of them go on the **Full screen** layer, in front of everything else. Record
 | --- | --- | --- |
 | **Matchup** | Before the game: the two teams side by side, with their records. | Heading, Where and when, Home record, Away record |
 | **Matchup with score** | During or after the game: the two teams side by side with their logos, the live score between them, and a status line. The status follows the game (*2nd · 4:32*, *End of 2nd* when the clock reaches zero, *Top 5th*) until you type one, like *Halftime* or *Final*; empty it to follow the game again. | Heading, Status (says *From the game* until you type one), Home record, Away record, Where and when |
-| **Player spotlight** | One player, big: photo, number, name, details and up to four stats. Player of the game, senior night. | Team, Photo, Number, Name, Details, Heading, Stats (*number, label*, one a line) |
+| **Player spotlight** | One player, big: photo, number, name, details and up to four stats. Player of the game, senior night. | Team, Photo, Number, Name, Details, Heading, Stats (*number, label*, one a line); the player can come from a linked roster |
 | **Score card** | Both teams and the score, for halftime, the end of a period or the final. | Heading, Note |
 | **Sponsor board** | Thank your sponsors: up to six logos on one screen, with a line for anyone who'd like to join them. | Title, Logos, Line at the bottom, Color |
-| **Starting lineup** | A team's starters: number, name and position, up to 12. | Team, Title, Players (*number, name, position*, one a line) |
+| **Starting lineup** | A team's starters: number, name and position, up to 12. | Team, Title, Players (*number, name, position*, one a line, or a team's starters from a linked roster) |
 | **Starting soon** | Before you start, or for a break: both teams, a heading and a countdown, over the whole picture. | Heading, Line under it, Countdown (count down minutes, count down to a time, or none), Minutes, Until (like 7:00 PM), When it reaches zero, Sponsor logos |
 | **Talking points** | A numbered list that builds one point at a time: keys to the game, notes, a schedule (up to 6). | Title, Points (one a line), Color |
 | **Team stats** | Both teams' numbers side by side, up to 8 stats. | Title, Stats (*name, home, away*, one a line) |

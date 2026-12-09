@@ -399,6 +399,9 @@ pub struct Settings {
     /// "Overlay Relay" when these settings came from it.
     #[serde(deserialize_with = "lenient")]
     pub imported_from: String,
+    /// Each team's roster spreadsheet (this computer's own: it isn't synced).
+    #[serde(deserialize_with = "lenient")]
+    pub rosters: crate::roster::RosterLinks,
 }
 
 impl Default for Settings {
@@ -419,6 +422,7 @@ impl Default for Settings {
             open_at_login: false,
             updates: UpdateSettings::default(),
             imported_from: String::new(),
+            rosters: crate::roster::RosterLinks::default(),
         }
     }
 }
@@ -466,6 +470,7 @@ impl Settings {
             f.normalize();
         }
         self.reader.normalize();
+        self.rosters.normalize();
         if self.phone.port < 1024 {
             self.phone.port = 18120;
         }

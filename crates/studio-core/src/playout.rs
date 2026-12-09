@@ -154,6 +154,14 @@ fn clean_field(s: &str) -> String {
     s.trim().chars().take(4000).collect()
 }
 
+impl Playout {
+    /// Every graphic the show keeps, the copies on air included, to change
+    /// in place (as when a roster fills them in).
+    pub fn graphics_mut(&mut self) -> impl Iterator<Item = &mut Graphic> {
+        self.rundown.iter_mut().chain(self.buttons.iter_mut()).chain(self.live.values_mut().map(|l| &mut l.graphic))
+    }
+}
+
 impl Graphic {
     pub fn scorebug() -> Graphic {
         Graphic {

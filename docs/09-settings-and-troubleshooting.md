@@ -32,7 +32,7 @@ If macOS blocks the update, open **System Settings → Privacy & Security → Ap
 
 ## Moving to another computer
 
-Quit Quiver, copy the whole settings folder to the same place on the other computer, and install the app there. The folder is `~/Library/Application Support/Quiver` on a Mac, and `%APPDATA%\Quiver` on Windows. Everything comes along, including the outputs, teams and logos, the show, your scenes and pictures, and the phone link. Display outputs and cameras may need picking again if the other computer's are different.
+Quit Quiver, copy the whole settings folder to the same place on the other computer, and install the app there. The folder is `~/Library/Application Support/Quiver` on a Mac, and `%APPDATA%\Quiver` on Windows. Everything comes along, including the outputs, teams and logos, the show, your scenes and pictures, and the phone link. Display outputs and cameras may need picking again if the other computer has different ones. [Roster spreadsheets](02-game-day.md#rosters-from-a-spreadsheet) need linking again too, unless they're in the same place on the other computer.
 
 Or sign in to your Artemis AV account on both (a Mac and a PC work too) and turn on sync. The show, your scenes and pictures, and the teams come across, and stay the same on both from then on. Outputs and the phone link stay on each computer. See [Your account and sync](11-account-and-sync.md).
 
@@ -92,6 +92,14 @@ The computer can't make frames fast enough. Close other apps (especially browser
 - Is the camera in focus, steady, and not washed out? Lower the camera's exposure if the digits glow into each other.
 - Glare or something in the way: move the camera.
 - Set a number that keeps misreading to **Buttons** on the Game tab, and click it in by hand.
+
+### A graphic doesn't change when I change the roster
+
+- Save the spreadsheet. Quiver reads it when it's saved, not while you type.
+- Look under the team's score on the Game tab. If the roster couldn't be read, it says why in red (a renamed sheet, or no Name column, say).
+- Is the graphic linked to the roster? In its editor, **Player** (or **Players**) should name the player or the team's starters, not **Type it in**.
+- Numbers saves its own kind of file. Export the roster as an Excel file over the linked one, or keep it in Excel.
+- A player graphic finds its player by number and name, so it keeps up when one of them changes. If you change both in the same save, pick the player again on the rundown.
 
 ### A font looks wrong on air
 

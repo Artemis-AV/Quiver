@@ -165,6 +165,111 @@ function itemLabel(g) {
   return tplName(g.template);
 }
 
+// ---- rosters: graphics linked to a player, or to a team's starters --------------------------
+// (studio_core::roster does the same on the engine's side, and has the last word.)
+
+/** A team's roster as last read, when it has players. */
+function rosterOf(side) {
+  const r = S && S.rosters && S.rosters[side];
+  return r && r.players && r.players.length ? r : null;
+}
+
+/** What a graphic's `roster` field links it to: a player, or a team's starters. */
+function parseLink(s) {
+  const m = /^(home|away):(.*)$/.exec(String(s || '').trim());
+  if (!m) return null;
+  if (m[2] === 'starters') return { side: m[1], starters: true };
+  const i = m[2].indexOf(':');
+  const number = (i < 0 ? m[2] : m[2].slice(0, i)).trim();
+  const name = (i < 0 ? '' : m[2].slice(i + 1)).trim();
+  return number || name ? { side: m[1], number, name } : null;
+}
+
+const playerLink = (side, p) => `${side}:${p.number}:${p.name}`;
+const playerLabel = (p) => `${p.number ? `${p.number} · ` : ''}${p.name}`;
+
+/** The player a link names: the same number and name, then the name, then a number only one player wears. */
+function findPlayer(r, number, name) {
+  const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  const ps = r.players;
+  const both = ps.find((p) => same(p.number, number) && same(p.name, name));
+  if (both) return both;
+  const byName = name.trim() && ps.find((p) => same(p.name, name));
+  if (byName) return byName;
+  const wearing = number.trim() ? ps.filter((p) => same(p.number, number)) : [];
+  return wearing.length === 1 ? wearing[0] : null;
+}
+
+/** The starting lineup's lines from a roster: "number, name, position" ("PG, SG" reads as "PG/SG"). */
+function lineupOf(r) {
+  const pos = (p) => String(p.values.position || '').split(',').map((s) => s.trim()).filter(Boolean).join('/');
+  return r.players.filter((p) => p.starter).slice(0, 12)
+    .map((p) => [p.number, p.name.replace(/,/g, '')].concat(pos(p) ? [pos(p)] : []).join(', '))
+    .join('\n');
+}
+
+/** The fields of a template a roster can fill: its team, and the fields that hold text (never a picture or a color). */
+const rosterIds = (t) => (t.fields || []).filter((f) => ['team', 'text', 'textarea', 'number'].includes(f.type || 'text')).map((f) => f.id);
+
+/** Which of a template's fields a graphic's roster link fills in (so they're not typed). */
+function rosterFilled(t, g) {
+  const link = parseLink(g.fields && g.fields.roster);
+  const ids = rosterIds(t);
+  if (!link) return new Set();
+  const r = rosterOf(link.side);
+  if (link.starters) return new Set(['team', 'players'].filter((k) => ids.includes(k)));
+  if (!r || !findPlayer(r, link.number, link.name)) return new Set();
+  return new Set(['team', ...r.keys].filter((k) => k !== 'roster' && k !== 'starter' && ids.includes(k)));
+}
+
+/** Fill a linked graphic's fields from the roster, the way the engine will. */
+function fillFromRoster(g, t) {
+  const link = parseLink(g.fields.roster);
+  const r = link && rosterOf(link.side);
+  if (!r) return;
+  const ids = rosterIds(t);
+  if (ids.includes('team')) g.fields.team = link.side;
+  if (link.starters) {
+    if (ids.includes('players')) g.fields.players = lineupOf(r);
+    return;
+  }
+  const p = findPlayer(r, link.number, link.name);
+  if (!p) return;
+  g.fields.roster = playerLink(link.side, p);
+  for (const k of r.keys) {
+    if (k !== 'roster' && k !== 'team' && k !== 'starter' && ids.includes(k)) g.fields[k] = p.values[k] || '';
+  }
+}
+
+/** A team's name, for the roster pickers. */
+const teamName = (side) => (S.scoreboard.config.teams[side] || {}).name || (side === 'home' ? 'Home' : 'Away');
+
+/** The rundown row's player picker, for a graphic linked to a player: picking one saves the graphic and cues it. */
+function rowPlayerPick(g) {
+  const link = parseLink(g.fields && g.fields.roster);
+  const t = TPL[g.template];
+  const r = link && !link.starters && rosterOf(link.side);
+  if (!r || !t) return null;
+  const cur = findPlayer(r, link.number, link.name);
+  const stop = (e) => e.stopPropagation();
+  return h('select', {
+    class: 'rplayer', title: `${teamName(link.side)} roster: pick a player to put them in this graphic and cue it`,
+    onclick: stop, ondblclick: stop, onmousedown: stop,
+    onchange: (e) => {
+      const p = r.players[Number(e.target.value)];
+      e.target.blur(); // Space and Enter go back to running the show
+      if (!p) return;
+      const item = structuredClone(g);
+      item.fields.roster = playerLink(link.side, p);
+      fillFromRoster(item, t);
+      showAct({ type: 'save', item, list: listOf(g) });
+      showAct({ type: 'cue', item: g.id }, g.id);
+    },
+  },
+  cur ? null : h('option', { value: '', selected: true }, `${link.number ? `${link.number} · ` : ''}${link.name} (not on the roster)`),
+  r.players.map((p, i) => h('option', { value: String(i), selected: p === cur }, playerLabel(p))));
+}
+
 const allItems = () => [showState().scorebug, ...showState().rundown, ...showState().buttons].filter(Boolean);
 const findItem = (id) => allItems().find((g) => g.id === id);
 
@@ -324,7 +429,8 @@ function updateShow() {
   const chans = channelsInUse().map((c) => [c, outputsOn(c)]);
   if (!chans.some(([c]) => c === pgmChannel)) viewChannel(1);
   if (sig('preview', [st.cue, findItem(st.cue), chans])) renderPreview();
-  if (sig('rundown', [st.rundown, st.cue, st.live, chans])) renderRundown();
+  const rosters = ['home', 'away'].map((s) => { const r = rosterOf(s); return r && [r.file, r.sheet, r.players.map(playerLabel)]; });
+  if (sig('rundown', [st.rundown, st.cue, st.live, chans, rosters])) renderRundown();
   if (sig('buttons', [st.scorebug, st.buttons, st.live, st.cue, chans])) renderButtons();
   if (sig('strip', [st.live, st.layers, chans, pgmChannel])) renderStrip();
   if (sig('pgm', [st.live, chans, pgmChannel])) renderPgmHead();
@@ -355,7 +461,7 @@ function renderRundown() {
       title: 'Click to put it next; double-click to take it now',
     },
     h('span', { class: 'rnum take-id', title: `Take ID ${g.take}: type it and press Enter to recall it` }, String(g.take || i + 1)),
-    h('span', { class: 'rname' }, itemLabel(g), h('span', { class: 'faint small' }, ` ${tplName(g.template)}`)),
+    h('span', { class: 'rname' }, itemLabel(g), h('span', { class: 'faint small' }, ` ${tplName(g.template)}`), rowPlayerPick(g)),
     h('span', { class: 'rwhere' }, multi && chanTag(chanOf(g)), on ? h('span', { class: 'badge live' }, 'ON AIR') : h('span', { class: 'faint small' }, layerName(g.layer))),
     h('span', { class: 'ractions' },
       h('button', { class: 'btn icon', title: 'Up', disabled: i === 0, onclick: (e) => { e.stopPropagation(); showAct({ type: 'move', item: g.id, to: i - 1 }); } }, '↑'),
@@ -634,7 +740,8 @@ function renderEditor() {
       h('span', { class: 'row' },
         h('input', { type: 'number', min: 1, max: 99999, value: g.take || '', placeholder: 'Auto', title: 'Leave it empty for the next free number', onchange: (e) => { g.take = Math.max(0, Math.min(99999, Math.round(Number(e.target.value) || 0))); } }),
         h('span', { class: 'faint small' }, 'Type it on the Show tab and press Enter to cue it'))),
-    ...(t.fields || []).map((f) => fieldInput(f, g, changed)),
+    rosterField(t, g, changed),
+    ...(t.fields || []).map((f) => fieldInput(f, g, changed, rosterFilled(t, g).has(f.id))),
     h('h3', {}, 'On air'),
     channelField(g),
     h('div', { class: 'field' }, h('label', {}, 'Layer'),
@@ -756,8 +863,61 @@ function renderPicker() {
   for (const { thumb, t } of cards.values()) ed.thumbs.push(OGFX.still(thumb, t, { fields: defaultsFor(t) }, gfxContext, { media: mediaUrl }));
 }
 
-/** A form control for one of a template's fields. */
-function fieldInput(f, g, changed) {
+/**
+ * The editor's roster link: for a player graphic, which player it shows; for a
+ * starting lineup, which team's starters. Linked fields fill in from the
+ * team's roster spreadsheet (linked on the Game tab) and change when it does.
+ */
+function rosterField(t, g, changed) {
+  const ids = (t.fields || []).map((f) => f.id);
+  const forPlayer = ids.includes('number') && ids.includes('name');
+  const forLineup = ids.includes('players');
+  if (!forPlayer && !forLineup) return null;
+  const link = parseLink(g.fields.roster);
+  const sides = ['home', 'away'].filter((s) => rosterOf(s));
+  const label = h('label', {}, forPlayer ? 'Player' : 'Players');
+  if (!sides.length && !link) {
+    return h('div', { class: 'field' }, label, h('div', { class: 'faint small' }, 'Link a team’s roster spreadsheet on the Game tab to fill this in from it.'));
+  }
+  const pick = (v) => {
+    if (!v) delete g.fields.roster;
+    else {
+      g.fields.roster = v;
+      fillFromRoster(g, t);
+    }
+    changed();
+    renderEditor();
+  };
+  const help = h('div', { class: 'help' });
+  let control;
+  if (forPlayer) {
+    const r = link && !link.starters && rosterOf(link.side);
+    const cur = r && findPlayer(r, link.number, link.name);
+    const missing = link && !link.starters && !cur;
+    control = h('select', { style: { width: '100%' }, onchange: (e) => pick(e.target.value) },
+      h('option', { value: '' }, 'Type it in'),
+      missing && h('option', { value: g.fields.roster, selected: true }, `${link.number ? `${link.number} · ` : ''}${link.name} (not on the roster)`),
+      sides.map((s) => {
+        const ro = rosterOf(s);
+        return h('optgroup', { label: `${teamName(s)}: ${ro.file}${ro.sheet ? `, ${ro.sheet}` : ''}` },
+          ro.players.map((p) => h('option', { value: playerLink(s, p), selected: !!cur && link.side === s && p === cur }, playerLabel(p))));
+      }));
+    if (missing) help.textContent = rosterOf(link.side) ? 'This player isn’t on the roster now, so the graphic keeps what it last said.' : `${teamName(link.side)} has no roster linked, so the graphic keeps what it last said.`;
+  } else {
+    const r = link && link.starters && rosterOf(link.side);
+    control = h('select', { style: { width: '100%' }, onchange: (e) => pick(e.target.value) },
+      h('option', { value: '' }, 'Type them in'),
+      link && link.starters && !r && h('option', { value: g.fields.roster, selected: true }, `${teamName(link.side)}’s starters (no roster linked)`),
+      sides.map((s) => h('option', { value: `${s}:starters`, selected: !!link && link.starters && link.side === s }, `${teamName(s)}’s starters, from the roster`)));
+    if (r && !r.players.some((p) => p.starter)) help.textContent = `No one is marked in a Starter column of ${r.file}${r.sheet ? ` (${r.sheet})` : ''}, so the lineup is empty. Mark the starters with an x.`;
+    else if (r) help.textContent = 'The players marked in the Starter column, in the spreadsheet’s order.';
+  }
+  help.hidden = !help.textContent;
+  return h('div', { class: 'field' }, label, h('div', {}, control, help));
+}
+
+/** A form control for one of a template's fields (`locked`: filled in from the roster). */
+function fieldInput(f, g, changed, locked) {
   const value = () => g.fields[f.id] ?? '';
   const set = (v) => {
     if (v === '' || v === null || v === undefined) delete g.fields[f.id];
@@ -819,7 +979,14 @@ function fieldInput(f, g, changed) {
     default:
       control = h('input', { type: 'text', value: value(), placeholder: bound ? 'From the game' : '', oninput: (e) => set(e.target.value) });
   }
-  return h('div', { class: 'field tfield' }, h('label', {}, f.label || f.id), control);
+  if (locked) {
+    // From the roster: shown, not typed (the spreadsheet changes it).
+    const shown = f.type === 'team' ? teamName(value() || 'home') : value();
+    control = f.type === 'textarea'
+      ? h('textarea', { rows: 4, value: shown, disabled: true, title: 'From the roster: change it in the spreadsheet' })
+      : h('input', { type: 'text', value: shown, disabled: true, title: 'From the roster: change it in the spreadsheet' });
+  }
+  return h('div', { class: `field tfield${locked ? ' from-roster' : ''}` }, h('label', {}, f.label || f.id), control);
 }
 
 /** Open a template in the designer. */

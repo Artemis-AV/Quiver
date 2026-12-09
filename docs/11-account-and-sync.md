@@ -23,7 +23,7 @@ Sync stays off until you turn it on, on each computer. Turn on **Sync this Mac w
 - **Graphics, templates and pictures**: the rundown and the buttons (what each graphic says, its Take ID, its channel and layer), the scorebug's settings, every scene you've made or changed in the designer, and the pictures your graphics use.
 - **Teams, logos and the scorebug's look**: the teams' names, colors and logos, the sport, the caption, where the scorebug sits and how big it is, what it shows (fouls, the shot clock), and the game's rules (period length, the bonus, timeouts).
 
-Some things always stay on each computer: the outputs (and their stream keys), the phone link, the scoreboard reader, and the game itself, which is the score, the clock and what's on air.
+Some things always stay on each computer: the outputs (and their stream keys), the phone link, the scoreboard reader, the [roster spreadsheets](02-game-day.md#rosters-from-a-spreadsheet) linked to the teams, and the game itself, which is the score, the clock and what's on air.
 
 **Two computers at two games at once?** Untick **Teams, logos and the scorebug's look** on one of them, so each keeps its own teams. They can still share graphics.
 

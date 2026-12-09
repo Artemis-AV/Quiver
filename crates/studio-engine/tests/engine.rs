@@ -392,3 +392,83 @@ fn imports_overlay_relay_once() {
     assert!(again.take_notices().is_empty());
     again.shutdown();
 }
+
+/// Rosters: a team linked to a spreadsheet, a lower third linked to a player
+/// in it and a lineup linked to its starters, which follow the spreadsheet
+/// whenever it's saved (on air too), and another sheet for the next game.
+#[test]
+fn graphics_follow_a_roster_spreadsheet() {
+    use studio_core::roster::RosterLink;
+    let dir = tmp("roster");
+    std::fs::write(dir.join("settings.json"), json!({ "feeds": [], "phone": { "enabled": false } }).to_string()).unwrap();
+    let studio = Studio::start(Arc::new(SoftPlatform), Paths::at(&dir.join("data")), "2.0.0");
+    let csv = dir.join("hornets.csv");
+    std::fs::write(&csv, "#,Name,Position,Grade,Stat,Starter\n1,Jordan Smith,G,Senior,8.5 PPG,x\n2,Riley Moore,F,Sophomore,,\n15,Morgan Hayes,C,Junior,6 REB,x\n").unwrap();
+    studio.set_roster(Side::Home, RosterLink { path: csv.to_string_lossy().to_string(), sheet: String::new() }).unwrap();
+    let state = studio.state();
+    let home = &state["rosters"]["home"];
+    assert_eq!(home["file"], "hornets.csv");
+    assert_eq!(home["players"].as_array().unwrap().len(), 3);
+    assert!(home["error"].is_null(), "{home}");
+    assert!(state["rosters"]["away"].is_null());
+    // The roster link is this computer's own setting.
+    assert_eq!(studio.settings().rosters.home.path, csv.to_string_lossy());
+
+    let save = |template: &str, layer: &str, fields: Value| {
+        let g: Graphic = serde_json::from_value(json!({ "template": template, "layer": layer, "channel": 2, "fields": fields })).unwrap();
+        let id = g.id.clone();
+        studio.show(&PlayoutAction::Save { item: g, list: "rundown".into() }).unwrap();
+        let rundown = studio.state()["show"]["rundown"].as_array().unwrap().clone();
+        if id.is_empty() { rundown.last().unwrap()["id"].as_str().unwrap().to_string() } else { id }
+    };
+    let field = |id: &str, f: &str| -> String {
+        let s = studio.state();
+        let g = s["show"]["rundown"].as_array().unwrap().iter().find(|g| g["id"] == id).unwrap().clone();
+        g["fields"][f].as_str().unwrap_or("").to_string()
+    };
+    // Saved with only the link, the lower third fills in from the roster.
+    let l3 = save("lower-third-player", "lower-third", json!({ "roster": "home:1:Jordan Smith", "team": "away" }));
+    assert_eq!(field(&l3, "name"), "Jordan Smith");
+    assert_eq!(field(&l3, "number"), "1");
+    assert_eq!(field(&l3, "details"), "Senior · G");
+    assert_eq!(field(&l3, "stat"), "8.5 PPG");
+    assert_eq!(field(&l3, "team"), "home");
+    let lineup = save("fullscreen-lineup", "fullscreen", json!({ "roster": "home:starters", "title": "Hornets starters" }));
+    assert_eq!(field(&lineup, "players"), "1, Jordan Smith, G\n15, Morgan Hayes, C");
+    assert_eq!(field(&lineup, "title"), "Hornets starters", "fields the roster doesn't have are left as typed");
+
+    // On air on CG 2.
+    studio.show(&PlayoutAction::Take { item: l3.clone(), stay: true }).unwrap();
+    let on_air = |studio: &Studio| studio.settings().playout.live.get("2:lower-third").and_then(|l| l.graphic.fields.get("stat").cloned()).unwrap_or_default();
+    assert_eq!(on_air(&studio), "8.5 PPG");
+
+    // The spreadsheet is saved with a new stat and new starters: the graphics
+    // follow within a couple of seconds, the one on air included.
+    std::thread::sleep(Duration::from_millis(1100)); // a new modified time, on file systems that keep whole seconds
+    std::fs::write(&csv, "#,Name,Position,Grade,Stat,Starter\n1,Jordan Smith,G,Senior,11 PTS TONIGHT,x\n2,Riley Moore,F,Sophomore,,x\n15,Morgan Hayes,C,Junior,6 REB,\n").unwrap();
+    assert!(wait_for(5, || field(&l3, "stat") == "11 PTS TONIGHT"), "the rundown graphic follows the spreadsheet");
+    assert!(wait_for(2, || on_air(&studio) == "11 PTS TONIGHT"), "and so does the one on air");
+    assert!(wait_for(2, || field(&lineup, "players") == "1, Jordan Smith, G\n2, Riley Moore, F"));
+
+    // A broken save keeps the last good roster, and says what's wrong.
+    std::thread::sleep(Duration::from_millis(1100));
+    std::fs::write(&csv, "Position,Grade\nG,Senior\n").unwrap();
+    assert!(wait_for(5, || studio.state()["rosters"]["home"]["error"].as_str().is_some_and(|e| e.contains("Name"))));
+    assert_eq!(field(&l3, "stat"), "11 PTS TONIGHT");
+
+    // The next game: the boys' sheet of a workbook. The lineup follows; the
+    // lower third's player isn't on it, so it keeps what it said.
+    let book = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../studio-core/tests/data/rosters.xlsx");
+    studio.set_roster(Side::Home, RosterLink { path: book.to_string_lossy().to_string(), sheet: "Boys".into() }).unwrap();
+    let state = studio.state();
+    assert_eq!(state["rosters"]["home"]["sheet"], "Boys");
+    assert_eq!(state["rosters"]["home"]["sheets"], json!(["Girls", "Boys"]));
+    assert_eq!(field(&lineup, "players"), "", "no one is marked as a starter on that sheet");
+    assert_eq!(field(&l3, "name"), "Jordan Smith");
+
+    // Unlinked: graphics keep what they say.
+    studio.set_roster(Side::Home, RosterLink::default()).unwrap();
+    assert!(studio.state()["rosters"]["home"].is_null());
+    assert_eq!(field(&l3, "name"), "Jordan Smith");
+    studio.shutdown();
+}

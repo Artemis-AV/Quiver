@@ -12,6 +12,7 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use studio_core::playout::{Graphic, PlayoutAction};
+use studio_core::roster::RosterLink;
 use studio_core::{Action, Side};
 use studio_engine::soft::SoftPlatform;
 use studio_engine::{Paths, Studio};
@@ -50,6 +51,14 @@ async fn file(Path(path): Path<String>) -> Response {
     match std::fs::read(ui_dir().join(&path)) {
         Ok(b) => ([(header::CONTENT_TYPE, kind)], b).into_response(),
         Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+fn side(args: &Value) -> Side {
+    if args["team"] == "away" {
+        Side::Away
+    } else {
+        Side::Home
     }
 }
 
@@ -102,6 +111,28 @@ async fn invoke(State(s): State<Arc<Studio>>, Path(cmd): Path<String>, Json(args
                 Value::Null
             }
             "pick_media" => json!([]),
+            // No file dialog here: the roster comes from QUIVER_UI_ROSTER, or
+            // the path passed in.
+            "pick_roster" => {
+                let path = args["path"].as_str().map(str::to_string).or_else(|| std::env::var("QUIVER_UI_ROSTER").ok()).unwrap_or_default();
+                if path.is_empty() {
+                    json!(false)
+                } else {
+                    s.set_roster(side(&args), RosterLink { path, sheet: String::new() }).map_err(e)?;
+                    json!(true)
+                }
+            }
+            "set_roster_sheet" => {
+                let side = side(&args);
+                let path = s.roster_path(side).map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+                s.set_roster(side, RosterLink { path, sheet: args["sheet"].as_str().unwrap_or("").to_string() }).map_err(e)?;
+                Value::Null
+            }
+            "clear_roster" => {
+                s.set_roster(side(&args), RosterLink::default()).map_err(e)?;
+                Value::Null
+            }
+            "open_roster" => Value::Null,
             // The account: signing in goes to QUIVER_ACCOUNT_SERVER (a website
             // running on this machine, say) when it's set.
             "account_sign_in" => s.account.sign_in().map_err(e)?,

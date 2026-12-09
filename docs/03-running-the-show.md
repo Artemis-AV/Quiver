@@ -102,6 +102,7 @@ The boxes in the editor:
 
 - **Name in the rundown** (or **Name on the button**): what the rundown or button calls it. Leave it empty and it uses the graphic's own text (the name on a lower third, say).
 - **Take ID**: its number. Leave it empty for the next free number.
+- **Player** or **Players**, on the templates that can fill in from a team's roster: pick a player, or a team's starters, from a linked spreadsheet (see [Graphics from a roster](#graphics-from-a-roster)).
 - Then the template's own **fields**: the blanks it has for you to fill in. What they look like depends on the field:
   - A box for a line of text, or a bigger box for **several lines** (a ticker's items, a lineup's players: one per line).
   - A number.
@@ -130,6 +131,19 @@ Click **✎** on its row or button (or cue it and press **E**). Change what you 
 - **Remove** deletes the graphic from the show (it asks first). The scorebug can't be removed.
 
 **⌘Return** (**Ctrl+Enter** on Windows) saves from any box, and **Esc** closes the editor without saving.
+
+## Graphics from a roster
+
+Once a team has a [roster linked](02-game-day.md#rosters-from-a-spreadsheet) on the Game tab, three templates can take its players from the spreadsheet, so you don't type them:
+
+- **Player** (a lower third) and **Player spotlight** (a full screen): in the editor, the **Player** menu lists both teams' players. Pick one, and the team, number, name, details and stat fill in from that player's row. Those boxes turn dim, with a dashed outline, because the spreadsheet decides what they say. **Type it in** goes back to typing.
+- **Starting lineup**: in the editor, the **Players** menu has each team's *starters, from the roster*, which are the players with an **x** in the Starter column, in the spreadsheet's order (up to 12).
+
+![A Player lower third with its player picked from the roster](images/rosters-editor.png)
+
+On the rundown, a Player graphic picked from a roster has a menu of that team's players on its row. Pick a player, and the graphic changes to them and is cued, so **Enter** or **Space** puts them on air. One Player lower third for each team covers the whole roster: pick, take, and pick the next.
+
+Linked graphics follow the spreadsheet. Save it with a new stat, a fixed name or different starters, and they change within a second, on the rundown and on air. A player who's taken off the roster keeps what the graphic last said, and so do graphics whose team has no roster linked; the editor says so.
 
 ## Take IDs and the keyboard
 
