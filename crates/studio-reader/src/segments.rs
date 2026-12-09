@@ -7,7 +7,7 @@
 //! e   c
 //!  ddd
 
-use crate::image::{border_level, close, deslant, invert, open, otsu, percentile, threshold, Gray, Mask};
+use crate::image::{border_level, both, close, deslant, dilate, invert, open, otsu, otsu3, percentile, threshold, Gray, Mask};
 
 /// Bits a b c d e f g, a as the highest.
 const PATTERNS: [(u8, char); 14] = [
@@ -90,12 +90,54 @@ impl Prepared {
         self.hi.saturating_sub(self.lo)
     }
 
-    fn mask(&self) -> Mask {
+    /// The usual level between lit and unlit.
+    fn level(&self) -> u8 {
         let range = self.contrast() as f32;
         let floor = self.lo as f32 + range * 0.33;
         let ceiling = self.lo as f32 + range * 0.5;
-        let t = (otsu(&self.g) as f32).clamp(floor, ceiling) as u8;
-        open(&threshold(&self.g, t), 1)
+        (otsu(&self.g) as f32).clamp(floor, ceiling) as u8
+    }
+
+    /// The level for a board whose LEDs bloom: on camera, bright LEDs that
+    /// overexpose spread a glow around them, often brighter than the usual
+    /// level, which thickens the segments, lights unlit ones beside them and
+    /// fills the gaps between digits. When the crop has saturated cores with
+    /// a lot of glow around them, cut between the glow and the cores. `None`
+    /// when there's no bloom to cut away.
+    fn bloom_level(&self) -> Option<u8> {
+        if self.hi < 225 {
+            return None; // nothing saturated: no glow to speak of
+        }
+        let range = self.contrast() as f32;
+        let l = otsu3(&self.g);
+        let (glow, core) = (l.weight[1], l.weight[2]);
+        let core_mean = l.mean[2] as f32;
+        let glow_mean = l.mean[1] as f32;
+        let lo = self.lo as f32;
+        // Glow is plentiful (at least half as much as the cores) and dim
+        // (well under halfway up), unlike the thin, mid-grey edges of sharp
+        // segments or bulbs.
+        let bloom =
+            core > 0.004 && glow >= core * 0.5 && core_mean >= lo + range * 0.75 && glow_mean > lo + range * 0.2 && glow_mean <= lo + range * 0.47;
+        let t = l.high.saturating_sub(1);
+        (bloom && t > self.level()).then_some(t)
+    }
+
+    /// What's lit at level `t`, keeping only what lies close to something
+    /// truly bright. Unlit segments that a neighbour's glow lifts over the
+    /// level (light bleeding into the next digit) have nothing that bright
+    /// in them, so they drop out; a lit segment keeps its own soft edges.
+    fn mask_at(&self, t: u8) -> Mask {
+        let lit = open(&threshold(&self.g, t), 1);
+        let strong = (self.lo as f32 + self.contrast() as f32 * 0.62) as u8;
+        if strong <= t {
+            return lit;
+        }
+        both(&lit, &dilate(&threshold(&self.g, strong), (self.g.h / 25).max(2)))
+    }
+
+    fn mask(&self) -> Mask {
+        self.mask_at(self.level())
     }
 
     /// Read the digits. `reference` is the contrast of the brightest box on
@@ -106,7 +148,13 @@ impl Prepared {
         if contrast < MIN_CONTRAST || dim {
             return Some(Reading::blank());
         }
-        let m = self.mask();
+        // A board that blooms and can't be read at the usual level is read
+        // again at its LEDs' cores.
+        self.read_at(self.level()).or_else(|| self.bloom_level().and_then(|t| self.read_at(t)))
+    }
+
+    fn read_at(&self, t: u8) -> Option<Reading> {
+        let m = self.mask_at(t);
         let Some((y0, y1)) = rows_lit(&m) else { return Some(Reading::blank()) };
         if (y1 - y0) * 5 < m.h {
             return Some(Reading::blank()); // a speck or a reflection
@@ -122,13 +170,14 @@ impl Prepared {
     /// The mask and column kinds as text, for working out a misread.
     #[doc(hidden)]
     pub fn explain(&self) -> String {
-        let m = self.mask();
+        let t = self.bloom_level().unwrap_or_else(|| self.level());
+        let m = self.mask_at(t);
         let Some((y0, y1)) = rows_lit(&m) else { return "nothing lit".into() };
         let r = close_radius(y1 - y0);
         let m = close(&m, r);
         let Some((y0, y1)) = rows_lit(&m) else { return "nothing lit".into() };
         let h = (y1 - y0) as f32;
-        let mut out = format!("lo {} hi {} rows {y0}..{y1} close {r}\n", self.lo, self.hi);
+        let mut out = format!("lo {} hi {} level {} (usual {}) rows {y0}..{y1} close {r}\n", self.lo, self.hi, t, self.level());
         for y in 0..m.h {
             out.extend((0..m.w).map(|x| if m.get(x, y) { '#' } else { '.' }));
             out.push('\n');
@@ -276,10 +325,17 @@ fn read_mask(m: &Mask, y0: usize, y1: usize) -> Option<Reading> {
 
     let runs = column_runs(m, y0, y1, h);
 
-    // The width of a whole digit, from the wide runs (or the usual proportions).
-    let mut wide: Vec<f32> = runs.iter().filter(|r| r.kind == Col::Digit).map(|r| (r.x1 - r.x0) as f32).filter(|w| *w > h * 0.3).collect();
-    wide.sort_by(|a, b| a.total_cmp(b));
-    let digit_w = wide.get(wide.len() / 2).copied().filter(|w| (h * 0.3..=h * 0.75).contains(w)).unwrap_or(h * 0.55);
+    // The width of a whole digit: the widest run that's a single digit (a 3
+    // is a little narrower, with no left-hand segments), or the usual
+    // proportions. Runs of two digits, or of a digit with a one stuck to it,
+    // are too wide to count.
+    let digit_w = runs
+        .iter()
+        .filter(|r| r.kind == Col::Digit)
+        .map(|r| (r.x1 - r.x0) as f32)
+        .filter(|w| (h * 0.3..=h * 0.75).contains(w))
+        .fold(None, |m: Option<f32>, w| Some(m.map_or(w, |m| m.max(w))))
+        .unwrap_or(h * 0.55);
 
     let mut text = String::new();
     let mut confidence = 1.0f32;
@@ -291,6 +347,23 @@ fn read_mask(m: &Mask, y0: usize, y1: usize) -> Option<Reading> {
             }
             continue;
         }
+        // A one stuck to the left of a whole digit, with the glow (or a board
+        // that sets its hundreds one close) filling the gap between them: the
+        // hundreds of a score of 100 or more, or a one in the tens. The run is
+        // too wide for one digit and too narrow for two.
+        let ratio = w / digit_w;
+        if (1.25..1.75).contains(&ratio) {
+            let cut = run.x1 as f32 - digit_w;
+            if is_one(m, run.x0 as f32, cut - digit_w * 0.15, y0 as f32, h) {
+                if let (Some(c), conf) = read_cell(m, cut, digit_w, y0 as f32, h) {
+                    if conf >= 1.0 {
+                        text.push('1');
+                        text.push(c);
+                        continue;
+                    }
+                }
+            }
+        }
         // Possibly several digits run together (no visible gap between them).
         let n = ((w / digit_w).round() as usize).clamp(1, 6);
         // A digit's right edge is always lit (segment b or c), but its left
@@ -298,30 +371,60 @@ fn read_mask(m: &Mask, y0: usize, y1: usize) -> Option<Reading> {
         let (start, cell_w) = if n == 1 { (run.x1 as f32 - w.max(digit_w), w.max(digit_w)) } else { (run.x0 as f32, w / n as f32) };
         for i in 0..n {
             let cx0 = start + i as f32 * cell_w;
-            let s = |fx0: f32, fy0: f32, fx1: f32, fy1: f32| m.fill(cx0 + fx0 * cell_w, y0 as f32 + fy0 * h, cx0 + fx1 * cell_w, y0 as f32 + fy1 * h);
-            let fills = [
-                s(0.3, 0.0, 0.7, 0.16),   // a
-                s(0.72, 0.14, 1.0, 0.42), // b
-                s(0.72, 0.58, 1.0, 0.86), // c
-                s(0.3, 0.84, 0.7, 1.0),   // d
-                s(0.0, 0.58, 0.28, 0.86), // e
-                s(0.0, 0.14, 0.28, 0.42), // f
-                s(0.3, 0.42, 0.7, 0.58),  // g
-            ];
-            let max = fills.iter().cloned().fold(0.0f32, f32::max);
-            let mut bits = 0u8;
-            for (k, f) in fills.iter().enumerate() {
-                if *f > 0.25 && *f > max * 0.4 {
-                    bits |= 1 << (6 - k);
-                }
-            }
-            let (c, conf) = classify(bits);
+            let (c, conf) = read_cell(m, cx0, cell_w, y0 as f32, h);
             text.push(c?);
             confidence = confidence.min(conf);
         }
     }
     let text = text.trim_matches(|c| c == ':' || c == '.').to_string();
     Some(Reading { text, confidence })
+}
+
+/// Is there a one (a bar down both halves of the digit) between x0 and x1?
+fn is_one(m: &Mask, x0: f32, x1: f32, top: f32, h: f32) -> bool {
+    if x1 - x0 < 1.0 {
+        return false;
+    }
+    let half = |fy0: f32, fy1: f32| {
+        ((x0.floor() as usize)..(x1.ceil() as usize)).map(|x| m.fill(x as f32, top + fy0 * h, x as f32 + 1.0, top + fy1 * h)).fold(0.0, f32::max)
+    };
+    half(0.12, 0.45) >= 0.7 && half(0.55, 0.88) >= 0.7
+}
+
+/// Read one digit cell by which of its seven segments are lit.
+///
+/// A segment counts as lit when a line along it is mostly lit: the best row
+/// across a bar for a, g and d, the best column down it for b, c, e and f.
+/// That holds for thin strokes (a single row of LEDs) and for thick ones
+/// alike, where a share of the segment's whole area doesn't.
+fn read_cell(m: &Mask, cx0: f32, cell_w: f32, top: f32, h: f32) -> (Option<char>, f32) {
+    let across = |fx0: f32, fx1: f32, fy0: f32, fy1: f32| -> f32 {
+        let (x0, x1) = (cx0 + fx0 * cell_w, cx0 + fx1 * cell_w);
+        let (y0, y1) = ((top + fy0 * h).floor() as isize, (top + fy1 * h).ceil() as isize);
+        (y0.max(0)..y1.max(0)).map(|y| m.fill(x0, y as f32, x1, y as f32 + 1.0)).fold(0.0, f32::max)
+    };
+    let down = |fx0: f32, fx1: f32, fy0: f32, fy1: f32| -> f32 {
+        let (y0, y1) = (top + fy0 * h, top + fy1 * h);
+        let (x0, x1) = ((cx0 + fx0 * cell_w).floor() as isize, (cx0 + fx1 * cell_w).ceil() as isize);
+        (x0.max(0)..x1.max(0)).map(|x| m.fill(x as f32, y0, x as f32 + 1.0, y1)).fold(0.0, f32::max)
+    };
+    let lines = [
+        across(0.3, 0.7, 0.0, 0.2),  // a
+        down(0.62, 1.0, 0.14, 0.42), // b
+        down(0.62, 1.0, 0.58, 0.86), // c
+        across(0.3, 0.7, 0.8, 1.0),  // d
+        down(0.0, 0.38, 0.58, 0.86), // e
+        down(0.0, 0.38, 0.14, 0.42), // f
+        across(0.3, 0.7, 0.4, 0.6),  // g
+    ];
+    let max = lines.iter().cloned().fold(0.0f32, f32::max);
+    let mut bits = 0u8;
+    for (k, f) in lines.iter().enumerate() {
+        if *f >= 0.6 && *f >= max * 0.6 {
+            bits |= 1 << (6 - k);
+        }
+    }
+    classify(bits)
 }
 
 /// A narrow run: a one, a colon, a decimal point, or a sliver that doesn't

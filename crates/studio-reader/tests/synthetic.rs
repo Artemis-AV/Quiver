@@ -357,3 +357,82 @@ fn sweep() {
     }
     assert!(wrong.is_empty(), "{} of {total} misread", wrong.len());
 }
+
+/// A board of LED dots that glows on camera, like a gym's scoreboard shot with
+/// the exposure up: lit LEDs bloom past their segments and into the gaps
+/// between digits, the unlit dots still show, and the hundreds one sits close
+/// to the tens digit.
+fn glowing_board(score: &str, h: f32, glow: usize, strength: f32) -> Board {
+    let (w, ht) = (1280usize, 720usize);
+    let mut pm = Pixmap::new(w as u32, ht as u32).unwrap();
+    pm.fill(Color::from_rgba8(40, 30, 60, 255));
+    let st = Style { lit: (255, 150, 140), ghost: Some((95, 45, 50)), bulbs: true, slant: 0.0 };
+    let (x, y) = (200.0, 200.0);
+    // Two full digits, right-aligned; a hundreds one (just segments b and c)
+    // set 0.14 of the digit height left of the tens.
+    let digits: Vec<char> = score.chars().collect();
+    let (hundreds, rest) = if digits.len() == 3 { (digits[0] == '1', &digits[1..]) } else { (false, &digits[..]) };
+    let tens_x = x + 0.25 * h;
+    let r = segment_rects(tens_x - 0.14 * h - 0.55 * h, y, h);
+    for (i, seg) in r.iter().enumerate() {
+        let colour = if hundreds && (i == 1 || i == 2) {
+            Some(st.lit)
+        } else if i == 1 || i == 2 {
+            st.ghost
+        } else {
+            None
+        };
+        if let Some(c) = colour {
+            fill_seg(&mut pm, *seg, c, st, y, h);
+        }
+    }
+    let two: String = if rest.len() == 1 { format!(" {}", rest[0]) } else { rest.iter().collect() };
+    for (k, ch) in two.chars().enumerate() {
+        draw(&mut pm, &ch.to_string(), tens_x + k as f32 * 0.75 * h, y, h, if ch == ' ' { Style { lit: st.ghost.unwrap(), ..st } } else { st });
+        if ch == ' ' {
+            draw(&mut pm, "8", tens_x + k as f32 * 0.75 * h, y, h, Style { lit: st.ghost.unwrap(), ..st });
+        }
+    }
+    // The glow: a wide blur of the picture added back on top, saturating.
+    let sharp = pm.data().to_vec();
+    let halo = camera(&pm, glow, 0, 1);
+    let mut data = vec![255u8; w * ht * 4];
+    for i in 0..data.len() {
+        if i % 4 == 3 {
+            continue;
+        }
+        // Red glows most, as red LEDs do on camera.
+        let k = if i % 4 == 0 { strength * 1.4 } else { strength * 0.35 };
+        data[i] = (sharp[i] as f32 + (halo[i] as f32 - 40.0).max(0.0) * k).min(255.0) as u8;
+    }
+    // A little softness and noise from the camera.
+    let mut soft = Pixmap::new(w as u32, ht as u32).unwrap();
+    soft.data_mut().copy_from_slice(&data);
+    Board { data: camera(&soft, 1, 6, 3), w, h: ht }
+}
+
+#[test]
+fn glowing_leds_and_the_hundreds_one() {
+    let h = 120.0;
+    // The box: from left of the hundreds one to past the ones digit.
+    let bx = (200.0 + 0.25 * h - 0.14 * h - 0.55 * h + 0.3 * h, 200.0 - 0.12 * h, 0.14 * h + 0.25 * h + 1.5 * h + 0.2 * h, 1.24 * h);
+    let mut wrong = Vec::new();
+    for (glow, strength) in [(0usize, 0.0f32), (6, 1.5), (10, 2.0), (14, 2.5)] {
+        for score in ["0", "7", "10", "11", "47", "71", "88", "99", "100", "101", "107", "110", "111", "118", "120", "149", "171", "188", "199"] {
+            let b = glowing_board(score, h, glow, strength);
+            let read = b.read((bx.0, bx.1, bx.2, bx.3), 0.0);
+            // Glow this strong can put a stray mark between the digits, which
+            // the scoreboard's cleanup lets through (one stray mark in a score
+            // is tolerated): only the digits have to be right.
+            let digits = |s: &str| s.chars().filter(char::is_ascii_digit).collect::<String>();
+            let right = if glow >= 14 { read.as_deref().map(digits).as_deref() == Some(score) } else { read.as_deref() == Some(score) };
+            if !right {
+                wrong.push(format!("{score} with glow {glow}x{strength} read {read:?}"));
+            }
+        }
+    }
+    for w in &wrong {
+        eprintln!("{w}");
+    }
+    assert!(wrong.is_empty(), "{} misread", wrong.len());
+}

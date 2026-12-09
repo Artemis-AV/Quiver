@@ -126,6 +126,51 @@ pub fn otsu(g: &Gray) -> u8 {
     best_t
 }
 
+/// Three-level Otsu: the two levels that best split the histogram in three
+/// (the face, a middle band, the brightest), with each part's share of the
+/// pixels and its mean brightness.
+pub struct Levels {
+    pub low: u8,
+    pub high: u8,
+    pub weight: [f64; 3],
+    pub mean: [f64; 3],
+}
+
+pub fn otsu3(g: &Gray) -> Levels {
+    let mut hist = [0f64; 256];
+    for &p in &g.px {
+        hist[p as usize] += 1.0;
+    }
+    let total = g.px.len().max(1) as f64;
+    // Cumulative counts and sums: cnt[i] and sum[i] cover levels below i.
+    let (mut cnt, mut sum) = ([0f64; 257], [0f64; 257]);
+    for i in 0..256 {
+        cnt[i + 1] = cnt[i] + hist[i];
+        sum[i + 1] = sum[i] + hist[i] * i as f64;
+    }
+    let mean_all = sum[256] / total;
+    let mut best = (-1.0, Levels { low: 85, high: 170, weight: [0.0; 3], mean: [0.0; 3] });
+    for t1 in 1..255usize {
+        let w0 = cnt[t1];
+        if w0 == 0.0 {
+            continue;
+        }
+        let m0 = sum[t1] / w0;
+        for t2 in t1 + 1..256usize {
+            let (w1, w2) = (cnt[t2] - cnt[t1], total - cnt[t2]);
+            if w1 == 0.0 || w2 == 0.0 {
+                continue;
+            }
+            let (m1, m2) = ((sum[t2] - sum[t1]) / w1, (sum[256] - sum[t2]) / w2);
+            let between = w0 * (m0 - mean_all).powi(2) + w1 * (m1 - mean_all).powi(2) + w2 * (m2 - mean_all).powi(2);
+            if between > best.0 {
+                best = (between, Levels { low: t1 as u8, high: t2 as u8, weight: [w0 / total, w1 / total, w2 / total], mean: [m0, m1, m2] });
+            }
+        }
+    }
+    best.1
+}
+
 /// A lit/unlit mask.
 #[derive(Clone, Debug)]
 pub struct Mask {
@@ -206,7 +251,11 @@ fn morph(m: &Mask, r: usize, dilate: bool) -> Mask {
             for x in 0..w {
                 let mut any = !dilate;
                 for d in 0..=2 * r {
-                    let (sx, sy) = if horizontal { (x as isize + d as isize - r as isize, y as isize) } else { (x as isize, y as isize + d as isize - r as isize) };
+                    let (sx, sy) = if horizontal {
+                        (x as isize + d as isize - r as isize, y as isize)
+                    } else {
+                        (x as isize, y as isize + d as isize - r as isize)
+                    };
                     let v = if sx < 0 || sy < 0 || sx >= w as isize || sy >= h as isize { false } else { src[sy as usize * w + sx as usize] };
                     if dilate && v {
                         any = true;
@@ -224,6 +273,16 @@ fn morph(m: &Mask, r: usize, dilate: bool) -> Mask {
     };
     let a = pass(&m.on, m.w, m.h, true);
     Mask { w: m.w, h: m.h, on: pass(&a, m.w, m.h, false) }
+}
+
+/// Grow lit areas by `r` pixels.
+pub fn dilate(m: &Mask, r: usize) -> Mask {
+    morph(m, r, true)
+}
+
+/// Lit in both masks (the same size).
+pub fn both(a: &Mask, b: &Mask) -> Mask {
+    Mask { w: a.w, h: a.h, on: a.on.iter().zip(&b.on).map(|(x, y)| *x && *y).collect() }
 }
 
 /// Close small gaps (between the bulbs of a segment) without merging digits.
