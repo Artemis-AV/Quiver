@@ -280,6 +280,21 @@ pub fn dilate(m: &Mask, r: usize) -> Mask {
     morph(m, r, true)
 }
 
+/// Shrink lit areas by `r` pixels.
+pub fn erode(m: &Mask, r: usize) -> Mask {
+    morph(m, r, false)
+}
+
+/// Stretch brightness so `black` and below are black and `white` and above
+/// are white.
+pub fn levels(g: &Gray, black: u8, white: u8) -> Gray {
+    if black == 0 && white == 255 {
+        return g.clone();
+    }
+    let (b, w) = (black as f32, (white.max(black.saturating_add(1))) as f32);
+    Gray { w: g.w, h: g.h, px: g.px.iter().map(|&p| (((p as f32 - b) * 255.0 / (w - b)).round().clamp(0.0, 255.0)) as u8).collect() }
+}
+
 /// Lit in both masks (the same size).
 pub fn both(a: &Mask, b: &Mask) -> Mask {
     Mask { w: a.w, h: a.h, on: a.on.iter().zip(&b.on).map(|(x, y)| *x && *y).collect() }

@@ -7,7 +7,7 @@
 //! e   c
 //!  ddd
 
-use crate::image::{border_level, both, close, deslant, dilate, invert, open, otsu, otsu3, percentile, threshold, Gray, Mask};
+use crate::image::{border_level, both, close, deslant, dilate, erode, invert, levels, open, otsu, otsu3, percentile, threshold, Gray, Mask};
 
 /// Bits a b c d e f g, a as the highest.
 const PATTERNS: [(u8, char); 14] = [
@@ -63,17 +63,56 @@ pub const MIN_CONTRAST: u8 = 64;
 /// more) is showing only unlit segments.
 pub const DIM_FRACTION: f32 = 0.45;
 
+/// Hand-set clean-up for one box, for boards the automatic settings don't
+/// suit. The default leaves everything automatic.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tuning {
+    /// Brightness at or below this counts as black (0 to 255).
+    pub black: u8,
+    /// Brightness at or above this counts as white (0 to 255).
+    pub white: u8,
+    /// Dark digits on a light face: `None` works it out.
+    pub dark_digits: Option<bool>,
+    /// Where lit starts, in percent of the way from the face's brightness to
+    /// the digits': `None` works it out.
+    pub level: Option<u8>,
+    /// Pixels (at the reader's working size) to thin the lit areas by.
+    pub erode: u8,
+    /// Pixels to thicken them by.
+    pub dilate: u8,
+    /// Leave out glow from lit LEDs that spills onto unlit segments.
+    pub ignore_glow: bool,
+}
+
+impl Default for Tuning {
+    fn default() -> Self {
+        Tuning { black: 0, white: 255, dark_digits: None, level: None, erode: 0, dilate: 0, ignore_glow: true }
+    }
+}
+
 /// A crop made ready to read: light digits on a dark face, upright.
 pub struct Prepared {
     g: Gray,
     lo: u8,
     hi: u8,
+    tuning: Tuning,
 }
 
 impl Prepared {
     pub fn new(crop: &Gray, slant: f32) -> Prepared {
+        Prepared::tuned(crop, slant, Tuning::default())
+    }
+
+    pub fn tuned(crop: &Gray, slant: f32, tuning: Tuning) -> Prepared {
+        let leveled;
+        let crop = if (tuning.black, tuning.white) != (0, 255) {
+            leveled = levels(crop, tuning.black, tuning.white);
+            &leveled
+        } else {
+            crop
+        };
         let (lo, hi) = (percentile(crop, 0.05), percentile(crop, 0.99));
-        let light_face = border_level(crop) as u32 * 2 > lo as u32 + hi as u32;
+        let light_face = tuning.dark_digits.unwrap_or_else(|| border_level(crop) as u32 * 2 > lo as u32 + hi as u32);
         let flipped;
         let g = if light_face {
             // Dark digits on a light face (LCD and printed boards).
@@ -83,7 +122,7 @@ impl Prepared {
             crop
         };
         let (lo, hi) = (percentile(g, 0.05), percentile(g, 0.99));
-        Prepared { g: deslant(g, slant, lo), lo, hi }
+        Prepared { g: deslant(g, slant, lo), lo, hi, tuning }
     }
 
     pub fn contrast(&self) -> u8 {
@@ -93,6 +132,9 @@ impl Prepared {
     /// The usual level between lit and unlit.
     fn level(&self) -> u8 {
         let range = self.contrast() as f32;
+        if let Some(p) = self.tuning.level {
+            return (self.lo as f32 + range * p.min(99) as f32 / 100.0) as u8;
+        }
         let floor = self.lo as f32 + range * 0.33;
         let ceiling = self.lo as f32 + range * 0.5;
         (otsu(&self.g) as f32).clamp(floor, ceiling) as u8
@@ -105,7 +147,7 @@ impl Prepared {
     /// a lot of glow around them, cut between the glow and the cores. `None`
     /// when there's no bloom to cut away.
     fn bloom_level(&self) -> Option<u8> {
-        if self.hi < 225 {
+        if self.hi < 225 || self.tuning.level.is_some() || !self.tuning.ignore_glow {
             return None; // nothing saturated: no glow to speak of
         }
         let range = self.contrast() as f32;
@@ -128,12 +170,35 @@ impl Prepared {
     /// level (light bleeding into the next digit) have nothing that bright
     /// in them, so they drop out; a lit segment keeps its own soft edges.
     fn mask_at(&self, t: u8) -> Mask {
-        let lit = open(&threshold(&self.g, t), 1);
+        let mut lit = open(&threshold(&self.g, t), 1);
         let strong = (self.lo as f32 + self.contrast() as f32 * 0.62) as u8;
-        if strong <= t {
-            return lit;
+        if self.tuning.ignore_glow && strong > t {
+            lit = both(&lit, &dilate(&threshold(&self.g, strong), (self.g.h / 25).max(2)));
         }
-        both(&lit, &dilate(&threshold(&self.g, strong), (self.g.h / 25).max(2)))
+        if self.tuning.erode > 0 {
+            lit = erode(&lit, self.tuning.erode as usize);
+        }
+        if self.tuning.dilate > 0 {
+            lit = dilate(&lit, self.tuning.dilate as usize);
+        }
+        lit
+    }
+
+    /// The mask the reader reads (lit 255, unlit 0), segments joined up.
+    pub fn view(&self) -> Gray {
+        let mut out = Gray::new(self.g.w, self.g.h);
+        if self.contrast() < MIN_CONTRAST {
+            return out;
+        }
+        let m = self.mask();
+        let m = match rows_lit(&m) {
+            Some((y0, y1)) => close(&m, close_radius(y1 - y0)),
+            None => m,
+        };
+        for (o, on) in out.px.iter_mut().zip(&m.on) {
+            *o = if *on { 255 } else { 0 };
+        }
+        out
     }
 
     fn mask(&self) -> Mask {

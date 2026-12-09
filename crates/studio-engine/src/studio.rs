@@ -565,11 +565,22 @@ impl Studio {
         let busy = !self.feeds.lock().unwrap().is_empty() || new.reader.enabled;
         self.platform.keep_running(busy);
 
-        if first || old.reader != new.reader || ndi_changed {
+        // Only the boxes changed (one moved, or its clean-up): the running
+        // reader takes them up without closing and reopening the video.
+        let only_boxes = {
+            let mut o = old.reader.clone();
+            o.boxes = new.reader.boxes.clone();
+            o == new.reader
+        };
+        if first || ndi_changed || !only_boxes {
             let mut r = self.reader.lock().unwrap();
             *r = None;
             if new.reader.enabled {
                 *r = Some(ReaderHandle::start(new.reader.clone(), self.reader_env(new)));
+            }
+        } else if old.reader.boxes != new.reader.boxes {
+            if let Some(r) = self.reader.lock().unwrap().as_ref() {
+                r.set_boxes(new.reader.boxes.clone());
             }
         }
         if first || old.phone != new.phone {

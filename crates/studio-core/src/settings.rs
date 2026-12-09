@@ -224,6 +224,19 @@ pub enum DigitStyle {
     Text,
 }
 
+/// Light or dark digits, for a box's clean-up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Invert {
+    /// Worked out from the picture.
+    #[default]
+    Auto,
+    /// Light digits on a dark face (LED and bulb boards).
+    Off,
+    /// Dark digits on a light face (LCD and printed boards).
+    On,
+}
+
 /// A box drawn around one field on the scoreboard, in fractions of the frame.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -245,11 +258,47 @@ pub struct ReadBox {
     /// Seven-segment digits leaning to the right, in degrees.
     #[serde(deserialize_with = "lenient")]
     pub slant: f32,
+    /// Clean-up before reading, set by hand. Brightness at or below `black`
+    /// counts as black, at or above `white` as white.
+    #[serde(deserialize_with = "lenient")]
+    pub black: u8,
+    #[serde(deserialize_with = "lenient")]
+    pub white: u8,
+    #[serde(deserialize_with = "lenient")]
+    pub invert: Invert,
+    /// Where lit starts, in percent between the face and the digits; 0
+    /// works it out.
+    #[serde(deserialize_with = "lenient")]
+    pub level: u8,
+    /// Pixels to thin (erode) or thicken (dilate) what's lit by.
+    #[serde(deserialize_with = "lenient")]
+    pub erode: u8,
+    #[serde(deserialize_with = "lenient")]
+    pub dilate: u8,
+    /// Leave out glow from lit LEDs that spills onto unlit segments.
+    #[serde(deserialize_with = "lenient")]
+    pub ignore_glow: bool,
 }
 
 impl Default for ReadBox {
     fn default() -> Self {
-        ReadBox { field: None, x: 0.4, y: 0.4, w: 0.2, h: 0.15, style: DigitStyle::Segments, digits: 0, slant: 0.0 }
+        ReadBox {
+            field: None,
+            x: 0.4,
+            y: 0.4,
+            w: 0.2,
+            h: 0.15,
+            style: DigitStyle::Segments,
+            digits: 0,
+            slant: 0.0,
+            black: 0,
+            white: 255,
+            invert: Invert::Auto,
+            level: 0,
+            erode: 0,
+            dilate: 0,
+            ignore_glow: true,
+        }
     }
 }
 
@@ -317,6 +366,10 @@ impl ReaderSettings {
             b.y = b.y.clamp(0.0, 1.0 - b.h);
             b.digits = b.digits.min(6);
             b.slant = b.slant.clamp(-20.0, 20.0);
+            b.white = b.white.max(b.black.saturating_add(1));
+            b.level = b.level.min(99);
+            b.erode = b.erode.min(6);
+            b.dilate = b.dilate.min(6);
         }
     }
 
@@ -581,6 +634,20 @@ mod tests {
         assert!(s.playout.live.contains_key("scorebug"));
         let saved = serde_json::to_value(&s).unwrap();
         assert_eq!(saved["feeds"][0]["layers"][0]["kind"], "graphics");
+    }
+
+    #[test]
+    fn reader_boxes_from_before_hand_set_clean_up_load_as_automatic() {
+        let mut r: ReaderSettings = serde_json::from_value(json!({
+            "boxes": [{ "field": "homeScore", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1, "style": "segments", "digits": 0, "slant": 0 },
+                      { "field": "awayScore", "x": 0.5, "y": 0.1, "w": 0.2, "h": 0.1, "black": 40, "white": 20, "level": 150, "erode": 9, "invert": "on", "ignoreGlow": false }]
+        }))
+        .unwrap();
+        r.normalize();
+        let a = &r.boxes[0];
+        assert_eq!((a.black, a.white, a.invert, a.level, a.erode, a.dilate, a.ignore_glow), (0, 255, Invert::Auto, 0, 0, 0, true));
+        let b = &r.boxes[1];
+        assert_eq!((b.black, b.white, b.invert, b.level, b.erode, b.ignore_glow), (40, 41, Invert::On, 99, 6, false));
     }
 
     #[test]

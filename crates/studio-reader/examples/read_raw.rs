@@ -20,6 +20,7 @@ fn main() {
             w: n[2] / w as f32,
             h: n[3] / h as f32,
             slant: n.get(4).copied().unwrap_or(0.0),
+            ..Default::default()
         });
     }
     for ((name, r), reading) in names.iter().zip(&regions).zip(read_regions(&frame, &regions)) {

@@ -169,7 +169,7 @@ impl Board {
     }
 
     fn region(&self, px: (f32, f32, f32, f32), slant: f32) -> Region {
-        Region { x: px.0 / self.w as f32, y: px.1 / self.h as f32, w: px.2 / self.w as f32, h: px.3 / self.h as f32, slant }
+        Region { x: px.0 / self.w as f32, y: px.1 / self.h as f32, w: px.2 / self.w as f32, h: px.3 / self.h as f32, slant, ..Default::default() }
     }
 
     fn read(&self, px: (f32, f32, f32, f32), slant: f32) -> Option<String> {
@@ -435,4 +435,33 @@ fn glowing_leds_and_the_hundreds_one() {
         eprintln!("{w}");
     }
     assert!(wrong.is_empty(), "{} misread", wrong.len());
+}
+
+#[test]
+fn hand_set_clean_up() {
+    use studio_reader::Tuning;
+    // An LCD-style board: dark digits on a light face, read the right way
+    // round when told to, whatever the picture suggests.
+    let face = (205, 210, 200);
+    let dark = Style { lit: (30, 30, 35), ghost: None, bulbs: false, slant: 0.0 };
+    let b = Board::with_face(face, &[("47", 100.0, 100.0, 80.0, dark)], 1, 3);
+    let px = (88.0, 90.0, 1.5 * 80.0 + 24.0, 100.0);
+    let mut r = b.region(px, 0.0);
+    r.tuning = Tuning { dark_digits: Some(true), ..Tuning::default() };
+    assert_eq!(read_region(&b.frame(), r).map(|r| r.text).as_deref(), Some("47"));
+    // A dim board read with the threshold and levels set by hand.
+    let dim = Style { lit: (110, 20, 15), ghost: Some((45, 12, 10)), bulbs: false, slant: 0.0 };
+    let b = Board::new(&[("63", 100.0, 100.0, 80.0, dim)], 1, 2);
+    let mut r = b.region(px, 0.0);
+    r.tuning = Tuning { black: 30, white: 120, level: Some(55), ..Tuning::default() };
+    assert_eq!(read_region(&b.frame(), r).map(|r| r.text).as_deref(), Some("63"));
+    // Thinning pulls apart digits set so close that they touch.
+    let tight = Board::new(&[("8", 100.0, 100.0, 80.0, RED), ("8", 100.0 + 0.58 * 80.0, 100.0, 80.0, RED)], 2, 0);
+    let mut r = tight.region(px, 0.0);
+    r.tuning = Tuning { erode: 2, ..Tuning::default() };
+    assert_eq!(read_region(&tight.frame(), r).map(|r| r.text).as_deref(), Some("88"));
+    // What the reader sees: lit where the segments are, dark elsewhere.
+    let v = studio_reader::view(&b.frame(), b.region(px, 0.0)).unwrap();
+    let lit = v.px.iter().filter(|&&p| p == 255).count();
+    assert!(lit > v.px.len() / 20 && lit < v.px.len() / 2, "{lit} of {} lit", v.px.len());
 }
