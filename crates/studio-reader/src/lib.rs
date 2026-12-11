@@ -40,6 +40,22 @@ pub fn read_regions(frame: &Frame, regions: &[Region]) -> Vec<Option<Reading>> {
     prepared.iter().map(|p| p.as_ref().and_then(|p| p.read(reference))).collect()
 }
 
+/// Where lit starts in each region when the levels are automatic (see
+/// [`Prepared::auto_cut`]): for hand-set levels to start from, and for showing
+/// the whole picture as the reader sees it. `None` for a region with nothing
+/// lit, or one much dimmer than the brightest (only unlit segments).
+pub fn auto_cuts(frame: &Frame, regions: &[Region]) -> Vec<Option<u8>> {
+    let prepared: Vec<Option<Prepared>> = regions
+        .iter()
+        .map(|r| crop(frame, r.x, r.y, r.w, r.h, WORK_HEIGHT).map(|g| Prepared::tuned(&g, r.slant, Tuning { levels: None, ..r.tuning })))
+        .collect();
+    let reference = prepared.iter().flatten().map(Prepared::contrast).max().unwrap_or(0) as f32;
+    prepared
+        .iter()
+        .map(|p| p.as_ref().filter(|p| p.contrast() as f32 >= reference * segments::DIM_FRACTION).and_then(Prepared::auto_cut))
+        .collect()
+}
+
 /// Read one region on its own.
 pub fn read_region(frame: &Frame, r: Region) -> Option<Reading> {
     let g = crop(frame, r.x, r.y, r.w, r.h, WORK_HEIGHT)?;

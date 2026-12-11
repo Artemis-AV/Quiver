@@ -449,19 +449,85 @@ fn hand_set_clean_up() {
     let mut r = b.region(px, 0.0);
     r.tuning = Tuning { dark_digits: Some(true), ..Tuning::default() };
     assert_eq!(read_region(&b.frame(), r).map(|r| r.text).as_deref(), Some("47"));
-    // A dim board read with the threshold and levels set by hand.
-    let dim = Style { lit: (110, 20, 15), ghost: Some((45, 12, 10)), bulbs: false, slant: 0.0 };
-    let b = Board::new(&[("63", 100.0, 100.0, 80.0, dim)], 1, 2);
-    let mut r = b.region(px, 0.0);
-    r.tuning = Tuning { black: 30, white: 120, level: Some(55), ..Tuning::default() };
-    assert_eq!(read_region(&b.frame(), r).map(|r| r.text).as_deref(), Some("63"));
     // Thinning pulls apart digits set so close that they touch.
     let tight = Board::new(&[("8", 100.0, 100.0, 80.0, RED), ("8", 100.0 + 0.58 * 80.0, 100.0, 80.0, RED)], 2, 0);
     let mut r = tight.region(px, 0.0);
     r.tuning = Tuning { erode: 2, ..Tuning::default() };
     assert_eq!(read_region(&tight.frame(), r).map(|r| r.text).as_deref(), Some("88"));
-    // What the reader sees: lit where the segments are, dark elsewhere.
-    let v = studio_reader::view(&b.frame(), b.region(px, 0.0)).unwrap();
-    let lit = v.px.iter().filter(|&&p| p == 255).count();
-    assert!(lit > v.px.len() / 20 && lit < v.px.len() / 2, "{lit} of {} lit", v.px.len());
+}
+
+/// A dim red board (lit about 110, unlit segments about 45) and its box.
+fn dim_board() -> (Board, (f32, f32, f32, f32)) {
+    let dim = Style { lit: (110, 20, 15), ghost: Some((45, 12, 10)), bulbs: false, slant: 0.0 };
+    (Board::new(&[("63", 100.0, 100.0, 80.0, dim)], 1, 2), (88.0, 90.0, 1.5 * 80.0 + 24.0, 100.0))
+}
+
+#[test]
+fn black_and_white_levels_cut_where_they_are_set() {
+    use studio_reader::Tuning;
+    // As in Scoreboard OCR: lit starts halfway between the black level and
+    // the white level, and nothing moves it.
+    let (b, px) = dim_board();
+    let read = |t: Tuning| {
+        let mut r = b.region(px, 0.0);
+        r.tuning = t;
+        read_region(&b.frame(), r).map(|r| r.text)
+    };
+    let levels = |black, white| Tuning { levels: Some((black, white)), ..Tuning::default() };
+    assert_eq!(read(levels(30, 120)).as_deref(), Some("63"), "cut at 75: the digits are lit, the unlit segments aren't");
+    assert_eq!(read(levels(0, 255)).as_deref(), Some(""), "cut at 127: the dim digits are below it");
+    assert_eq!(read(levels(150, 255)).as_deref(), Some(""), "a black level above the digits drops them");
+    assert_eq!(read(levels(0, 60)).as_deref(), Some("88"), "cut at 30: the unlit segments count as lit too");
+    // High contrast lifts the dim digits over the same cut.
+    assert_eq!(read(Tuning { high_contrast: true, ..levels(0, 255) }).as_deref(), Some("63"));
+    // The picture's pixels follow the same cut.
+    let t = levels(30, 120);
+    assert!(t.lit(80, 0) && !t.lit(70, 255), "lit from halfway (75) up, whatever the automatic cut");
+    assert!(Tuning { dark_digits: Some(true), ..t }.lit(170, 0), "dark digits are turned round first");
+    assert!(Tuning::default().lit(91, 90) && !Tuning::default().lit(90, 90), "automatic: the box's own cut");
+}
+
+#[test]
+fn hand_set_levels_start_where_automatic_was() {
+    use studio_reader::{auto_cuts, Tuning};
+    let (b, px) = dim_board();
+    let unlit = Board::new(&[("63", 100.0, 100.0, 80.0, Style { lit: (110, 20, 15), ..RED }), ("  ", 600.0, 100.0, 80.0, Style { ghost: Some((40, 10, 8)), ..RED })], 1, 2);
+    let cut = auto_cuts(&b.frame(), &[b.region(px, 0.0)])[0].expect("a lit box has a cut");
+    assert!((50..95).contains(&cut), "between the unlit segments (45) and the digits (110): {cut}");
+    // Levels set either side of that cut read the same as automatic.
+    let mut r = b.region(px, 0.0);
+    r.tuning = Tuning { levels: Some((cut.saturating_sub(30), cut + 30)), ..Tuning::default() };
+    assert_eq!(read_region(&b.frame(), r).map(|r| r.text).as_deref(), Some("63"));
+    // High contrast's cut is given before the lift, the same as the levels.
+    let lifted = auto_cuts(&b.frame(), &[Region { tuning: Tuning { high_contrast: true, ..Tuning::default() }, ..b.region(px, 0.0) }])[0].unwrap();
+    assert!(lifted.abs_diff(cut) <= 20, "{lifted} against {cut}");
+    // A box showing only unlit segments beside a lit one has no say.
+    let cuts = auto_cuts(&unlit.frame(), &[unlit.region(px, 0.0), unlit.region((588.0, 90.0, 144.0, 100.0), 0.0)]);
+    assert!(cuts[0].is_some() && cuts[1].is_none(), "{cuts:?}");
+}
+
+#[test]
+fn pixel_connectivity_joins_bulbs_and_italic_straightens() {
+    use studio_reader::Tuning;
+    let bulbs = Style { lit: (255, 175, 20), ghost: None, bulbs: true, slant: 0.0 };
+    let b = Board::new(&[("47", 100.0, 100.0, 120.0, bulbs)], 0, 2);
+    let px = (85.0, 85.0, 230.0, 150.0);
+    let lit_px = |t: Tuning| {
+        let mut r = b.region(px, 0.0);
+        r.tuning = t;
+        studio_reader::view(&b.frame(), r).unwrap().px.iter().filter(|&&p| p == 255).count()
+    };
+    let hand = Tuning { levels: Some((60, 200)), ..Tuning::default() };
+    // The reader already joins the bulbs of one segment; more connectivity
+    // joins what's further apart.
+    let (apart, joined) = (lit_px(hand), lit_px(Tuning { connect: 6, ..hand }));
+    assert!(joined > apart, "joining fills the gaps between bulbs: {apart} then {joined}");
+    let mut r = b.region(px, 0.0);
+    r.tuning = Tuning { connect: 2, ..hand };
+    assert_eq!(read_region(&b.frame(), r).map(|r| r.text).as_deref(), Some("47"));
+    // Italic correction straightens a slanted board the box itself leaves upright.
+    let slanted = Board::new(&[("29", 200.0, 200.0, 120.0, Style { slant: 9.0, ..RED })], 2, 6);
+    let mut r = slanted.region((180.0, 185.0, 260.0, 150.0), 0.0);
+    r.tuning = Tuning { italic: 9.0, ..Tuning::default() };
+    assert_eq!(read_region(&slanted.frame(), r).map(|r| r.text).as_deref(), Some("29"));
 }

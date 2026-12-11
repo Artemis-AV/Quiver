@@ -7,7 +7,7 @@
 //! e   c
 //!  ddd
 
-use crate::image::{border_level, both, close, deslant, dilate, erode, invert, levels, open, otsu, otsu3, percentile, threshold, Gray, Mask};
+use crate::image::{border_level, both, close, deslant, dilate, erode, invert, level_px, levels, lift, lift_px, open, otsu, otsu3, percentile, threshold, unlift_px, Gray, Mask};
 
 /// Bits a b c d e f g, a as the highest.
 const PATTERNS: [(u8, char); 14] = [
@@ -63,30 +63,55 @@ pub const MIN_CONTRAST: u8 = 64;
 /// more) is showing only unlit segments.
 pub const DIM_FRACTION: f32 = 0.45;
 
-/// Hand-set clean-up for one box, for boards the automatic settings don't
-/// suit. The default leaves everything automatic.
+/// With levels set by hand, lit is brighter than this once the levels are
+/// applied: halfway between black and white.
+pub const CUT: u8 = 127;
+
+/// How a box's picture is turned into lit and unlit, the way Scoreboard OCR's
+/// picture controls work. The default is automatic.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tuning {
-    /// Brightness at or below this counts as black (0 to 255).
-    pub black: u8,
-    /// Brightness at or above this counts as white (0 to 255).
-    pub white: u8,
-    /// Dark digits on a light face: `None` works it out.
+    /// Black and white levels set by hand: brightness at or below the first
+    /// is black, at or above the second white, and lit starts halfway between.
+    /// `None` lets the reader work out where lit starts in each box (and leave
+    /// out the glow of bright LEDs).
+    pub levels: Option<(u8, u8)>,
+    /// Lift dim light before deciding what's lit: dim or thin digits come out
+    /// bolder.
+    pub high_contrast: bool,
+    /// Dark digits on a light face: `None` works it out for each box.
     pub dark_digits: Option<bool>,
-    /// Where lit starts, in percent of the way from the face's brightness to
-    /// the digits': `None` works it out.
-    pub level: Option<u8>,
+    /// Join lit pixels this close together (at the reader's working size): a
+    /// bulb board's dots become solid bars.
+    pub connect: u8,
     /// Pixels (at the reader's working size) to thin the lit areas by.
     pub erode: u8,
     /// Pixels to thicken them by.
     pub dilate: u8,
-    /// Leave out glow from lit LEDs that spills onto unlit segments.
-    pub ignore_glow: bool,
+    /// Lean to straighten, in degrees, on top of the box's own.
+    pub italic: f32,
 }
 
 impl Default for Tuning {
     fn default() -> Self {
-        Tuning { black: 0, white: 255, dark_digits: None, level: None, erode: 0, dilate: 0, ignore_glow: true }
+        Tuning { levels: None, high_contrast: false, dark_digits: None, connect: 0, erode: 0, dilate: 0, italic: 0.0 }
+    }
+}
+
+impl Tuning {
+    /// Whether one pixel of the picture counts as lit, before the thinning
+    /// and joining: for showing the whole picture the way the reader sees it.
+    /// `auto_cut` is where lit starts when the levels are automatic (see
+    /// [`Prepared::auto_cut`]).
+    pub fn lit(&self, brightness: u8, auto_cut: u8) -> bool {
+        let v = if self.dark_digits == Some(true) { 255 - brightness } else { brightness };
+        match self.levels {
+            Some((black, white)) => {
+                let v = level_px(v, black, white);
+                (if self.high_contrast { lift_px(v) } else { v }) > CUT
+            }
+            None => v > auto_cut,
+        }
     }
 }
 
@@ -104,25 +129,30 @@ impl Prepared {
     }
 
     pub fn tuned(crop: &Gray, slant: f32, tuning: Tuning) -> Prepared {
-        let leveled;
-        let crop = if (tuning.black, tuning.white) != (0, 255) {
-            leveled = levels(crop, tuning.black, tuning.white);
-            &leveled
-        } else {
-            crop
-        };
         let (lo, hi) = (percentile(crop, 0.05), percentile(crop, 0.99));
         let light_face = tuning.dark_digits.unwrap_or_else(|| border_level(crop) as u32 * 2 > lo as u32 + hi as u32);
-        let flipped;
-        let g = if light_face {
-            // Dark digits on a light face (LCD and printed boards).
-            flipped = invert(crop);
-            &flipped
-        } else {
-            crop
-        };
-        let (lo, hi) = (percentile(g, 0.05), percentile(g, 0.99));
-        Prepared { g: deslant(g, slant, lo), lo, hi, tuning }
+        // Dark digits on a light face (LCD and printed boards) are turned
+        // round first; the levels and the lift work on light digits.
+        let mut g = if light_face { invert(crop) } else { crop.clone() };
+        if let Some((black, white)) = tuning.levels {
+            g = levels(&g, black, white);
+        }
+        if tuning.high_contrast {
+            g = lift(&g);
+        }
+        let (lo, hi) = (percentile(&g, 0.05), percentile(&g, 0.99));
+        Prepared { g: deslant(&g, slant + tuning.italic, lo), lo, hi, tuning }
+    }
+
+    /// Where lit starts in this box when the levels are automatic, as a
+    /// brightness before any lift: where hand-set levels take over from
+    /// without a jump. `None` when nothing in the box stands out.
+    pub fn auto_cut(&self) -> Option<u8> {
+        if self.tuning.levels.is_some() || self.contrast() < MIN_CONTRAST {
+            return None;
+        }
+        let t = self.level();
+        Some(if self.tuning.high_contrast { unlift_px(t) } else { t })
     }
 
     pub fn contrast(&self) -> u8 {
@@ -131,10 +161,10 @@ impl Prepared {
 
     /// The usual level between lit and unlit.
     fn level(&self) -> u8 {
-        let range = self.contrast() as f32;
-        if let Some(p) = self.tuning.level {
-            return (self.lo as f32 + range * p.min(99) as f32 / 100.0) as u8;
+        if self.tuning.levels.is_some() {
+            return CUT;
         }
+        let range = self.contrast() as f32;
         let floor = self.lo as f32 + range * 0.33;
         let ceiling = self.lo as f32 + range * 0.5;
         (otsu(&self.g) as f32).clamp(floor, ceiling) as u8
@@ -147,8 +177,8 @@ impl Prepared {
     /// a lot of glow around them, cut between the glow and the cores. `None`
     /// when there's no bloom to cut away.
     fn bloom_level(&self) -> Option<u8> {
-        if self.hi < 225 || self.tuning.level.is_some() || !self.tuning.ignore_glow {
-            return None; // nothing saturated: no glow to speak of
+        if self.hi < 225 || self.tuning.levels.is_some() {
+            return None; // nothing saturated (no glow to speak of), or levels set by hand
         }
         let range = self.contrast() as f32;
         let l = otsu3(&self.g);
@@ -165,15 +195,24 @@ impl Prepared {
         (bloom && t > self.level()).then_some(t)
     }
 
-    /// What's lit at level `t`, keeping only what lies close to something
-    /// truly bright. Unlit segments that a neighbour's glow lifts over the
-    /// level (light bleeding into the next digit) have nothing that bright
-    /// in them, so they drop out; a lit segment keeps its own soft edges.
+    /// What's lit at level `t`. When the levels are automatic, only what
+    /// lies close to something truly bright is kept: unlit segments that a
+    /// neighbour's glow lifts over the level (light bleeding into the next
+    /// digit) have nothing that bright in them, so they drop out, and a lit
+    /// segment keeps its own soft edges. With levels set by hand the cut is
+    /// taken as it is, as Scoreboard OCR does: what the picture shows is what's
+    /// read.
     fn mask_at(&self, t: u8) -> Mask {
-        let mut lit = open(&threshold(&self.g, t), 1);
-        let strong = (self.lo as f32 + self.contrast() as f32 * 0.62) as u8;
-        if self.tuning.ignore_glow && strong > t {
-            lit = both(&lit, &dilate(&threshold(&self.g, strong), (self.g.h / 25).max(2)));
+        let mut lit = threshold(&self.g, t);
+        if self.tuning.levels.is_none() {
+            lit = open(&lit, 1);
+            let strong = (self.lo as f32 + self.contrast() as f32 * 0.62) as u8;
+            if strong > t {
+                lit = both(&lit, &dilate(&threshold(&self.g, strong), (self.g.h / 25).max(2)));
+            }
+        }
+        if self.tuning.connect > 0 {
+            lit = close(&lit, self.tuning.connect as usize);
         }
         if self.tuning.erode > 0 {
             lit = erode(&lit, self.tuning.erode as usize);

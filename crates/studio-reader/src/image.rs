@@ -285,14 +285,38 @@ pub fn erode(m: &Mask, r: usize) -> Mask {
     morph(m, r, false)
 }
 
+/// One brightness stretched so `black` and below are black and `white` and
+/// above are white.
+pub fn level_px(p: u8, black: u8, white: u8) -> u8 {
+    let (b, w) = (black as f32, (white.max(black.saturating_add(1))) as f32);
+    ((p as f32 - b) * 255.0 / (w - b)).round().clamp(0.0, 255.0) as u8
+}
+
 /// Stretch brightness so `black` and below are black and `white` and above
 /// are white.
 pub fn levels(g: &Gray, black: u8, white: u8) -> Gray {
     if black == 0 && white == 255 {
         return g.clone();
     }
-    let (b, w) = (black as f32, (white.max(black.saturating_add(1))) as f32);
-    Gray { w: g.w, h: g.h, px: g.px.iter().map(|&p| (((p as f32 - b) * 255.0 / (w - b)).round().clamp(0.0, 255.0)) as u8).collect() }
+    let lut: Vec<u8> = (0..=255u8).map(|p| level_px(p, black, white)).collect();
+    Gray { w: g.w, h: g.h, px: g.px.iter().map(|&p| lut[p as usize]).collect() }
+}
+
+/// One brightness with dim light lifted (a square-root curve).
+pub fn lift_px(p: u8) -> u8 {
+    ((p as f32 / 255.0).sqrt() * 255.0).round() as u8
+}
+
+/// Lift dim light: dim or thin digits come out bolder ("high contrast").
+pub fn lift(g: &Gray) -> Gray {
+    let lut: Vec<u8> = (0..=255u8).map(lift_px).collect();
+    Gray { w: g.w, h: g.h, px: g.px.iter().map(|&p| lut[p as usize]).collect() }
+}
+
+/// The brightness that [`lift_px`] lifts to `p`: the reverse of the curve.
+pub fn unlift_px(p: u8) -> u8 {
+    let f = p as f32 / 255.0;
+    (f * f * 255.0).round() as u8
 }
 
 /// Lit in both masks (the same size).

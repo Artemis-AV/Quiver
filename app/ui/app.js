@@ -891,7 +891,6 @@ function buildReader() {
       sel.style === 'segments' && h('div', { class: 'field' }, h('label', {}, 'Lean'), h('div', { class: 'row' },
         h('input', { type: 'number', value: sel.slant, step: 1, min: -20, max: 20, onchange: (e) => { sel.slant = Number(e.target.value); saveReader(); } }), h('span', { class: 'dim' }, '°'),
         h('button', { class: 'btn', onclick: async () => { try { sel.slant = await invoke('detect_slant', { x: sel.x, y: sel.y, w: sel.w, h: sel.h }); saveReader(); buildReader(); } catch (e) { toast(errText(e), true); } } }, 'Detect'))),
-      sel.style === 'segments' && pictureTools(sel),
       h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'btn danger', onclick: () => { r.boxes = r.boxes.filter((x) => x !== sel); saveReader(); buildReader(); } }, 'Remove box'))));
 
   const vid = h('div', { class: 'video' }, h('img', { alt: '', id: 'readerImg' }), h('div', { class: 'empty', id: 'readerEmpty' }, 'Waiting for video…'));
@@ -904,8 +903,8 @@ function buildReader() {
         h('div', { class: 'help' }, 'Point a camera at the gym’s scoreboard (or use a capture card, NDI or a recording), then draw a box around each number.')),
       video ? h('div', { class: 'card' },
         h('div', { class: 'row', style: { marginBottom: '8px' } },
-          h('label', { class: 'check' }, sw(!!R.view, (on) => { R.view = on; updateReader(); }), 'Show what the reader sees'),
-          h('span', { class: 'small dim' }, R.view ? 'Inside each box, white is what reads as lit.' : '')),
+          h('label', { class: 'check' }, sw(!!R.view, (on) => { R.view = on; updateReader(); buildReader(); }), 'Show what the reader sees'),
+          h('span', { class: 'small dim' }, R.view ? 'White is lit, black isn’t. Each box shows exactly what it reads.' : '')),
         vid) : null,
       !video && r.kind === 'feed' && h('div', { class: 'card' }, sourceBody)),
     h('div', {},
@@ -916,44 +915,80 @@ function buildReader() {
           h('option', { value: 'none', selected: r.kind === 'none' }, 'Pick a source'),
           kinds.map(([v, l]) => h('option', { value: v, selected: r.kind === v }, l))),
         video && h('div', { style: { marginTop: '8px' } }, sourceBody),
-        h('div', { class: 'field' }, h('label', {}, 'Readings a second'), h('input', { type: 'number', min: 1, max: 30, value: r.rate, onchange: (e) => setR('rate', Number(e.target.value), false) }))),
+        h('div', { class: 'field' }, h('label', { title: 'How often the reader looks at the video. At 30, every frame of most cameras.' }, 'Readings a second'), h('input', { type: 'number', min: 1, max: 30, value: r.rate, onchange: (e) => setR('rate', Number(e.target.value), false) }))),
+      video && pictureCard(),
       h('div', { class: 'card' }, h('h2', {}, 'Numbers'), list),
       boxTools)));
   updateReader();
 }
 
-/** A box's clean-up by hand, for boards the automatic settings don't suit:
- * levels, light or dark digits, where lit starts, thinning and thickening,
- * and glow. Each change applies at once, without reopening the video. */
-function pictureTools(b) {
-  const DEFAULTS = { black: 0, white: 255, invert: 'auto', level: 0, erode: 0, dilate: 0, ignoreGlow: true };
-  const val = (k) => (b[k] === undefined ? DEFAULTS[k] : b[k]);
-  const slider = (label, key, min, max, help, unit = '') => {
-    const out = h('span', { class: 'num small dim' }, `${val(key)}${unit}`);
-    return h('div', { class: 'field tune' }, h('label', { title: help }, label),
-      h('div', { class: 'row' },
-        h('input', { type: 'range', class: 'grow', min, max, step: 1, value: val(key), title: help, oninput: (e) => { b[key] = Number(e.target.value); out.textContent = `${e.target.value}${unit}`; saveReader(); } }),
-        out));
+const PICTURE_DEFAULTS = { autoLevels: true, black: 0, white: 255, highContrast: false, invert: false, autoInvert: true, italic: 0, connectivity: 0, erode: 0, dilate: 0 };
+
+/** The picture controls, one set for the whole board, as Scoreboard OCR has
+ * them. Automatic until a level is moved: the sliders then start from where
+ * automatic was cutting, so the picture doesn't jump. Black and white levels
+ * cut directly, halfway between them. Each change applies at once, without
+ * reopening the video. */
+function pictureCard() {
+  const r = R.reader;
+  const p = (r.picture = { ...PICTURE_DEFAULTS, ...(r.picture || {}) });
+  const st = S.reader || {};
+  const auto = p.autoLevels;
+  const shown = auto && st.autoLevels ? { black: st.autoLevels[0], white: st.autoLevels[1] } : p;
+  const changed = () => Object.keys(PICTURE_DEFAULTS).some((k) => p[k] !== PICTURE_DEFAULTS[k]);
+  const reset = h('div', { class: 'row', style: { marginTop: '6px' } },
+    h('button', { class: 'btn', onclick: () => { r.picture = { ...PICTURE_DEFAULTS }; put(true); } }, 'Back to automatic'));
+  reset.hidden = !changed();
+  const put = (rebuild = false) => {
+    saveReader();
+    reset.hidden = !changed();
+    if (rebuild) buildReader();
   };
-  const auto = !val('level');
-  const levelOut = h('span', { class: 'num small dim' }, auto ? '' : `${val('level')}%`);
-  const changed = Object.keys(DEFAULTS).some((k) => val(k) !== DEFAULTS[k]);
-  return h('div', { class: 'picture' },
-    h('h3', {}, 'Picture'),
-    slider('Black level', 'black', 0, 254, 'Anything this dark or darker counts as black.'),
-    slider('White level', 'white', 1, 255, 'Anything this bright or brighter counts as white.'),
-    h('div', { class: 'field stack' }, h('label', { title: 'Light digits on a dark face (LED and bulb boards), or dark digits on a light one (LCD and printed).' }, 'Light or dark digits'), seg([['auto', 'Auto'], ['off', 'Light'], ['on', 'Dark']], val('invert'), (v) => { b.invert = v; saveReader(); buildReader(); })),
-    h('div', { class: 'field tune' }, h('label', { title: 'Where lit starts, between the board’s face and its digits.' }, 'Threshold'),
-      h('div', { class: 'row' },
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: auto, onchange: (e) => { b.level = e.target.checked ? 0 : 50; saveReader(); buildReader(); } }), 'Auto'),
-        !auto && h('input', { type: 'range', class: 'grow', min: 1, max: 99, step: 1, value: val('level'), oninput: (e) => { b.level = Number(e.target.value); levelOut.textContent = `${e.target.value}%`; saveReader(); } }),
-        levelOut)),
-    slider('Erode', 'erode', 0, 6, 'Thins what’s lit: pulls apart digits that run together.'),
-    slider('Dilate', 'dilate', 0, 6, 'Thickens what’s lit: joins up broken segments.'),
-    h('label', { class: 'check', style: { marginTop: '6px' }, title: 'Leaves out the glow of lit LEDs that spills onto unlit segments and into the next digit.' },
-      sw(val('ignoreGlow'), (on) => { b.ignoreGlow = on; saveReader(); }), 'Ignore glow from lit LEDs'),
-    changed && h('div', { class: 'row', style: { marginTop: '6px' } },
-      h('button', { class: 'btn', onclick: () => { Object.assign(b, DEFAULTS); saveReader(); buildReader(); } }, 'Back to automatic')));
+  const slider = (label, key, min, max, help, opts = {}) => {
+    const out = h('span', { class: 'num small dim', 'data-level': opts.level ? key : null }, `${opts.level ? shown[key] : p[key]}`);
+    const input = h('input', {
+      type: 'range', class: 'grow', min, max, step: 1, value: opts.level ? shown[key] : p[key], title: help,
+      'data-level': opts.level ? key : null,
+      oninput: (e) => {
+        const v = Number(e.target.value);
+        if (opts.level && p.autoLevels) {
+          // Moving a level takes over from automatic, starting where it was.
+          const now = (S.reader && S.reader.autoLevels) || [shown.black, shown.white];
+          p.autoLevels = false;
+          p.black = now[0];
+          p.white = now[1];
+          document.getElementById('levelsMode').textContent = 'Set by hand';
+        }
+        p[key] = v;
+        if (key === 'black' && p.white <= v) p.white = Math.min(255, v + 1);
+        if (key === 'white' && p.black >= v) p.black = Math.max(0, v - 1);
+        out.textContent = `${v}`;
+        for (const el of document.querySelectorAll('input[data-level]')) if (el !== e.target) el.value = p[el.dataset.level];
+        for (const el of document.querySelectorAll('span[data-level]')) el.textContent = `${p[el.dataset.level]}`;
+        put();
+      },
+    });
+    return h('div', { class: 'field tune' }, h('label', { title: help }, label), h('div', { class: 'row' }, input, out));
+  };
+  const check = (label, key, help, rebuild = false, off = false) => {
+    const el = h('label', { class: `check${off ? ' faint' : ''}`, title: help }, sw(!!p[key], (on) => { p[key] = on; put(rebuild); }), label);
+    el.querySelector('input').disabled = off;
+    return el;
+  };
+  return h('div', { class: 'card picture' },
+    h('div', { class: 'row' }, h('h2', { style: { margin: 0 } }, 'Picture'), h('span', { class: 'grow' }),
+      h('span', { class: 'small dim', id: 'levelsMode' }, auto ? 'Automatic' : 'Set by hand')),
+    h('div', { class: 'help' }, 'For every box. Turn on “Show what the reader sees” to watch the picture change: digits should be solid white, everything else black.'),
+    check('High contrast', 'highContrast', 'Brings up dim strokes so they read as bold as the bright ones.'),
+    check('Invert colors', 'invert', p.autoInvert ? 'Field auto invert is working this out for each box. Turn it off to choose here.' : 'For dark digits on a light face (LCD and printed boards). Off: light digits on a dark face (LED and bulb boards).', true, p.autoInvert),
+    check('Field auto invert', 'autoInvert', 'Works out for each box whether its digits are light or dark, instead of using Invert colors.', true),
+    slider('Black level', 'black', 0, 254, 'Raise it to drop dim things (glow, unlit segments, borders) to black.', { level: true }),
+    slider('White level', 'white', 1, 255, 'Lower it to bring dim digits up to white. Lit starts halfway between the two levels.', { level: true }),
+    slider('Italic correction', 'italic', -30, 30, 'Straightens slanted digits, on top of each box’s lean.'),
+    slider('Pixel connectivity', 'connectivity', 0, 10, 'Joins dots and bulbs into solid strokes.'),
+    slider('Erode', 'erode', 0, 10, 'Thins what’s lit: pulls apart digits that run together.'),
+    slider('Dilate', 'dilate', 0, 10, 'Thickens what’s lit: joins up broken segments.'),
+    reset);
 }
 
 function attachBoxEditor(vid) {
@@ -1061,6 +1096,13 @@ function updateReader() {
     const f = field(el.dataset.reading) || {};
     const txt = f.raw === undefined || f.raw === null ? 'nothing read yet' : `reads “${f.raw}” → ${f.value || '–'}${f.pending ? ` (checking ${f.pending})` : ''}`;
     if (el.textContent !== txt) el.textContent = txt;
+  }
+  // While the levels are automatic, the sliders follow what the reader is doing.
+  const p = r.picture || {};
+  if (p.autoLevels !== false && st && st.autoLevels) {
+    const lv = { black: st.autoLevels[0], white: st.autoLevels[1] };
+    for (const el of document.querySelectorAll('input[data-level]')) if (document.activeElement !== el) el.value = lv[el.dataset.level];
+    for (const el of document.querySelectorAll('span[data-level]')) el.textContent = `${lv[el.dataset.level]}`;
   }
   for (const el of document.querySelectorAll('[data-boxread]')) {
     const f = field(el.dataset.boxread) || {};

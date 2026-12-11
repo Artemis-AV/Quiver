@@ -442,8 +442,7 @@ input.d-num.wide { width: 100%; }
 .tfield.from-roster input, .tfield.from-roster textarea { background: transparent; border-style: dashed; color: var(--dim); cursor: default; }
 
 /* A reader box's picture clean-up: sliders with their value beside them. */
-.picture { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
-.picture h3 { margin: 0 0 6px; }
+.picture .check { display: flex; margin: 6px 0; }
 .picture .field.tune { margin: 6px 0; }
 .picture .field.tune .row { gap: 8px; align-items: center; }
 .picture .num { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
