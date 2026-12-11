@@ -12,6 +12,7 @@ This guide explains everything in Quiver, on a Mac or a Windows PC, from putting
 - **Making your own graphics?** Start with [Designing graphics](06-designing-graphics.md), a step-by-step course. The [designer reference](07-designer-reference.md) has every setting.
 - **On Windows?** Every chapter gives the Windows steps next to the Mac ones. [Quiver on Windows](10-windows.md) covers installing, which PC to use, and problems that only come up on a PC.
 - **Using Quiver on more than one computer?** Sign in and turn on sync: [Your account and sync](11-account-and-sync.md).
+- **Running the show from another computer, or from two at once?** Turn on [Web control](12-web-control.md) and open Quiver in a web browser.
 
 ## Contents
 
@@ -26,6 +27,7 @@ This guide explains everything in Quiver, on a Mac or a Windows PC, from putting
 9. [Settings and troubleshooting](09-settings-and-troubleshooting.md): phone control, NDI, updates, and what to do when something isn't working.
 10. [Quiver on Windows](10-windows.md): installing and updating the Windows version, which PC to use for running all four channels at once, what's different on a PC, and fixing problems that only come up there.
 11. [Your account and sync](11-account-and-sync.md): signing in to your Artemis AV account (if you want to), and keeping your graphics, scenes and teams the same on all your computers.
+12. [Web control](12-web-control.md): running Quiver from a web browser on other computers on your network, while the graphics go out from the computer running it.
 
 ## Words to know
 

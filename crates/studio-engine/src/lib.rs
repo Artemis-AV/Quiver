@@ -1,6 +1,6 @@
 //! Quiver's engine, independent of the window around it: feeds and
 //! their outputs, the show's graphics, the scoreboard reader, phone control,
-//! saving and updates.
+//! web control, saving and updates.
 
 pub mod account;
 pub mod clock;
@@ -17,6 +17,7 @@ pub mod soft;
 pub mod studio;
 pub mod sync;
 pub mod updater;
+pub mod web;
 
 pub use paths::Paths;
 pub use platform::Platform;

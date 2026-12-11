@@ -22,9 +22,10 @@ use studio_core::scoreboard::{Display, TeamDisplay};
 use tokio::sync::{oneshot, watch};
 
 const PROGRAM_PAGE: &str = include_str!("../../../app/ui/gfx/program.html");
-const RUNTIME: &str = include_str!("../../../app/ui/gfx/ogfx.js");
-const STYLE: &str = include_str!("../../../app/ui/gfx/ogfx.css");
-const FILES: [(&str, &str, &[u8]); 18] = [
+pub(crate) const RUNTIME: &str = include_str!("../../../app/ui/gfx/ogfx.js");
+pub(crate) const STYLE: &str = include_str!("../../../app/ui/gfx/ogfx.css");
+/// The fonts and sample pictures that come with the graphics, by path under gfx/.
+pub(crate) const FILES: [(&str, &str, &[u8]); 18] = [
     ("fonts/Roboto-700Bold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Roboto-700Bold.ttf")),
     ("fonts/Roboto-800ExtraBold.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Roboto-800ExtraBold.ttf")),
     ("fonts/Roboto-900Black.ttf", "font/ttf", include_bytes!("../../../app/ui/gfx/fonts/Roboto-900Black.ttf")),
@@ -532,12 +533,18 @@ async fn media_file(State(st): State<AppState>, Path(file): Path<String>, Query(
     if !token_ok(&st, &t.t) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
+    cors(media_response(&st.media, &file))
+}
+
+/// A picture (a logo, a sponsor) by its bare file name, from the first of
+/// `dirs` that has it.
+pub(crate) fn media_response(dirs: &[PathBuf], file: &str) -> Response {
     // A bare file name: no folders, nothing hidden.
     if file.is_empty() || file.starts_with('.') || file.contains(['/', '\\']) || file.contains("..") {
         return StatusCode::NOT_FOUND.into_response();
     }
-    for dir in st.media.iter() {
-        if let Ok(bytes) = std::fs::read(dir.join(&file)) {
+    for dir in dirs {
+        if let Ok(bytes) = std::fs::read(dir.join(file)) {
             let kind = match file.rsplit('.').next().map(str::to_ascii_lowercase).as_deref() {
                 Some("png") => "image/png",
                 Some("gif") => "image/gif",
@@ -546,7 +553,7 @@ async fn media_file(State(st): State<AppState>, Path(file): Path<String>, Query(
                 Some("jpg" | "jpeg") => "image/jpeg",
                 _ => "application/octet-stream",
             };
-            return cors(([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "max-age=3600")], Body::from(bytes)).into_response());
+            return ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "max-age=3600")], Body::from(bytes)).into_response();
         }
     }
     StatusCode::NOT_FOUND.into_response()
@@ -571,7 +578,12 @@ async fn events(State(st): State<AppState>, Query(t): Query<Token>) -> Response 
     if !token_ok(&st, &t.t) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    let rx = st.hub.watch();
+    cors(event_stream(&st.hub))
+}
+
+/// The graphics as server-sent events: everything once, then whatever changed.
+pub(crate) fn event_stream(hub: &Hub) -> Response {
+    let rx = hub.watch();
     let s: std::pin::Pin<Box<dyn Stream<Item = Result<Event, Infallible>> + Send>> = Box::pin(stream::unfold((rx, None::<Snapshot>), |(mut rx, last)| async move {
         loop {
             let now = rx.borrow_and_update().clone();
@@ -583,7 +595,7 @@ async fn events(State(st): State<AppState>, Query(t): Query<Token>) -> Response 
             }
         }
     }));
-    cors(Sse::new(s).keep_alive(KeepAlive::default()).into_response())
+    Sse::new(s).keep_alive(KeepAlive::default()).into_response()
 }
 
 #[cfg(test)]

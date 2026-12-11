@@ -147,6 +147,8 @@ mod app {
         let mut v = studio.state();
         v["settings"] = serde_json::to_value(studio.settings()).unwrap_or_default();
         v["phoneLink"] = json!(studio.phone_link());
+        v["webLink"] = json!(studio.web_link());
+        v["webClients"] = json!(studio.web_clients());
         let mut notes: Vec<String> = std::mem::take(&mut *NOTICES.lock().unwrap());
         notes.extend(studio.take_notices());
         v["notices"] = json!(notes);
@@ -164,6 +166,7 @@ mod app {
             "ndi": ndi_info(&s.ndi_lib_path),
             "lanAddress": studio_engine::studio::lan_address(),
             "phoneQr": studio.phone_link().map(|l| qr_svg(&l)),
+            "webQr": studio.web_link().map(|l| qr_svg(&l)),
             "dataDir": studio.data_dir(),
         }))
     }
@@ -292,16 +295,23 @@ mod app {
 
     /// The fonts installed on this Mac. Not async: AppKit's font list is read on the main thread.
     #[cfg(target_os = "macos")]
-    #[tauri::command]
-    fn font_families() -> Vec<String> {
+    fn installed_fonts() -> Vec<String> {
         studio_mac::fonts::families()
     }
 
     /// The fonts installed on this PC.
     #[cfg(windows)]
-    #[tauri::command]
-    fn font_families() -> Vec<String> {
+    fn installed_fonts() -> Vec<String> {
         crate::platform::font_families()
+    }
+
+    /// The installed fonts, for the designer. The engine keeps the list for
+    /// web control, whose designer is in a browser on another computer.
+    #[tauri::command]
+    fn font_families(studio: S<'_>) -> Vec<String> {
+        let fonts = installed_fonts();
+        studio.set_font_families(fonts.clone());
+        fonts
     }
 
     /// Pictures for a graphic: copied into the app's media folder.
@@ -348,13 +358,13 @@ mod app {
         Ok(studio_reader::region_slant(&frame, x, y, w, h))
     }
 
-    /// Settings outside feeds and the reader: phone control, RTMP port, NDI,
-    /// updates and opening at login.
+    /// Settings outside feeds and the reader: phone and web control, RTMP
+    /// port, NDI, updates and opening at login.
     #[tauri::command]
     async fn save_general(studio: S<'_>, patch: Value) -> Result<(), String> {
         let before = studio.settings();
         let mut v = serde_json::to_value(&before).map_err(|e| e.to_string())?;
-        for key in ["phone", "updates"] {
+        for key in ["phone", "web", "updates"] {
             if let (Some(obj), Some(p)) = (v.get_mut(key).and_then(Value::as_object_mut), patch.get(key).and_then(Value::as_object)) {
                 for (k, val) in p {
                     obj.insert(k.clone(), val.clone());
@@ -372,6 +382,7 @@ mod app {
         }
         studio.update(|s| {
             s.phone = next.phone;
+            s.web = next.web;
             s.updates = next.updates;
             s.rtmp_port = next.rtmp_port;
             s.ndi_lib_path = next.ndi_lib_path;
@@ -382,6 +393,13 @@ mod app {
     #[tauri::command]
     async fn new_phone_link(studio: S<'_>) -> Result<(), String> {
         studio.update(|s| s.phone.key = String::new())
+    }
+
+    /// A new web control link and access code: every browser using the old
+    /// one is signed out.
+    #[tauri::command]
+    async fn new_web_link(studio: S<'_>) -> Result<(), String> {
+        studio.update(|s| s.web.key = String::new())
     }
 
     #[tauri::command]
@@ -496,6 +514,8 @@ mod app {
                 if was_renamed && studio.settings().open_at_login {
                     refresh_open_at_login();
                 }
+                // For web control's designer (setup runs on the main thread).
+                studio.set_font_families(installed_fonts());
                 app.manage(studio);
                 Ok(())
             })
@@ -537,6 +557,7 @@ mod app {
                 detect_slant,
                 save_general,
                 new_phone_link,
+                new_web_link,
                 check_updates,
                 install_update,
                 open_external,

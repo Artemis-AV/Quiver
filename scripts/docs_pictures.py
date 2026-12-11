@@ -252,7 +252,7 @@ def start_server():
             invoke("state")
             if not phone_ok():
                 proc.kill()
-                sys.exit("Another copy of Quiver (or the dev server) has the phone port, 18120: quit it first.")
+                sys.exit(f"Another copy of Quiver (or the dev server) has the phone port, {PORT + 1}: quit it first.")
             return proc
         except OSError:
             time.sleep(0.1)
@@ -768,6 +768,42 @@ def pictures_account(browser):
     report(page)
 
 
+WEB_KEY = "9c41e07d2b5a8f3e6d1c0b7a"
+WEB_LINK = f"http://{LAN}:18120/app/?key={WEB_KEY}"
+
+
+def pictures_web(browser):
+    """Web control: its card on the Settings tab, and signing in on another computer."""
+    import segno
+    qr = segno.make(WEB_LINK, error="m").svg_inline(scale=4, border=0, dark="#000", light="#fff")
+    page = open_app(browser, viewport={"width": 1320, "height": 1100})
+    page.evaluate("""([link, key, qr]) => {
+        const prev = window.__DOCS__.state;
+        window.__DOCS__.state = (s) => {
+          const st = prev(s);
+          st.webLink = link;
+          st.webClients = [{ address: '192.168.1.31', seen: 0 }, { address: '192.168.1.44', seen: 1 }];
+          st.settings.web = { enabled: true, key };
+          return st;
+        };
+        const src = window.__DOCS__.sources;
+        window.__DOCS__.sources = (r) => Object.assign(src(r), { webQr: qr });
+    }""", [WEB_LINK, WEB_KEY, qr])
+    page.wait_for_timeout(900)
+    tab(page, "settings")
+    page.wait_for_timeout(1200)
+    save(shot_png(page.screenshot(clip=union_clip(page, ["#webCard"], pad=12))), "web-control.png", colors=128)
+    report(page)
+    # Signing in on another computer, with the access code half typed.
+    port = PORT + 1
+    page = browser.new_page(viewport={"width": 560, "height": 380})
+    page.goto(f"http://127.0.0.1:{port}/app/")
+    page.wait_for_timeout(500)
+    page.fill("#code", "9c41 e07d 2b5a 8f")
+    save(shot_png(page.screenshot()), "web-sign-in.png", colors=64)
+    page.close()
+
+
 def report(page):
     if page.errors:
         print("  page errors:", page.errors)
@@ -1155,6 +1191,7 @@ GROUPS = {
     "looks": pictures_looks,
     "windows": pictures_windows,
     "account": pictures_account,
+    "web": pictures_web,
 }
 
 

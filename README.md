@@ -8,6 +8,8 @@ Quiver, by Artemis AV, is a Mac and Windows app for live sports graphics, in the
 
 It reads the score itself: point a camera or capture card at the gym's scoreboard (or use an NDI source, a recording, or ScoreSight's feed), draw a box around each number, and the scorebug follows the board. Buttons in the app, or on any phone on the network, keep score when there's no board to read.
 
+Other computers on the network can run it too, from a web browser: **web control** gives them the whole window, while the graphics go out from the computer running Quiver.
+
 Quiver is a native app written in Rust, for Apple Silicon Macs and Windows PCs. It was called Overlay Studio, and Overlay Relay before that, when it was an Electron app (up to version 1.2).
 
 **New to it?** [The guide](https://artemis-av.com/guide/) explains everything step by step, from putting the first scorebug on air to designing your own graphics, for someone who's never done either. It's written in [`docs`](docs/README.md), so it reads here on GitHub too.
@@ -111,6 +113,12 @@ Each number shows what the reader sees and what goes on air. The **Picture** set
 
 **ScoreSight or another data feed**: pick **ScoreSight or data feed** as the source to read `http://127.0.0.1:18099/xml` (ScoreSight's HTTP feed) or any XML or JSON feed, and map its field names to the scorebug's numbers. Readings ScoreSight marks as failed are skipped.
 
+## Web control
+
+**Settings → Web control** lets other computers on the network run Quiver in a web browser, with the whole window: run the show, keep score, design graphics, set up outputs and the reader. Everything happens on the computer running Quiver, and the graphics go out from it. It's off until it's turned on, and it has a link and an access code of its own (the phone link can't open it). **New link** signs every browser out. Files come from the browser's computer (logos, pictures, roster spreadsheets, scenes and videos for the reader are uploaded), exports download to it, and several people can use it at once. Turning web control on and off, the port, opening at login, the settings folder and installing updates stay on the computer running Quiver. See [the guide](https://artemis-av.com/guide/web-control/).
+
+It's served with the phone controls, on the same port, under `/app` (`crates/studio-engine/src/web.rs`). The window's own files are served as they are, with `web.js` in front of them. It sends each of the window's commands to `/app/api/…`, where the engine runs them as the app's window would, and it turns the window's file dialogs into uploads and downloads. Signing in sets an HttpOnly, SameSite=Strict cookie, and every change also needs a header a page from another site can't send. It's plain HTTP, for trusted networks.
+
 ## Web overlays
 
 Web overlays are rendered by the system's own web engine (WebKit, in a hidden window behind the desktop, on a Mac; WebView2, off screen, on Windows) and captured with transparency at the output's frame rate. Animations driven by script (like Singular's) are captured as they play; CSS animations and transitions are stepped from script, so they show too. A page that isn't changing costs almost nothing. Page audio isn't sent.
@@ -174,7 +182,7 @@ It also builds for Windows 11 and 10 (x64, tested on 11), where everything works
 - **Mac** (`crates/studio-mac`): VideoToolbox, NDI through whichever runtime is installed (nothing NDI is bundled), display outputs, web overlays through WebKit, cameras and video files through AVFoundation, and Vision for printed digits.
 - **Windows** (`crates/studio-win`): what the Mac does with its frameworks, done with Windows' own. That means Media Foundation's H.264 encoder, web pages in off-screen WebView2 views captured with Windows Graphics Capture, display outputs as borderless windows over a monitor, cameras, capture cards and video files through Media Foundation's source reader, Windows' text recognition for printed digits (each box goes in a few times over, as black on white, since it misses lone numbers), DirectWrite's font list, a power request while live, and the Run key for opening at sign-in. NDI uses the Mac's loader, which also knows where NDI Tools installs the runtime on Windows.
 - **Account and sync** (`crates/studio-engine/src/account.rs`, `cloud.rs`, `sync.rs`): signing in through the website with a code, and syncing the show, scenes, pictures and teams with the account's library in the background.
-- **App** (`app/`): a Tauri window around the engine; phones use the same engine through its small web server. `app/src/platform.rs` connects the engine to the Mac layer, and `app/src/platform_windows.rs` to the Windows one.
+- **App** (`app/`): a Tauri window around the engine; phones use the same engine through its small web server, and so do other computers' browsers, with web control. `app/src/platform.rs` connects the engine to the Mac layer, and `app/src/platform_windows.rs` to the Windows one.
 
 ## Notes
 
