@@ -224,6 +224,73 @@ pub enum DigitStyle {
     Text,
 }
 
+/// How the reader turns the video into lit and unlit before reading, the way
+/// Scoreboard OCR's picture controls work: one set for the whole board.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Picture {
+    /// The reader works out where lit starts in each box. Off, `black` and
+    /// `white` set it for every box.
+    #[serde(deserialize_with = "lenient")]
+    pub auto_levels: bool,
+    /// Brightness at or below this is black (0 to 255); lit starts halfway
+    /// between `black` and `white`.
+    #[serde(deserialize_with = "lenient")]
+    pub black: u8,
+    /// Brightness at or above this is white.
+    #[serde(deserialize_with = "lenient")]
+    pub white: u8,
+    /// Lift dim light first, so dim or thin digits come out bolder.
+    #[serde(deserialize_with = "lenient")]
+    pub high_contrast: bool,
+    /// Dark digits on a light face (LCD and printed boards) for the whole picture.
+    #[serde(deserialize_with = "lenient")]
+    pub invert: bool,
+    /// Each box works out on its own whether its digits are light or dark.
+    #[serde(deserialize_with = "lenient")]
+    pub auto_invert: bool,
+    /// Lean to straighten, in degrees, on top of each box's own.
+    #[serde(deserialize_with = "lenient")]
+    pub italic: i8,
+    /// Joins lit pixels this close together: a bulb board's dots become solid bars.
+    #[serde(deserialize_with = "lenient")]
+    pub connectivity: u8,
+    /// Thins what's lit by this many pixels.
+    #[serde(deserialize_with = "lenient")]
+    pub erode: u8,
+    /// Thickens what's lit by this many pixels.
+    #[serde(deserialize_with = "lenient")]
+    pub dilate: u8,
+}
+
+impl Default for Picture {
+    fn default() -> Self {
+        Picture {
+            auto_levels: true,
+            black: 0,
+            white: 255,
+            high_contrast: false,
+            invert: false,
+            auto_invert: true,
+            italic: 0,
+            connectivity: 0,
+            erode: 0,
+            dilate: 0,
+        }
+    }
+}
+
+impl Picture {
+    pub fn normalize(&mut self) {
+        self.black = self.black.min(254);
+        self.white = self.white.max(self.black + 1);
+        self.italic = self.italic.clamp(-30, 30);
+        self.connectivity = self.connectivity.min(10);
+        self.erode = self.erode.min(10);
+        self.dilate = self.dilate.min(10);
+    }
+}
+
 /// A box drawn around one field on the scoreboard, in fractions of the frame.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -249,7 +316,16 @@ pub struct ReadBox {
 
 impl Default for ReadBox {
     fn default() -> Self {
-        ReadBox { field: None, x: 0.4, y: 0.4, w: 0.2, h: 0.15, style: DigitStyle::Segments, digits: 0, slant: 0.0 }
+        ReadBox {
+            field: None,
+            x: 0.4,
+            y: 0.4,
+            w: 0.2,
+            h: 0.15,
+            style: DigitStyle::Segments,
+            digits: 0,
+            slant: 0.0,
+        }
     }
 }
 
@@ -274,9 +350,12 @@ pub struct ReaderSettings {
     pub feed_map: BTreeMap<Field, String>,
     #[serde(deserialize_with = "lenient")]
     pub boxes: Vec<ReadBox>,
-    /// How often to read, in readings per second.
+    /// How often to read, in readings per second (every frame at 30).
     #[serde(deserialize_with = "lenient")]
     pub rate: u32,
+    /// How the picture is cleaned up before it's read, for every box.
+    #[serde(deserialize_with = "lenient")]
+    pub picture: Picture,
 }
 
 impl Default for ReaderSettings {
@@ -289,7 +368,8 @@ impl Default for ReaderSettings {
             url: "http://127.0.0.1:18099/xml".into(),
             feed_map: Field::ALL.iter().map(|f| (*f, f.scoresight_name().to_string())).collect(),
             boxes: Vec::new(),
-            rate: 10,
+            rate: 30,
+            picture: Picture::default(),
         }
     }
 }
@@ -318,6 +398,7 @@ impl ReaderSettings {
             b.digits = b.digits.min(6);
             b.slant = b.slant.clamp(-20.0, 20.0);
         }
+        self.picture.normalize();
     }
 
     pub fn box_for(&self, f: Field) -> Option<&ReadBox> {
@@ -581,6 +662,28 @@ mod tests {
         assert!(s.playout.live.contains_key("scorebug"));
         let saved = serde_json::to_value(&s).unwrap();
         assert_eq!(saved["feeds"][0]["layers"][0]["kind"], "graphics");
+    }
+
+    #[test]
+    fn the_reader_picture_loads_with_its_limits_and_old_box_clean_up_is_dropped() {
+        // Boxes saved by Wednesday's test build carried their own clean-up;
+        // they load as plain boxes, and the picture starts automatic.
+        let mut r: ReaderSettings = serde_json::from_value(json!({
+            "boxes": [{ "field": "homeScore", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1, "black": 40, "white": 20, "level": 150, "erode": 9, "invert": "on", "ignoreGlow": false }]
+        }))
+        .unwrap();
+        r.normalize();
+        assert_eq!(r.boxes.len(), 1);
+        assert_eq!(r.picture, Picture::default());
+        assert_eq!(r.rate, 30);
+        let mut r: ReaderSettings = serde_json::from_value(json!({
+            "picture": { "autoLevels": false, "black": 200, "white": 100, "italic": 99, "connectivity": 40, "erode": "lots", "dilate": 3, "highContrast": true }
+        }))
+        .unwrap();
+        r.normalize();
+        let p = &r.picture;
+        assert_eq!((p.auto_levels, p.black, p.white, p.italic, p.connectivity, p.erode, p.dilate, p.high_contrast), (false, 200, 201, 30, 10, 0, 3, true));
+        assert!(p.auto_invert, "settings it doesn't name keep their defaults");
     }
 
     #[test]

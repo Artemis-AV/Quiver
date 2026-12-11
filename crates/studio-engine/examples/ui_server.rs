@@ -110,6 +110,11 @@ async fn invoke(State(s): State<Arc<Studio>>, Path(cmd): Path<String>, Json(args
                 s.remove_feed(args["id"].as_str().unwrap_or("")).map_err(e)?;
                 Value::Null
             }
+            "save_reader" => {
+                let r = serde_json::from_value(args["reader"].clone()).map_err(|x| e(x.to_string()))?;
+                s.update(|st| st.reader = r).map_err(e)?;
+                Value::Null
+            }
             "pick_media" => json!([]),
             // No file dialog here: the roster comes from QUIVER_UI_ROSTER, or
             // the path passed in.

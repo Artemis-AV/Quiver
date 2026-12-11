@@ -169,7 +169,7 @@ impl Board {
     }
 
     fn region(&self, px: (f32, f32, f32, f32), slant: f32) -> Region {
-        Region { x: px.0 / self.w as f32, y: px.1 / self.h as f32, w: px.2 / self.w as f32, h: px.3 / self.h as f32, slant }
+        Region { x: px.0 / self.w as f32, y: px.1 / self.h as f32, w: px.2 / self.w as f32, h: px.3 / self.h as f32, slant, ..Default::default() }
     }
 
     fn read(&self, px: (f32, f32, f32, f32), slant: f32) -> Option<String> {
@@ -356,4 +356,178 @@ fn sweep() {
         eprintln!("{w}");
     }
     assert!(wrong.is_empty(), "{} of {total} misread", wrong.len());
+}
+
+/// A board of LED dots that glows on camera, like a gym's scoreboard shot with
+/// the exposure up: lit LEDs bloom past their segments and into the gaps
+/// between digits, the unlit dots still show, and the hundreds one sits close
+/// to the tens digit.
+fn glowing_board(score: &str, h: f32, glow: usize, strength: f32) -> Board {
+    let (w, ht) = (1280usize, 720usize);
+    let mut pm = Pixmap::new(w as u32, ht as u32).unwrap();
+    pm.fill(Color::from_rgba8(40, 30, 60, 255));
+    let st = Style { lit: (255, 150, 140), ghost: Some((95, 45, 50)), bulbs: true, slant: 0.0 };
+    let (x, y) = (200.0, 200.0);
+    // Two full digits, right-aligned; a hundreds one (just segments b and c)
+    // set 0.14 of the digit height left of the tens.
+    let digits: Vec<char> = score.chars().collect();
+    let (hundreds, rest) = if digits.len() == 3 { (digits[0] == '1', &digits[1..]) } else { (false, &digits[..]) };
+    let tens_x = x + 0.25 * h;
+    let r = segment_rects(tens_x - 0.14 * h - 0.55 * h, y, h);
+    for (i, seg) in r.iter().enumerate() {
+        let colour = if hundreds && (i == 1 || i == 2) {
+            Some(st.lit)
+        } else if i == 1 || i == 2 {
+            st.ghost
+        } else {
+            None
+        };
+        if let Some(c) = colour {
+            fill_seg(&mut pm, *seg, c, st, y, h);
+        }
+    }
+    let two: String = if rest.len() == 1 { format!(" {}", rest[0]) } else { rest.iter().collect() };
+    for (k, ch) in two.chars().enumerate() {
+        draw(&mut pm, &ch.to_string(), tens_x + k as f32 * 0.75 * h, y, h, if ch == ' ' { Style { lit: st.ghost.unwrap(), ..st } } else { st });
+        if ch == ' ' {
+            draw(&mut pm, "8", tens_x + k as f32 * 0.75 * h, y, h, Style { lit: st.ghost.unwrap(), ..st });
+        }
+    }
+    // The glow: a wide blur of the picture added back on top, saturating.
+    let sharp = pm.data().to_vec();
+    let halo = camera(&pm, glow, 0, 1);
+    let mut data = vec![255u8; w * ht * 4];
+    for i in 0..data.len() {
+        if i % 4 == 3 {
+            continue;
+        }
+        // Red glows most, as red LEDs do on camera.
+        let k = if i % 4 == 0 { strength * 1.4 } else { strength * 0.35 };
+        data[i] = (sharp[i] as f32 + (halo[i] as f32 - 40.0).max(0.0) * k).min(255.0) as u8;
+    }
+    // A little softness and noise from the camera.
+    let mut soft = Pixmap::new(w as u32, ht as u32).unwrap();
+    soft.data_mut().copy_from_slice(&data);
+    Board { data: camera(&soft, 1, 6, 3), w, h: ht }
+}
+
+#[test]
+fn glowing_leds_and_the_hundreds_one() {
+    let h = 120.0;
+    // The box: from left of the hundreds one to past the ones digit.
+    let bx = (200.0 + 0.25 * h - 0.14 * h - 0.55 * h + 0.3 * h, 200.0 - 0.12 * h, 0.14 * h + 0.25 * h + 1.5 * h + 0.2 * h, 1.24 * h);
+    let mut wrong = Vec::new();
+    for (glow, strength) in [(0usize, 0.0f32), (6, 1.5), (10, 2.0), (14, 2.5)] {
+        for score in ["0", "7", "10", "11", "47", "71", "88", "99", "100", "101", "107", "110", "111", "118", "120", "149", "171", "188", "199"] {
+            let b = glowing_board(score, h, glow, strength);
+            let read = b.read((bx.0, bx.1, bx.2, bx.3), 0.0);
+            // Glow this strong can put a stray mark between the digits, which
+            // the scoreboard's cleanup lets through (one stray mark in a score
+            // is tolerated): only the digits have to be right.
+            let digits = |s: &str| s.chars().filter(char::is_ascii_digit).collect::<String>();
+            let right = if glow >= 14 { read.as_deref().map(digits).as_deref() == Some(score) } else { read.as_deref() == Some(score) };
+            if !right {
+                wrong.push(format!("{score} with glow {glow}x{strength} read {read:?}"));
+            }
+        }
+    }
+    for w in &wrong {
+        eprintln!("{w}");
+    }
+    assert!(wrong.is_empty(), "{} misread", wrong.len());
+}
+
+#[test]
+fn hand_set_clean_up() {
+    use studio_reader::Tuning;
+    // An LCD-style board: dark digits on a light face, read the right way
+    // round when told to, whatever the picture suggests.
+    let face = (205, 210, 200);
+    let dark = Style { lit: (30, 30, 35), ghost: None, bulbs: false, slant: 0.0 };
+    let b = Board::with_face(face, &[("47", 100.0, 100.0, 80.0, dark)], 1, 3);
+    let px = (88.0, 90.0, 1.5 * 80.0 + 24.0, 100.0);
+    let mut r = b.region(px, 0.0);
+    r.tuning = Tuning { dark_digits: Some(true), ..Tuning::default() };
+    assert_eq!(read_region(&b.frame(), r).map(|r| r.text).as_deref(), Some("47"));
+    // Thinning pulls apart digits set so close that they touch.
+    let tight = Board::new(&[("8", 100.0, 100.0, 80.0, RED), ("8", 100.0 + 0.58 * 80.0, 100.0, 80.0, RED)], 2, 0);
+    let mut r = tight.region(px, 0.0);
+    r.tuning = Tuning { erode: 2, ..Tuning::default() };
+    assert_eq!(read_region(&tight.frame(), r).map(|r| r.text).as_deref(), Some("88"));
+}
+
+/// A dim red board (lit about 110, unlit segments about 45) and its box.
+fn dim_board() -> (Board, (f32, f32, f32, f32)) {
+    let dim = Style { lit: (110, 20, 15), ghost: Some((45, 12, 10)), bulbs: false, slant: 0.0 };
+    (Board::new(&[("63", 100.0, 100.0, 80.0, dim)], 1, 2), (88.0, 90.0, 1.5 * 80.0 + 24.0, 100.0))
+}
+
+#[test]
+fn black_and_white_levels_cut_where_they_are_set() {
+    use studio_reader::Tuning;
+    // As in Scoreboard OCR: lit starts halfway between the black level and
+    // the white level, and nothing moves it.
+    let (b, px) = dim_board();
+    let read = |t: Tuning| {
+        let mut r = b.region(px, 0.0);
+        r.tuning = t;
+        read_region(&b.frame(), r).map(|r| r.text)
+    };
+    let levels = |black, white| Tuning { levels: Some((black, white)), ..Tuning::default() };
+    assert_eq!(read(levels(30, 120)).as_deref(), Some("63"), "cut at 75: the digits are lit, the unlit segments aren't");
+    assert_eq!(read(levels(0, 255)).as_deref(), Some(""), "cut at 127: the dim digits are below it");
+    assert_eq!(read(levels(150, 255)).as_deref(), Some(""), "a black level above the digits drops them");
+    assert_eq!(read(levels(0, 60)).as_deref(), Some("88"), "cut at 30: the unlit segments count as lit too");
+    // High contrast lifts the dim digits over the same cut.
+    assert_eq!(read(Tuning { high_contrast: true, ..levels(0, 255) }).as_deref(), Some("63"));
+    // The picture's pixels follow the same cut.
+    let t = levels(30, 120);
+    assert!(t.lit(80, 0) && !t.lit(70, 255), "lit from halfway (75) up, whatever the automatic cut");
+    assert!(Tuning { dark_digits: Some(true), ..t }.lit(170, 0), "dark digits are turned round first");
+    assert!(Tuning::default().lit(91, 90) && !Tuning::default().lit(90, 90), "automatic: the box's own cut");
+}
+
+#[test]
+fn hand_set_levels_start_where_automatic_was() {
+    use studio_reader::{auto_cuts, Tuning};
+    let (b, px) = dim_board();
+    let unlit = Board::new(&[("63", 100.0, 100.0, 80.0, Style { lit: (110, 20, 15), ..RED }), ("  ", 600.0, 100.0, 80.0, Style { ghost: Some((40, 10, 8)), ..RED })], 1, 2);
+    let cut = auto_cuts(&b.frame(), &[b.region(px, 0.0)])[0].expect("a lit box has a cut");
+    assert!((50..95).contains(&cut), "between the unlit segments (45) and the digits (110): {cut}");
+    // Levels set either side of that cut read the same as automatic.
+    let mut r = b.region(px, 0.0);
+    r.tuning = Tuning { levels: Some((cut.saturating_sub(30), cut + 30)), ..Tuning::default() };
+    assert_eq!(read_region(&b.frame(), r).map(|r| r.text).as_deref(), Some("63"));
+    // High contrast's cut is given before the lift, the same as the levels.
+    let lifted = auto_cuts(&b.frame(), &[Region { tuning: Tuning { high_contrast: true, ..Tuning::default() }, ..b.region(px, 0.0) }])[0].unwrap();
+    assert!(lifted.abs_diff(cut) <= 20, "{lifted} against {cut}");
+    // A box showing only unlit segments beside a lit one has no say.
+    let cuts = auto_cuts(&unlit.frame(), &[unlit.region(px, 0.0), unlit.region((588.0, 90.0, 144.0, 100.0), 0.0)]);
+    assert!(cuts[0].is_some() && cuts[1].is_none(), "{cuts:?}");
+}
+
+#[test]
+fn pixel_connectivity_joins_bulbs_and_italic_straightens() {
+    use studio_reader::Tuning;
+    let bulbs = Style { lit: (255, 175, 20), ghost: None, bulbs: true, slant: 0.0 };
+    let b = Board::new(&[("47", 100.0, 100.0, 120.0, bulbs)], 0, 2);
+    let px = (85.0, 85.0, 230.0, 150.0);
+    let lit_px = |t: Tuning| {
+        let mut r = b.region(px, 0.0);
+        r.tuning = t;
+        studio_reader::view(&b.frame(), r).unwrap().px.iter().filter(|&&p| p == 255).count()
+    };
+    let hand = Tuning { levels: Some((60, 200)), ..Tuning::default() };
+    // The reader already joins the bulbs of one segment; more connectivity
+    // joins what's further apart.
+    let (apart, joined) = (lit_px(hand), lit_px(Tuning { connect: 6, ..hand }));
+    assert!(joined > apart, "joining fills the gaps between bulbs: {apart} then {joined}");
+    let mut r = b.region(px, 0.0);
+    r.tuning = Tuning { connect: 2, ..hand };
+    assert_eq!(read_region(&b.frame(), r).map(|r| r.text).as_deref(), Some("47"));
+    // Italic correction straightens a slanted board the box itself leaves upright.
+    let slanted = Board::new(&[("29", 200.0, 200.0, 120.0, Style { slant: 9.0, ..RED })], 2, 6);
+    let mut r = slanted.region((180.0, 185.0, 260.0, 150.0), 0.0);
+    r.tuning = Tuning { italic: 9.0, ..Tuning::default() };
+    assert_eq!(read_region(&slanted.frame(), r).map(|r| r.text).as_deref(), Some("29"));
 }

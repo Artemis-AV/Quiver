@@ -45,13 +45,31 @@ With a number selected, its box has two settings:
   - **Printed or matrix** for anything else: digits made of dots (an LED matrix), a video board, or printed numbers. These use the computer's built-in text recognition (Apple's on a Mac, and Windows' own on a PC).
 - **Lean**: many scoreboards' digits slant a little. The reader measures the slant when you draw a box; **Detect** measures it again (after you move the box, say).
 
+## Fine-tuning the picture
+
+The reader sets itself up for most boards. When a number still misreads, the **Picture** card (on the right) cleans up the picture by hand before it's read. It's one set of settings for the whole board, and it applies to every seven-segment box.
+
+Turn on **Show what the reader sees** above the video first. The whole picture turns black and white: white is what reads as lit, black is what doesn't. Each box is tinted in its number's color and shows exactly what that box reads. A clean box shows its digits in solid white with black gaps between them, and nothing lit between the digits.
+
+- **High contrast** brings up dim strokes so they read as bold as the bright ones.
+- **Invert colors** is for dark digits on a light face (LCD and printed boards). Leave it off for digits that light up on a dark face (LED and bulb boards).
+- **Field auto invert** (on to start with) works out for each box whether its digits are light or dark, instead of using **Invert colors**.
+- **Black level** and **White level** decide what's lit: lit starts halfway between them. Raise the black level to drop dim things to black (glow around lit LEDs, unlit segments, borders); lower the white level to bring dim digits up to white.
+- **Italic correction** straightens slanted digits, on top of each box's **Lean**.
+- **Pixel connectivity** joins dots and bulbs into solid strokes.
+- **Erode** thins what's lit, which pulls apart digits that run together. **Dilate** thickens it, which joins up broken segments.
+
+The levels start out **Automatic**: the reader works out where lit starts for each box, and leaves out the glow a camera can show around bright LEDs. While they're automatic, the two level sliders show where it's cutting. Moving either one sets the levels by hand, starting from there, so the picture doesn't jump; from then on, the levels cut exactly where they're set. **Back to automatic** puts every picture setting back the way it started.
+
+Changes apply straight away, without interrupting the video.
+
 ## How a reading goes on air
 
 The reader doesn't trust a single look. A changed score, foul count, period, down or inning must read the same twice in a row before it goes on air, which filters out a misread from someone walking past the board. A clock counting down is different: it goes on air at once, because it changes every second, but a jump in the clock (or a misread) has to read the same twice too.
 
 While a change is waiting, the list says *(checking …)*.
 
-**Readings a second** (on the right) is how often it looks. 5 to 10 is plenty for a clock; lower it on an older computer.
+**Readings a second** (on the right) is how often it looks. At 30, the most, it reads every frame of most cameras: a running clock goes on air as it changes, and a new score a frame later, once it has read the same twice. Lower it on an older computer. Boxes set to **Printed or matrix** are read up to 10 times a second, since text recognition takes longer.
 
 ## Readings and buttons together
 
@@ -76,7 +94,8 @@ Readings ScoreSight marks as failed are skipped.
 - **Set up before the game** with a video of the board: record a minute of the scoreboard with the camera, pick **Video file**, and draw the boxes on that.
 - **Check the readings during warmups**, when the clock is running and the scores are being tested.
 - **Draw boxes snugly**: around the digits with a little margin, not around the whole panel with its labels.
-- If a number keeps misreading, try the other **Digits** setting, or press **Detect** again.
+- If a number keeps misreading, try the other **Digits** setting, or press **Detect** again. Then turn on **Show what the reader sees** and try the **Picture** settings (see [Fine-tuning the picture](#fine-tuning-the-picture)).
+- If the board's LEDs glow on camera, turn the camera's exposure (or iris) down a little: the digits get crisper and read more reliably.
 - Moved the camera? Move the boxes to match (drag them on the video).
 
 Next: [Designing graphics](06-designing-graphics.md).

@@ -126,6 +126,51 @@ pub fn otsu(g: &Gray) -> u8 {
     best_t
 }
 
+/// Three-level Otsu: the two levels that best split the histogram in three
+/// (the face, a middle band, the brightest), with each part's share of the
+/// pixels and its mean brightness.
+pub struct Levels {
+    pub low: u8,
+    pub high: u8,
+    pub weight: [f64; 3],
+    pub mean: [f64; 3],
+}
+
+pub fn otsu3(g: &Gray) -> Levels {
+    let mut hist = [0f64; 256];
+    for &p in &g.px {
+        hist[p as usize] += 1.0;
+    }
+    let total = g.px.len().max(1) as f64;
+    // Cumulative counts and sums: cnt[i] and sum[i] cover levels below i.
+    let (mut cnt, mut sum) = ([0f64; 257], [0f64; 257]);
+    for i in 0..256 {
+        cnt[i + 1] = cnt[i] + hist[i];
+        sum[i + 1] = sum[i] + hist[i] * i as f64;
+    }
+    let mean_all = sum[256] / total;
+    let mut best = (-1.0, Levels { low: 85, high: 170, weight: [0.0; 3], mean: [0.0; 3] });
+    for t1 in 1..255usize {
+        let w0 = cnt[t1];
+        if w0 == 0.0 {
+            continue;
+        }
+        let m0 = sum[t1] / w0;
+        for t2 in t1 + 1..256usize {
+            let (w1, w2) = (cnt[t2] - cnt[t1], total - cnt[t2]);
+            if w1 == 0.0 || w2 == 0.0 {
+                continue;
+            }
+            let (m1, m2) = ((sum[t2] - sum[t1]) / w1, (sum[256] - sum[t2]) / w2);
+            let between = w0 * (m0 - mean_all).powi(2) + w1 * (m1 - mean_all).powi(2) + w2 * (m2 - mean_all).powi(2);
+            if between > best.0 {
+                best = (between, Levels { low: t1 as u8, high: t2 as u8, weight: [w0 / total, w1 / total, w2 / total], mean: [m0, m1, m2] });
+            }
+        }
+    }
+    best.1
+}
+
 /// A lit/unlit mask.
 #[derive(Clone, Debug)]
 pub struct Mask {
@@ -206,7 +251,11 @@ fn morph(m: &Mask, r: usize, dilate: bool) -> Mask {
             for x in 0..w {
                 let mut any = !dilate;
                 for d in 0..=2 * r {
-                    let (sx, sy) = if horizontal { (x as isize + d as isize - r as isize, y as isize) } else { (x as isize, y as isize + d as isize - r as isize) };
+                    let (sx, sy) = if horizontal {
+                        (x as isize + d as isize - r as isize, y as isize)
+                    } else {
+                        (x as isize, y as isize + d as isize - r as isize)
+                    };
                     let v = if sx < 0 || sy < 0 || sx >= w as isize || sy >= h as isize { false } else { src[sy as usize * w + sx as usize] };
                     if dilate && v {
                         any = true;
@@ -224,6 +273,55 @@ fn morph(m: &Mask, r: usize, dilate: bool) -> Mask {
     };
     let a = pass(&m.on, m.w, m.h, true);
     Mask { w: m.w, h: m.h, on: pass(&a, m.w, m.h, false) }
+}
+
+/// Grow lit areas by `r` pixels.
+pub fn dilate(m: &Mask, r: usize) -> Mask {
+    morph(m, r, true)
+}
+
+/// Shrink lit areas by `r` pixels.
+pub fn erode(m: &Mask, r: usize) -> Mask {
+    morph(m, r, false)
+}
+
+/// One brightness stretched so `black` and below are black and `white` and
+/// above are white.
+pub fn level_px(p: u8, black: u8, white: u8) -> u8 {
+    let (b, w) = (black as f32, (white.max(black.saturating_add(1))) as f32);
+    ((p as f32 - b) * 255.0 / (w - b)).round().clamp(0.0, 255.0) as u8
+}
+
+/// Stretch brightness so `black` and below are black and `white` and above
+/// are white.
+pub fn levels(g: &Gray, black: u8, white: u8) -> Gray {
+    if black == 0 && white == 255 {
+        return g.clone();
+    }
+    let lut: Vec<u8> = (0..=255u8).map(|p| level_px(p, black, white)).collect();
+    Gray { w: g.w, h: g.h, px: g.px.iter().map(|&p| lut[p as usize]).collect() }
+}
+
+/// One brightness with dim light lifted (a square-root curve).
+pub fn lift_px(p: u8) -> u8 {
+    ((p as f32 / 255.0).sqrt() * 255.0).round() as u8
+}
+
+/// Lift dim light: dim or thin digits come out bolder ("high contrast").
+pub fn lift(g: &Gray) -> Gray {
+    let lut: Vec<u8> = (0..=255u8).map(lift_px).collect();
+    Gray { w: g.w, h: g.h, px: g.px.iter().map(|&p| lut[p as usize]).collect() }
+}
+
+/// The brightness that [`lift_px`] lifts to `p`: the reverse of the curve.
+pub fn unlift_px(p: u8) -> u8 {
+    let f = p as f32 / 255.0;
+    (f * f * 255.0).round() as u8
+}
+
+/// Lit in both masks (the same size).
+pub fn both(a: &Mask, b: &Mask) -> Mask {
+    Mask { w: a.w, h: a.h, on: a.on.iter().zip(&b.on).map(|(x, y)| *x && *y).collect() }
 }
 
 /// Close small gaps (between the bulbs of a segment) without merging digits.
