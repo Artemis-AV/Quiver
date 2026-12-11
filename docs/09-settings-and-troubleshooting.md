@@ -10,13 +10,15 @@
 - **Port**: the network port the phone page (and the [Stream Deck commands](02-game-day.md#stream-deck-companion-and-scripts)) use. It's 18120, unless another app needs it.
 - **Link**: the phone page's address. **Copy** copies it; **New link** makes a new one, and phones (and Stream Deck buttons) using the old one stop working.
 
+**Web control**: **Let other computers on this network run Quiver in a web browser** turns [web control](12-web-control.md) on and off. When it's on, the card shows the **Link** and **Access code** other computers sign in with, **New link** (which signs every browser out), and **Using it now**, the computers using it. It uses the phone control port.
+
 **NDI**: the NDI runtime Quiver found (its version and where it is), or what's wrong with it, with a button to get NDI Tools. **NDI library** is only for pointing at an NDI runtime in an unusual place; leave it empty.
 
 **RTMP server**: the port RTMP players connect to (1935, the usual one).
 
 **Updates**: the version you have, **Check for updates automatically**, and **Check now**. When there's an update, **Install … and restart** installs it.
 
-**This Mac** (**This PC** on Windows): **Open Quiver when you log in** (**when you sign in** on Windows), and **Show settings folder**. That folder holds everything Quiver keeps, including its settings, team logos, pictures (`media`), your scenes (`templates`) and a log (`quiver.log`).
+**This Mac** (**This PC** on Windows): **Open Quiver when you log in** (**when you sign in** on Windows), and **Show settings folder**. With web control, this card only shows on the computer running Quiver. That folder holds everything Quiver keeps, including its settings, team logos, pictures (`media`), your scenes (`templates`) and a log (`quiver.log`).
 
 **Help**: **Open the guide** opens this guide in your browser.
 
@@ -84,6 +86,10 @@ The computer can't make frames fast enough. Close other apps (especially browser
 - Is **Settings → Phone control** on?
 - Allow Quiver through the firewall (see [vMix or OBS can't see the NDI output](#vmix-or-obs-cant-see-the-ndi-output)).
 - Did someone make a **New link**? Scan the code on the Game tab again.
+
+### Another computer can't open web control
+
+See [When another computer can't connect](12-web-control.md#when-another-computer-cant-connect).
 
 ### The scoreboard reader reads wrong numbers
 

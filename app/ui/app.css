@@ -412,6 +412,11 @@ input.d-num.wide { width: 100%; }
 
 /* Windows: no traffic lights to leave room for. */
 .win .topbar { padding-left: 14px; }
+/* In a web browser there are no window buttons to leave room for. */
+.web .topbar { padding-left: 14px; }
+.access-code { font: 600 15px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 6px; background: #0f1114; border: 1px solid var(--line); }
+/* Web control: Quiver can't be reached. */
+.web-away { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); z-index: 100; padding: 8px 14px; border-radius: 8px; background: #5c2b2b; color: #fff; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }
 
 /* Channels: CG 1 to CG 4, each in its own color. */
 .c1 { --chan: #6cb2ff; }

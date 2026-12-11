@@ -1,6 +1,7 @@
 //! The app's window in an ordinary browser, against a real engine (no Mac
 //! needed): serves app/ui with a stand-in for the app's commands. For
-//! checking the window's layout and the graphics while developing.
+//! checking the window's layout and the graphics while developing. Web
+//! control is on too, on the next port: it prints its link.
 //!
 //! cargo run -p studio-engine --example ui_server -- [port]   (then open http://127.0.0.1:port/)
 
@@ -63,23 +64,21 @@ fn side(args: &Value) -> Side {
 }
 
 async fn invoke(State(s): State<Arc<Studio>>, Path(cmd): Path<String>, Json(args): Json<Value>) -> Response {
+    let e = |x: String| json!(x);
     let r: Result<Value, Value> = (|| {
-        let e = |x: String| json!(x);
         Ok(match cmd.as_str() {
+            // The window here: its notices, and web control's link.
             "state" => {
-                let mut v = s.state();
-                v["settings"] = serde_json::to_value(s.settings()).unwrap_or_default();
-                v["phoneLink"] = json!(s.phone_link());
+                let mut v = studio_engine::web::state(&s);
+                v["webLink"] = json!(s.web_link());
+                v["webClients"] = json!(s.web_clients());
                 v["notices"] = json!(s.take_notices());
                 v
             }
-            "sources" => json!({ "screens": [], "cameras": [], "ndiSources": [], "ndi": null, "lanAddress": null, "phoneQr": null, "dataDir": s.data_dir() }),
-            "graphics" => Value::Object(s.templates()),
-            "template_origins" => Value::Object(s.template_origins()),
-            "save_template" => s.save_template(&args["template"]).map_err(e)?,
-            "delete_template" => {
-                s.delete_template(args["id"].as_str().unwrap_or("")).map_err(e)?;
-                Value::Null
+            "sources" => {
+                let mut v = studio_engine::web::sources(&s);
+                v["webQr"] = json!(s.web_link().map(|l| studio_engine::web::qr_svg(&l)));
+                v
             }
             // No file dialogs here: export answers the scene, import takes one.
             "export_template" => s.export_scene(args["id"].as_str().unwrap_or("")).map_err(e)?,
@@ -88,33 +87,6 @@ async fn invoke(State(s): State<Arc<Studio>>, Path(cmd): Path<String>, Json(args
                 None => Value::Null,
             },
             "font_families" => json!(["Avenir Next", "Futura", "Gill Sans", "Helvetica Neue", "Impact", "Oswald", "SF Pro Display"]),
-            "show" => {
-                let a: PlayoutAction = serde_json::from_value(args["action"].clone()).map_err(|x| e(x.to_string()))?;
-                s.show(&a).map_err(e)?;
-                Value::Null
-            }
-            "act" => {
-                let a: Action = serde_json::from_value(args["action"].clone()).map_err(|x| e(x.to_string()))?;
-                s.act(&a).map_err(e)?;
-                Value::Null
-            }
-            "update_scoreboard" => {
-                s.update_scoreboard(&args["patch"]).map_err(e)?;
-                Value::Null
-            }
-            "save_feed" => {
-                let f = serde_json::from_value(args["feed"].clone()).map_err(|x| e(x.to_string()))?;
-                json!(s.set_feed(f).map_err(|x| json!(x))?)
-            }
-            "remove_feed" => {
-                s.remove_feed(args["id"].as_str().unwrap_or("")).map_err(e)?;
-                Value::Null
-            }
-            "save_reader" => {
-                let r = serde_json::from_value(args["reader"].clone()).map_err(|x| e(x.to_string()))?;
-                s.update(|st| st.reader = r).map_err(e)?;
-                Value::Null
-            }
             "pick_media" => json!([]),
             // No file dialog here: the roster comes from QUIVER_UI_ROSTER, or
             // the path passed in.
@@ -127,38 +99,21 @@ async fn invoke(State(s): State<Arc<Studio>>, Path(cmd): Path<String>, Json(args
                     json!(true)
                 }
             }
-            "set_roster_sheet" => {
-                let side = side(&args);
-                let path = s.roster_path(side).map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
-                s.set_roster(side, RosterLink { path, sheet: args["sheet"].as_str().unwrap_or("").to_string() }).map_err(e)?;
+            "open_roster" | "open_external" | "show_data_folder" => Value::Null,
+            // Web control is set here, in the window.
+            "save_general" if args["patch"].get("web").is_some() => {
+                let on = args["patch"]["web"]["enabled"].as_bool().unwrap_or(false);
+                s.update(|x| x.web.enabled = on).map_err(e)?;
                 Value::Null
             }
-            "clear_roster" => {
-                s.set_roster(side(&args), RosterLink::default()).map_err(e)?;
+            "new_web_link" => {
+                s.update(|x| x.web.key = String::new()).map_err(e)?;
                 Value::Null
             }
-            "open_roster" => Value::Null,
-            // The account: signing in goes to QUIVER_ACCOUNT_SERVER (a website
-            // running on this machine, say) when it's set.
-            "account_sign_in" => s.account.sign_in().map_err(e)?,
-            "account_cancel_sign_in" => {
-                s.account.cancel_sign_in();
-                Value::Null
-            }
-            "account_sign_out" => {
-                s.account.sign_out();
-                Value::Null
-            }
-            "account_set_sync" => {
-                let c = serde_json::from_value(args["choice"].clone()).map_err(|x| e(x.to_string()))?;
-                s.account.set_sync(c).map_err(e)?;
-                Value::Null
-            }
-            "account_sync_now" => {
-                s.account.poke();
-                Value::Null
-            }
-            _ => Value::Null,
+            // Everything else as web control does it. Signing in to the
+            // account goes to QUIVER_ACCOUNT_SERVER (a website running on
+            // this machine, say) when it's set.
+            _ => return studio_engine::web::invoke(&s, &cmd, &args),
         })
     })();
     match r {
@@ -173,6 +128,12 @@ fn main() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let s = Studio::start(Arc::new(SoftPlatform), Paths::at(&dir), "3.0.0");
+    // Web control, on the next port.
+    s.update(|x| {
+        x.phone.port = port + 1;
+        x.web.enabled = true;
+    })
+    .unwrap();
     s.update_scoreboard(&json!({ "teams": { "home": { "name": "Hornets", "color": "#9038a6" }, "away": { "name": "Mountaineers", "color": "#498edc" } } })).unwrap();
     s.act(&Action::Score { team: Side::Home, delta: 10 }).unwrap();
     s.act(&Action::Score { team: Side::Home, delta: 10 }).unwrap();
@@ -189,10 +150,12 @@ fn main() {
         s.show(&PlayoutAction::Save { item: g, list: "rundown".into() }).unwrap();
     }
     let rt = tokio::runtime::Runtime::new().unwrap();
+    let s2 = s.clone();
     rt.block_on(async move {
         let app = Router::new().route("/", get(index)).route("/invoke/{cmd}", post(invoke)).route("/{*path}", get(file)).with_state(s);
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.unwrap();
         println!("http://127.0.0.1:{port}/");
+        println!("{}", s2.web_link().unwrap_or_default());
         axum::serve(listener, app).await.unwrap();
     });
 }

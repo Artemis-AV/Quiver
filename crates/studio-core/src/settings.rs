@@ -436,6 +436,31 @@ impl Default for PhoneSettings {
     }
 }
 
+/// Web control: other computers on the network run Quiver in a web
+/// browser, from its whole window. It's served with the phone controls.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WebSettings {
+    #[serde(deserialize_with = "lenient")]
+    pub enabled: bool,
+    /// In the web control link, and typed as its access code: only people
+    /// given one can run Quiver from another computer. Not the phone key, so
+    /// the phone link alone can't do everything.
+    #[serde(deserialize_with = "lenient")]
+    pub key: String,
+}
+
+impl Default for WebSettings {
+    fn default() -> Self {
+        WebSettings { enabled: false, key: random_hex(12) }
+    }
+}
+
+/// A key in the form keys are kept in: 16 to 64 hex digits.
+fn key_ok(key: &str) -> bool {
+    (16..=64).contains(&key.len()) && key.chars().all(|c| c.is_ascii_hexdigit())
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct UpdateSettings {
@@ -467,6 +492,9 @@ pub struct Settings {
     pub reader: ReaderSettings,
     #[serde(deserialize_with = "lenient")]
     pub phone: PhoneSettings,
+    /// Web control (this computer's own: it isn't synced).
+    #[serde(deserialize_with = "lenient")]
+    pub web: WebSettings,
     /// The RTMP server's port; each feed with RTMP on is a stream key on it.
     #[serde(deserialize_with = "lenient")]
     pub rtmp_port: u16,
@@ -498,6 +526,7 @@ impl Default for Settings {
             feeds: vec![feed],
             reader: ReaderSettings::default(),
             phone: PhoneSettings::default(),
+            web: WebSettings::default(),
             rtmp_port: 1935,
             ndi_lib_path: String::new(),
             open_at_login: false,
@@ -555,9 +584,13 @@ impl Settings {
         if self.phone.port < 1024 {
             self.phone.port = 18120;
         }
-        if !(16..=64).contains(&self.phone.key.len()) || !self.phone.key.chars().all(|c| c.is_ascii_hexdigit()) {
+        if !key_ok(&self.phone.key) {
             self.phone.key = random_hex(12);
         }
+        if !key_ok(&self.web.key) || self.web.key.eq_ignore_ascii_case(&self.phone.key) {
+            self.web.key = random_hex(12);
+        }
+        self.web.key.make_ascii_lowercase();
         if self.rtmp_port == 0 {
             self.rtmp_port = 1935;
         }
@@ -769,5 +802,28 @@ mod tests {
         let back = Settings::load(&path).unwrap();
         assert_eq!(back, s);
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn web_control_starts_off_with_a_key_of_its_own() {
+        let s = Settings::default();
+        assert!(!s.web.enabled, "off until it's turned on");
+        assert_eq!(s.web.key.len(), 24);
+        assert_ne!(s.web.key, s.phone.key);
+        // Settings from before web control load with it off and a new key.
+        let mut old: Settings = serde_json::from_value(serde_json::json!({ "phone": { "enabled": true, "port": 18121, "key": "0123456789abcdef0123" } })).unwrap();
+        old.normalize();
+        assert!(!old.web.enabled);
+        assert!(key_ok(&old.web.key));
+        // A key that's missing, too short, not hex or the phone's own is replaced.
+        for bad in ["", "abc", "zzzzzzzzzzzzzzzzzzzz", "0123456789ABCDEF0123"] {
+            let mut s: Settings = serde_json::from_value(serde_json::json!({ "phone": { "key": "0123456789abcdef0123" }, "web": { "enabled": "yes", "key": bad } })).unwrap();
+            s.normalize();
+            assert!(key_ok(&s.web.key) && s.web.key != s.phone.key, "{bad:?} gave {:?}", s.web.key);
+        }
+        let mut s: Settings = serde_json::from_value(serde_json::json!({ "web": { "enabled": true, "key": "00112233445566778899AABB" } })).unwrap();
+        s.normalize();
+        assert!(s.web.enabled);
+        assert_eq!(s.web.key, "00112233445566778899aabb", "kept, in the form it's typed");
     }
 }

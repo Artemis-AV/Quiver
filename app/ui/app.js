@@ -12,10 +12,16 @@ const SIZES = [[1920, 1080], [1280, 720], [3840, 2160], [1080, 1920]];
 const CHROMA = '#00b140';
 const GUIDE = 'https://artemis-av.com/guide/';
 
+/** Quiver in a web browser on another computer (web control; see web.js). */
+const WEB = window.QUIVER_WEB || null;
+/** The keyboard and screen in front of the operator. */
 const IS_WINDOWS = /Windows/.test(navigator.userAgent);
 if (IS_WINDOWS) document.documentElement.classList.add('win');
+if (WEB) document.documentElement.classList.add('web');
+/** The computer Quiver runs on (with web control, not the one in front of the operator). */
+const HOST_WINDOWS = WEB ? WEB.host === 'windows' : IS_WINDOWS;
 /** What to call the computer the app runs on. */
-const HOST = IS_WINDOWS ? 'PC' : 'Mac';
+const HOST = HOST_WINDOWS ? 'PC' : 'Mac';
 
 // ---- helpers -------------------------------------------------------------------------
 
@@ -132,10 +138,26 @@ function debounce(fn, ms) {
 }
 
 const phone = () => (S && S.settings ? S.settings.phone : { port: 18120, key: '' });
-const local = (path) => `http://127.0.0.1:${phone().port}${path}${path.includes('?') ? '&' : '?'}key=${phone().key}`;
+/** Previews and logos, from the phone server on this computer (or, with web control, from the page's own server). */
+const local = (path) => (WEB ? `/app${path}${path.includes('?') ? '&' : '?'}web` : `http://127.0.0.1:${phone().port}${path}${path.includes('?') ? '&' : '?'}key=${phone().key}`);
 const feedStatus = (id) => ((S && S.feeds) || []).find((f) => f.id === id)?.status || {};
 const field = (id) => ((S && S.scoreboard.fields) || []).find((f) => f.field === id);
 const lan = () => (SRC && SRC.lanAddress) || 'this-mac.local';
+
+/** Copy text. A web page on another computer (web control, over plain
+ * http) has no navigator.clipboard, so it copies the old way there. */
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => toast('Copied.'), () => toast('Couldn’t copy it.', true));
+    return;
+  }
+  const t = h('textarea', { style: { position: 'fixed', opacity: '0' } }, text);
+  document.body.append(t);
+  t.select();
+  const ok = document.execCommand('copy');
+  t.remove();
+  toast(ok ? 'Copied.' : 'Couldn’t copy it.', !ok);
+}
 
 function setFocusSafe(input, value) {
   if (document.activeElement !== input && input.value !== value) input.value = value;
@@ -210,7 +232,7 @@ function renderTop() {
       h('span', {}, `Quiver ${u.latest.version} is available.`),
       h('span', { class: 'grow' }),
       h('button', { class: 'btn', onclick: () => invoke('open_external', { url: u.latest.url }) }, 'What’s new'),
-      h('button', { class: 'btn primary', onclick: () => call('install_update') }, 'Install and restart'),
+      WEB ? h('span', { class: 'small' }, `Install it on the ${HOST}.`) : h('button', { class: 'btn primary', onclick: () => call('install_update') }, 'Install and restart'),
     );
   } else if (['downloading', 'installing', 'relaunching'].includes(u.status)) {
     banner.hidden = false;
@@ -341,7 +363,7 @@ function renderRosterLink(el, side) {
   el.replaceChildren(
     h('div', { class: 'row' },
       h('span', { class: 'dim small' }, 'Roster'),
-      h('button', { class: 'btn small link', title: `${r.path}\nClick to open it`, onclick: () => call('open_roster', { team }).catch(() => {}) }, r.file),
+      h('button', { class: 'btn small link', title: WEB ? `${r.file}\nClick to download it` : `${r.path}\nClick to open it`, onclick: () => call('open_roster', { team }).catch(() => {}) }, r.file),
       r.sheets && r.sheets.length > 1 && h('select', { title: 'The sheet the players come from', onchange: (e) => call('set_roster_sheet', { team, sheet: e.target.value }).catch(() => {}) },
         r.sheets.map((s) => h('option', { value: s, selected: s === r.sheet }, s))),
       h('span', { class: 'grow' }),
@@ -1125,11 +1147,12 @@ function buildSettings() {
     h('div', { class: 'card' },
       h('h2', {}, 'Phone control'),
       h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.phone.enabled, (on) => general({ phone: { enabled: on } })), 'Let phones and tablets on this network keep score')),
-      h('div', { class: 'field' }, h('label', {}, 'Port'), h('input', { type: 'number', value: s.phone.port, min: 1024, max: 65535, onchange: (e) => general({ phone: { port: Number(e.target.value) } }) })),
+      h('div', { class: 'field' }, h('label', {}, 'Port'), h('input', { type: 'number', value: s.phone.port, min: 1024, max: 65535, disabled: !!WEB, title: WEB ? `Set on the ${HOST} running Quiver` : 'Web control uses this port too', onchange: (e) => general({ phone: { port: Number(e.target.value) } }) })),
       S.phoneLink && h('div', { class: 'field' }, h('label', {}, 'Link'), h('div', { class: 'row' }, h('code', { class: 'small grow' }, S.phoneLink),
-        h('button', { class: 'btn', onclick: () => { navigator.clipboard.writeText(S.phoneLink); toast('Copied.'); } }, 'Copy'),
+        h('button', { class: 'btn', onclick: () => copyText(S.phoneLink) }, 'Copy'),
         h('button', { class: 'btn', onclick: async () => { if (await ask('Make a new link? Phones using the old one stop working.', { ok: 'New link' })) call('new_phone_link', {}, 'Made a new link.').then(() => { loadSources(); buildSettings(); }); } }, 'New link'))),
       S.phoneError && h('div', { class: 'err' }, S.phoneError)),
+    webCard(),
     h('div', { class: 'card' },
       h('h2', {}, 'NDI'),
       ndi ? (ndi.ok ? h('div', {}, 'NDI ', ndi.version, h('div', { class: 'faint small' }, ndi.path)) : h('div', {}, h('div', { class: 'err' }, ndi.error),
@@ -1145,11 +1168,11 @@ function buildSettings() {
       h('div', { class: 'row', style: { marginTop: '8px' } }, h('label', { class: 'check' }, sw(s.updates.auto, (on) => general({ updates: { auto: on } })), 'Check for updates automatically')),
       h('div', { class: 'row', style: { marginTop: '8px' } },
         h('button', { class: 'btn', onclick: () => call('check_updates') }, 'Check now'),
-        u.status === 'available' && h('button', { class: 'btn primary', onclick: () => call('install_update') }, `Install ${u.latest.version} and restart`),
+        u.status === 'available' && !WEB && h('button', { class: 'btn primary', onclick: () => call('install_update') }, `Install ${u.latest.version} and restart`),
         h('span', { class: 'dim', id: 'updateStatus' }))),
-    h('div', { class: 'card' },
+    !WEB && h('div', { class: 'card' },
       h('h2', {}, `This ${HOST}`),
-      h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.openAtLogin, (on) => general({ openAtLogin: on })), IS_WINDOWS ? 'Open Quiver when you sign in' : 'Open Quiver when you log in')),
+      h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.openAtLogin, (on) => general({ openAtLogin: on })), HOST_WINDOWS ? 'Open Quiver when you sign in' : 'Open Quiver when you log in')),
       h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: () => invoke('show_data_folder') }, 'Show settings folder'),
         SRC && h('span', { class: 'faint small' }, SRC.dataDir))),
     h('div', { class: 'card' },
@@ -1160,8 +1183,40 @@ function buildSettings() {
   updateSettings();
 }
 
+/** Web control: on this computer, turning it on and its link; in a browser on another computer, signing out. */
+function webCard() {
+  if (WEB) {
+    return h('div', { class: 'card' },
+      h('h2', {}, 'Web control'),
+      h('div', { class: 'dim' }, `You’re running Quiver on the ${HOST} from this browser. Everything you do here happens on the ${HOST}, and its outputs keep going if you close this page.`),
+      h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn', onclick: () => invoke('web_sign_out') }, 'Sign out')));
+  }
+  const s = S.settings;
+  const link = S.webLink;
+  return h('div', { class: 'card', id: 'webCard' },
+    h('h2', {}, 'Web control'),
+    h('div', { class: 'row' }, h('label', { class: 'check' }, sw(s.web.enabled, (on) => call('save_general', { patch: { web: { enabled: on } } }).then(async () => { await refresh(); await loadSources(); buildSettings(); }).catch(() => {})), 'Let other computers on this network run Quiver in a web browser')),
+    h('div', { class: 'faint small', style: { marginTop: '6px' } }, `They get this whole window, and the graphics still go out from this ${HOST}. It uses the phone control port.`),
+    link && [
+      h('div', { class: 'field' }, h('label', {}, 'Link'), h('div', { class: 'row' }, h('code', { class: 'small grow' }, link),
+        h('button', { class: 'btn', onclick: () => copyText(link) }, 'Copy'),
+        h('button', { class: 'btn', onclick: async () => { if (await ask('Make a new link and access code? Every browser using web control is signed out.', { ok: 'New link' })) call('new_web_link', {}, 'Made a new link.').then(() => { loadSources(); buildSettings(); }); } }, 'New link'))),
+      h('div', { class: 'field' }, h('label', {}, 'Access code'), h('div', { class: 'row' }, h('code', { class: 'access-code' }, s.web.key.replace(/(.{4})(?=.)/g, '$1 ')),
+        h('span', { class: 'faint small' }, `Type it at ${link.replace(/\/?\?key=.*$/, '')}`))),
+      SRC && SRC.webQr && h('div', { class: 'qr', style: { marginTop: '10px' }, html: SRC.webQr }),
+      h('div', { class: 'field' }, h('label', {}, 'Using it now'), h('div', { id: 'webClients', class: 'small dim' })),
+      h('div', { class: 'notice small', style: { marginTop: '10px' } }, 'Anyone with the link or the code can do everything in Quiver. Share them only with people you trust, on a network you trust.'),
+    ]);
+}
+
 function updateSettings() {
   renderAccount();
+  const clients = document.getElementById('webClients');
+  if (clients) {
+    const list = S.webClients || [];
+    const txt = list.length ? list.map((c) => c.address).join(', ') : 'No other computers right now';
+    if (clients.textContent !== txt) clients.textContent = txt;
+  }
   const el = document.getElementById('updateStatus');
   if (!el) return;
   const u = S.update || {};

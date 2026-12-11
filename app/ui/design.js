@@ -1618,7 +1618,7 @@ function fontBox(el) {
   loadFonts();
   return h('input', {
     type: 'text', list: 'd-fonts', class: 'd-font', value: el.font || '', placeholder: 'Roboto',
-    title: `${BUILT_IN_FONTS.join(', ')} come with the app. Any font installed on this ${HOST} works too (${IS_WINDOWS ? 'install it from Settings → Personalization → Fonts' : 'install it with Font Book'}).`,
+    title: `${BUILT_IN_FONTS.join(', ')} come with the app. Any font installed on the ${HOST} running Quiver works too (${HOST_WINDOWS ? 'install it from Settings → Personalization → Fonts' : 'install it with Font Book'})${WEB ? ', and shows here when it’s installed on this computer too' : ''}.`,
     oninput: (e) => setProp(el, 'font', e.target.value.trim() === '' || e.target.value.trim() === 'Roboto' ? undefined : e.target.value.trim(), 'font'),
   });
 }

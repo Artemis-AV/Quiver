@@ -147,6 +147,7 @@ function cueStep(by) {
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 function mediaUrl(name) {
+  if (WEB) return `/app/media/${encodeURIComponent(name)}`;
   const g = S && S.graphics;
   return g ? `${g.base}/media/${encodeURIComponent(name)}?t=${g.token}` : name;
 }
@@ -394,7 +395,8 @@ function buildShow() {
 function followGraphics() {
   const g = S && S.graphics;
   if (!g || !SH) return;
-  const url = `${g.base}/gfx/events?t=${g.token}`;
+  // The graphics server is this computer's alone: web control passes its events on.
+  const url = WEB ? '/app/gfx/events' : `${g.base}/gfx/events?t=${g.token}`;
   if (gfxEvents && gfxEvents.url === url && gfxEvents.readyState !== 2) return;
   if (gfxEvents) gfxEvents.close();
   gfxEvents = OGFX.connect(url, SH.pgm, (msg) => {

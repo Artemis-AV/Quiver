@@ -53,6 +53,20 @@ pub struct Studio {
     stop: AtomicBool,
     chores: Mutex<Option<JoinHandle<()>>>,
     me: std::sync::OnceLock<std::sync::Weak<Studio>>,
+    /// Computers using web control, by address: when each was last heard from.
+    web_seen: Mutex<std::collections::HashMap<std::net::IpAddr, std::time::Instant>>,
+    /// The fonts installed on this computer, as the app last listed them
+    /// (for web control: they're listed on the main thread).
+    fonts: RwLock<Vec<String>>,
+}
+
+/// A computer using web control, for the window to list.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebClient {
+    pub address: String,
+    /// Seconds since it was last heard from.
+    pub seen: u64,
 }
 
 /// A team's roster as last read from its spreadsheet.
@@ -151,6 +165,8 @@ impl Studio {
             stop: AtomicBool::new(false),
             chores: Mutex::new(None),
             me: std::sync::OnceLock::new(),
+            web_seen: Mutex::new(std::collections::HashMap::new()),
+            fonts: RwLock::new(Vec::new()),
         });
         let _ = studio.me.set(Arc::downgrade(&studio));
         studio.publish();
@@ -165,6 +181,11 @@ impl Studio {
         *studio.chores.lock().unwrap() = Some(std::thread::spawn(move || chores(weak)));
         studio.account.start(Arc::downgrade(&studio));
         studio
+    }
+
+    /// Look at the settings without copying them (not the scoreboard or the show).
+    pub fn settings_read<T>(&self, f: impl FnOnce(&Settings) -> T) -> T {
+        f(&self.settings.read().unwrap())
     }
 
     pub fn settings(&self) -> Settings {
@@ -585,12 +606,16 @@ impl Studio {
                 r.set_setup(new.reader.boxes.clone(), new.reader.picture.clone());
             }
         }
-        if first || old.phone != new.phone {
+        // On the network for phones, other computers, or both. Keys and which
+        // controls are on are checked with each request: only a new port, or
+        // going on or off the network, needs the server started again.
+        let lan = |s: &Settings| s.phone.enabled || s.web.enabled;
+        if first || old.phone.port != new.phone.port || lan(old) != lan(new) {
             let mut h = self.http.lock().unwrap();
             *h = None;
             *self.http_error.lock().unwrap() = None;
             let me = self.me.get().cloned().unwrap_or_default();
-            match HttpHandle::start(&self.runtime, new.phone.port, new.phone.enabled, me) {
+            match HttpHandle::start(&self.runtime, new.phone.port, lan(new), me) {
                 Ok(handle) => *h = Some(handle),
                 Err(e) => *self.http_error.lock().unwrap() = Some(e),
             }
@@ -744,10 +769,69 @@ impl Studio {
 
     pub fn key_ok(&self, key: &str) -> bool {
         let s = self.settings.read().unwrap();
-        let want = s.phone.key.as_bytes();
-        let got = key.as_bytes();
-        // Compare without leaking where they differ.
-        want.len() == got.len() && want.iter().zip(got).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0
+        same(&s.phone.key, key)
+    }
+
+    /// The link other computers open for web control, when it's on.
+    pub fn web_link(&self) -> Option<String> {
+        let s = self.settings.read().unwrap();
+        if !s.web.enabled {
+            return None;
+        }
+        let ip = lan_address().unwrap_or_else(|| "127.0.0.1".into());
+        Some(format!("http://{ip}:{}/app/?key={}", s.phone.port, s.web.key))
+    }
+
+    /// Is web control on, and is this its key (from the link, or typed as
+    /// the access code, in any case and with spaces or dashes)?
+    pub fn web_key_ok(&self, key: &str) -> bool {
+        let s = self.settings.read().unwrap();
+        let typed: String = key.chars().filter(|c| !c.is_whitespace() && *c != '-').collect::<String>().to_ascii_lowercase();
+        s.web.enabled && same(&s.web.key, &typed)
+    }
+
+    /// A computer used web control just now. Says so in the window the
+    /// first time in a while it's heard from (other than this computer).
+    pub(crate) fn web_seen(&self, from: std::net::IpAddr) {
+        let now = std::time::Instant::now();
+        let mut seen = self.web_seen.lock().unwrap();
+        let new = seen.get(&from).is_none_or(|t| now.duration_since(*t) > Duration::from_secs(600));
+        seen.insert(from, now);
+        seen.retain(|_, t| now.duration_since(*t) < Duration::from_secs(3600));
+        drop(seen);
+        if new && !from.is_loopback() {
+            self.notice(format!("A computer at {from} is using Quiver with web control."));
+        }
+    }
+
+    /// The computers using web control now (heard from in the last 30 seconds).
+    pub fn web_clients(&self) -> Vec<WebClient> {
+        let now = std::time::Instant::now();
+        let mut out: Vec<WebClient> = self
+            .web_seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, t)| now.duration_since(**t) < Duration::from_secs(30))
+            .map(|(ip, t)| WebClient { address: ip.to_string(), seen: now.duration_since(*t).as_secs() })
+            .collect();
+        out.sort_by(|a, b| a.address.cmp(&b.address));
+        out
+    }
+
+    /// The fonts installed on this computer, for the designer on another one.
+    pub fn font_families(&self) -> Vec<String> {
+        self.fonts.read().unwrap().clone()
+    }
+
+    /// The app lists the installed fonts (on the main thread, on the Mac).
+    pub fn set_font_families(&self, fonts: Vec<String>) {
+        *self.fonts.write().unwrap() = fonts;
+    }
+
+    /// Something to tell the window's operator.
+    pub fn notice(&self, text: String) {
+        self.notices.lock().unwrap().push(text);
     }
 
     pub fn take_notices(&self) -> Vec<String> {
@@ -872,6 +956,12 @@ fn chores(studio: std::sync::Weak<Studio>) {
 }
 
 /// This Mac's address on the local network (the one a phone would use).
+/// Two keys compared without leaking where they differ.
+fn same(want: &str, got: &str) -> bool {
+    let (want, got) = (want.as_bytes(), got.as_bytes());
+    want.len() == got.len() && want.iter().zip(got).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0
+}
+
 pub fn lan_address() -> Option<String> {
     let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     // No packet is sent: connecting a UDP socket just picks the route.

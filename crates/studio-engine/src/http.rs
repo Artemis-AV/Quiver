@@ -1,15 +1,18 @@
 //! The phone server: score controls for phones and tablets on the network,
 //! the show (take and clear graphics, for phones and Stream Deck), and live
-//! previews of each feed (the app shows these too).
+//! previews of each feed (the app shows these too). Web control, the whole
+//! window in a browser on another computer, is served with it (see web.rs).
 
 use crate::studio::Studio;
 use axum::body::Body;
-use axum::extract::{Path, Query, State};
+use axum::extract::{ConnectInfo, Path, Query, Request, State};
 use axum::http::{header, StatusCode};
+use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use std::net::SocketAddr;
 use futures_util::stream::{self, Stream, StreamExt};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -36,8 +39,8 @@ impl Drop for HttpHandle {
 }
 
 #[derive(Clone)]
-struct AppState {
-    studio: Weak<Studio>,
+pub(crate) struct AppState {
+    pub(crate) studio: Weak<Studio>,
 }
 
 #[derive(Deserialize)]
@@ -46,9 +49,9 @@ struct Key {
     key: String,
 }
 
-type Reply = Result<Response, (StatusCode, Json<Value>)>;
+pub(crate) type Reply = Result<Response, (StatusCode, Json<Value>)>;
 
-fn fail(code: StatusCode, msg: &str) -> (StatusCode, Json<Value>) {
+pub(crate) fn fail(code: StatusCode, msg: &str) -> (StatusCode, Json<Value>) {
     (code, Json(json!({ "ok": false, "error": msg })))
 }
 
@@ -60,17 +63,44 @@ fn studio(st: &AppState, key: &str) -> Result<Arc<Studio>, (StatusCode, Json<Val
     Ok(s)
 }
 
+/// Phone control from another device needs phone control on: the server can
+/// be on the network for web control alone. (This computer's own window
+/// always gets its previews and logos.)
+pub(crate) fn phone_allowed(enabled: bool, from: std::net::IpAddr) -> bool {
+    enabled || from.is_loopback()
+}
+
+async fn phone_gate(State(st): State<AppState>, ConnectInfo(from): ConnectInfo<SocketAddr>, req: Request, next: Next) -> Response {
+    let enabled = st.studio.upgrade().is_some_and(|s| s.settings_read(|s| s.phone.enabled));
+    if !phone_allowed(enabled, from.ip()) {
+        return fail(StatusCode::FORBIDDEN, "Phone control is off in Quiver's Settings.").into_response();
+    }
+    next.run(req).await
+}
+
 impl HttpHandle {
-    /// Serve on `port`: every network interface when phones are allowed,
-    /// otherwise only this Mac.
+    /// Serve on `port`: every network interface when phones or other
+    /// computers are allowed, otherwise only this Mac.
     pub fn start(rt: &tokio::runtime::Runtime, port: u16, lan: bool, studio: Weak<Studio>) -> Result<HttpHandle, String> {
         let ip = std::net::IpAddr::from(if lan { [0u8, 0, 0, 0] } else { [127, 0, 0, 1] });
-        let std_listener =
-            std::net::TcpListener::bind((ip, port)).map_err(|e| format!("Port {port} is busy ({e}). Pick another phone control port in Settings."))?;
+        // Started again on the same port, the server it replaces lets go of
+        // the port as soon as its thread sees it's been stopped: wait for that.
+        let mut tries = 0;
+        let std_listener = loop {
+            match std::net::TcpListener::bind((ip, port)) {
+                Ok(l) => break l,
+                Err(e) if e.kind() == std::io::ErrorKind::AddrInUse && tries < 40 => {
+                    tries += 1;
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Err(e) => return Err(format!("Port {port} is busy ({e}). Pick another phone control port in Settings.")),
+            }
+        };
         std_listener.set_nonblocking(true).map_err(|e| e.to_string())?;
         let _guard = rt.enter();
         let listener = tokio::net::TcpListener::from_std(std_listener).map_err(|e| e.to_string())?;
-        let app = Router::new()
+        let st = AppState { studio };
+        let phone = Router::new()
             .route("/", get(|| async { Html(PHONE_PAGE) }))
             .route("/api/state", get(state))
             .route("/api/events", get(events))
@@ -79,10 +109,11 @@ impl HttpHandle {
             .route("/api/scoreboard", post(scoreboard))
             .route("/preview/{id}", get(preview))
             .route("/logo/{side}", get(logo))
-            .with_state(AppState { studio });
+            .route_layer(middleware::from_fn_with_state(st.clone(), phone_gate));
+        let app = phone.merge(crate::web::routes()).with_state(st);
         let (tx, rx) = oneshot::channel::<()>();
         rt.spawn(async move {
-            let serve = axum::serve(listener, app).with_graceful_shutdown(async {
+            let serve = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(async {
                 let _ = rx.await;
             });
             if let Err(e) = serve.await {
@@ -138,9 +169,13 @@ async fn events(State(st): State<AppState>, Query(k): Query<Key>) -> Result<Sse<
 /// A feed's preview as MJPEG, which an <img> shows as live video.
 async fn preview(State(st): State<AppState>, Path(id): Path<String>, Query(k): Query<Key>) -> Reply {
     let s = studio(&st, &k.key)?;
+    Ok(mjpeg(&s, &id))
+}
+
+/// A preview (a feed's, or the reader's) as MJPEG.
+pub(crate) fn mjpeg(s: &Studio, id: &str) -> Response {
     let id = id.trim_end_matches(".mjpg").to_string();
     let mut rx = s.previews.watch(&id);
-    drop(s);
     // Start with the picture as it is now: an output that isn't changing
     // (a still scorebug) has no next frame to wait for.
     rx.mark_changed();
@@ -165,15 +200,20 @@ async fn preview(State(st): State<AppState>, Path(id): Path<String>, Query(k): Q
         }
     });
     let body = first.chain(frames);
-    Ok((
+    (
         [(header::CONTENT_TYPE, "multipart/x-mixed-replace; boundary=frame"), (header::CACHE_CONTROL, "no-store")],
         Body::from_stream(body),
     )
-        .into_response())
+        .into_response()
 }
 
 async fn logo(State(st): State<AppState>, Path(side): Path<String>, Query(k): Query<Key>) -> Reply {
     let s = studio(&st, &k.key)?;
+    logo_response(&s, &side)
+}
+
+/// A team's logo, as the scoreboard has it.
+pub(crate) fn logo_response(s: &Studio, side: &str) -> Reply {
     let side = if side == "away" { Side::Away } else { Side::Home };
     let path = s.logo_path(side).ok_or_else(|| fail(StatusCode::NOT_FOUND, "No logo."))?;
     let bytes = std::fs::read(&path).map_err(|_| fail(StatusCode::NOT_FOUND, "No logo."))?;
@@ -184,4 +224,19 @@ async fn logo(State(st): State<AppState>, Path(side): Path<String>, Query(k): Qu
         _ => "image/jpeg",
     };
     Ok(([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "max-age=3600")], bytes).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn phone_control_from_another_device_needs_it_on() {
+        let lan: std::net::IpAddr = "192.168.1.40".parse().unwrap();
+        let here: std::net::IpAddr = "127.0.0.1".parse().unwrap();
+        assert!(phone_allowed(true, lan));
+        assert!(!phone_allowed(false, lan), "the server is on the network for web control alone");
+        assert!(phone_allowed(false, here), "this computer's window still gets previews and logos");
+        assert!(phone_allowed(false, "::1".parse().unwrap()));
+    }
 }
